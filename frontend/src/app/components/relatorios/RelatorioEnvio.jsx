@@ -3,7 +3,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Send, Mail, Clock, X, CheckCircle2, AlertCircle, Download, Repeat, ChevronDown } from "lucide-react";
+import { Send, Mail, Clock, X, CheckCircle2, AlertCircle, Download, Repeat, ChevronDown, ChevronUp } from "lucide-react";
 
 import Card from "../ui/Card";
 import Select from "../ui/Select";
@@ -46,6 +46,65 @@ const paraInputDatetime = (data) => {
   return d.toISOString().slice(0, 16);
 };
 
+// Clicar no cabeçalho ordena a coluna (mesmo padrão clicável do resto
+// do sistema, ver CabecalhoOrdenavel em FinanceiroReceitas.jsx) --
+// "ordens" é [chaveAscendente, chaveDescendente]; coluna com só uma
+// direção que faz sentido (ex.: nenhuma aqui, mas o padrão permite)
+// passa um único valor e alterna só liga/desliga.
+function CabecalhoOrdenavel({ label, ordens, ordenacao, onOrdenar }) {
+
+  const [asc, desc] = ordens;
+  const ativo = ordenacao === asc || ordenacao === desc;
+
+  const alternar = () => {
+    if (!desc) {
+      onOrdenar((v) => (v === asc ? "" : asc));
+      return;
+    }
+    onOrdenar((v) => {
+      if (v === asc) return desc;
+      if (v === desc) return "";
+      return asc;
+    });
+  };
+
+  return (
+    <th
+      onClick={alternar}
+      className={`py-2 pr-3 font-medium cursor-pointer select-none hover:text-[var(--text-subtle)] transition ${ativo ? "text-indigo-400" : ""}`}
+    >
+      <span className="inline-flex items-center gap-1">
+        {label}
+        {ativo && (desc && ordenacao === desc ? <ChevronDown size={13} /> : <ChevronUp size={13} />)}
+      </span>
+    </th>
+  );
+
+}
+
+const COMPARADORES = {
+  "relatorio-az": (a, b) => a.relatorioTitulo.localeCompare(b.relatorioTitulo, "pt-BR"),
+  "relatorio-za": (a, b) => b.relatorioTitulo.localeCompare(a.relatorioTitulo, "pt-BR"),
+  "destinatario-az": (a, b) => a.destinatarioEmail.localeCompare(b.destinatarioEmail, "pt-BR"),
+  "destinatario-za": (a, b) => b.destinatarioEmail.localeCompare(a.destinatarioEmail, "pt-BR"),
+  "formato-az": (a, b) => a.formato.localeCompare(b.formato, "pt-BR"),
+  "formato-za": (a, b) => b.formato.localeCompare(a.formato, "pt-BR"),
+  "agendado-proximo": (a, b) => new Date(a.dataAgendada) - new Date(b.dataAgendada),
+  "agendado-distante": (a, b) => new Date(b.dataAgendada) - new Date(a.dataAgendada),
+  // Sem enviadoEm (pendente/cancelado) sempre no fim, nos dois sentidos.
+  "enviado-recente": (a, b) => new Date(b.enviadoEm || 0) - new Date(a.enviadoEm || 0),
+  "enviado-antigo": (a, b) => {
+    if (!a.enviadoEm) return 1;
+    if (!b.enviadoEm) return -1;
+    return new Date(a.enviadoEm) - new Date(b.enviadoEm);
+  },
+};
+
+function ordenarAgendados(lista, ordenacao) {
+  const comparador = COMPARADORES[ordenacao];
+  return comparador ? [...lista].sort(comparador) : lista;
+}
+
 export default function RelatorioEnvio({ podeEnviar = true, podeCancelar = true }) {
 
   const [tipos, setTipos] = useState([]);
@@ -61,6 +120,7 @@ export default function RelatorioEnvio({ podeEnviar = true, podeCancelar = true 
   const [filtroStatus, setFiltroStatus] = useState("");
   const [menuStatusAberto, setMenuStatusAberto] = useState(false);
   const menuStatusRef = useRef(null);
+  const [ordenacao, setOrdenacao] = useState("");
 
   const [relatorioChave, setRelatorioChave] = useState("");
   const [formato, setFormato] = useState("pdf");
@@ -72,9 +132,10 @@ export default function RelatorioEnvio({ podeEnviar = true, podeCancelar = true 
 
   const ehExtratoConta = relatorioChave === CHAVE_EXTRATO_CONTA;
 
-  const agendadosFiltrados = filtroStatus
-    ? agendados.filter((a) => a.status === filtroStatus)
-    : agendados;
+  const agendadosFiltrados = ordenarAgendados(
+    filtroStatus ? agendados.filter((a) => a.status === filtroStatus) : agendados,
+    ordenacao
+  );
 
   useEffect(() => {
     if (!menuStatusAberto) return;
@@ -382,10 +443,10 @@ export default function RelatorioEnvio({ podeEnviar = true, podeCancelar = true 
             <table className="w-full text-sm">
               <thead>
                 <tr className="text-left text-[var(--text-faint)] border-b border-[var(--border-token)]">
-                  <th className="py-2 pr-3 font-medium">Relatório</th>
-                  <th className="py-2 pr-3 font-medium">Destinatário</th>
-                  <th className="py-2 pr-3 font-medium">Formato</th>
-                  <th className="py-2 pr-3 font-medium">Agendado para</th>
+                  <CabecalhoOrdenavel label="Relatório" ordens={["relatorio-az", "relatorio-za"]} ordenacao={ordenacao} onOrdenar={setOrdenacao} />
+                  <CabecalhoOrdenavel label="Destinatário" ordens={["destinatario-az", "destinatario-za"]} ordenacao={ordenacao} onOrdenar={setOrdenacao} />
+                  <CabecalhoOrdenavel label="Formato" ordens={["formato-az", "formato-za"]} ordenacao={ordenacao} onOrdenar={setOrdenacao} />
+                  <CabecalhoOrdenavel label="Agendado para" ordens={["agendado-proximo", "agendado-distante"]} ordenacao={ordenacao} onOrdenar={setOrdenacao} />
                   <th className="py-2 pr-3 font-medium relative" ref={menuStatusRef}>
                     <button
                       type="button"
@@ -417,7 +478,7 @@ export default function RelatorioEnvio({ podeEnviar = true, podeCancelar = true 
                       </div>
                     )}
                   </th>
-                  <th className="py-2 pr-3 font-medium">Enviado em</th>
+                  <CabecalhoOrdenavel label="Enviado em" ordens={["enviado-recente", "enviado-antigo"]} ordenacao={ordenacao} onOrdenar={setOrdenacao} />
                   <th className="py-2 pr-3 font-medium" />
                 </tr>
               </thead>
