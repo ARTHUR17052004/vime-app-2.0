@@ -6,20 +6,22 @@ const diaUtil = require('../utils/diaUtil');
 /*
   Terceiro (e último) estágio da escalada de corte de água/energia
   (pedido do usuário em 18/11/2026, prazo ajustado em 26/11/2026, etapa
-  do meio inserida em 27/11/2026 -- ANTES era o segundo estágio,
-  disparado direto de corteRealizadoEm). verificarAtrasoCorteJob.js
-  cuida do primeiro (atraso 3 dias ÚTEIS+ -> vistoria "REALIZAR CORTE DE
-  ÁGUA E ENERGIA") e verificarFecharPortaCorteJob.js cuida do segundo
-  (corte realizado + 2 dias úteis -> "FECHAR PORTA COM GRADE"). Esse
-  aqui cuida do terceiro: a vistoria de "fechar porta" foi Realizada
-  (ver vistoriaService.atualizar, que grava Receita.portaFechadaEm) mas
-  a cobrança continua sem resolver por mais 2 dias úteis -> dispara a
-  vistoria "FAZER DESOCUPAÇÃO DE IMÓVEL", que ao ser Realizada encerra
-  o contrato e libera a kitnet sozinha.
+  do meio inserida em 27/11/2026). verificarAtrasoCorteJob.js cuida do
+  primeiro (3 dias ÚTEIS do vencimento -> "REALIZAR CORTE DE ÁGUA E
+  ENERGIA") e verificarFecharPortaCorteJob.js cuida do segundo (5 dias
+  úteis -> "FECHAR PORTA COM GRADE"). Esse aqui cuida do terceiro: 7
+  dias ÚTEIS do VENCIMENTO -> "FAZER DESOCUPAÇÃO DE IMÓVEL", que ao ser
+  Realizada encerra o contrato e libera a kitnet sozinha.
 
-  "48h depois da porta fechada" = portaFechadaEm + 2 dias ÚTEIS (mesma
-  régua de dias úteis dos outros estágios). vistoriaEsvaziarCriadaEm
-  evita criar duas vezes pra mesma Receita.
+  Ajustado em 30/11/2026 (pedido do usuário): os 3 prazos (3/5/7 dias
+  úteis) são FIXOS, contados sempre do vencimento original -- não em
+  cascata a partir de quando a etapa anterior foi concluída. Antes
+  disso, esse estágio só começava a contar depois de portaFechadaEm, o
+  que deixava o total passar de 7 dias se o zelador demorasse em
+  qualquer etapa anterior. Esse campo (portaFechadaEm) continua sendo
+  gravado, só não é mais usado como gatilho -- é só registro/histórico
+  de quando aconteceu de verdade (ver vistoriaService.atualizar).
+  vistoriaEsvaziarCriadaEm evita criar duas vezes pra mesma Receita.
 */
 const resolverResponsavelZelador = async () => {
 
@@ -39,21 +41,25 @@ module.exports = async () => {
 
   const agora = new Date();
 
-  // Pré-filtro solto (48h corridas) -- igual verificarAtrasoCorteJob.js,
-  // a conta exata de 2 dias ÚTEIS é feita depois com diaUtil.
+  // Pré-filtro solto (7 dias corridos) -- a conta exata de 7 dias
+  // ÚTEIS é feita depois com diaUtil.
   const limite = new Date(agora);
-  limite.setHours(limite.getHours() - 48);
+  limite.setDate(limite.getDate() - 7);
 
   const candidatas = await prisma.receita.findMany({
     where: {
-      portaFechadaEm: { not: null, lte: limite },
-      vistoriaEsvaziarId: null,
-      status: { notIn: ['PAGA', 'PAGO', 'CANCELADA'] },
-      gatewayReferencia: { not: null },
-      // Defesa em profundidade: portaFechadaEm só devia existir pra
-      // Aluguel já (ver verificarFecharPortaCorteJob.js), mas confere
-      // aqui também -- nunca esvaziar kitnet por causa de Taxa/Multa.
+      status: 'ATRASADA',
       categoria: 'Aluguel',
+      vencimento: { lte: limite },
+      vistoriaEsvaziarId: null,
+      gatewayReferencia: { not: null },
+      // Mesma trava de verificarAtrasoCorteJob.js -- nunca esvaziar a
+      // kitnet de quem já não é mais inquilino (contrato já encerrado
+      // por outro caminho).
+      OR: [
+        { contratoId: null },
+        { contrato: { status: { not: "ENCERRADO" } } },
+      ],
     },
     include: {
       contrato: { include: { inquilino: true, kitnet: true, unidade: true } },
@@ -66,12 +72,12 @@ module.exports = async () => {
   const feriadosSet = await diaUtil.obterFeriadosSet([agora.getFullYear(), agora.getFullYear() + 1]);
 
   const receitas = candidatas.filter(
-    (receita) => diaUtil.adicionarDiasUteis(new Date(receita.portaFechadaEm), 2, feriadosSet) <= agora
+    (receita) => diaUtil.adicionarDiasUteis(new Date(receita.vencimento), 7, feriadosSet) <= agora
   );
 
   if (receitas.length === 0) return;
 
-  console.log(`[JOB] Criando vistoria de "desocupação de imóvel" pra ${receitas.length} cobrança(s) com porta fechada há 2 dias úteis+ sem quitação...`);
+  console.log(`[JOB] Criando vistoria de "desocupação de imóvel" pra ${receitas.length} cobrança(s) vencida(s) há 7 dias úteis+...`);
 
   const responsavel = await resolverResponsavelZelador();
 
@@ -103,7 +109,7 @@ module.exports = async () => {
 
       const vistoria = await vistoriaService.criar({
         titulo: corteVistoriaService.TITULO_FAZER_DESOCUPACAO,
-        descricao: `Porta fechada com grade há 2 dias úteis+ e a cobrança de ${inquilino?.nome || 'inquilino'} (R$ ${Number(receita.valor).toFixed(2)}, venceu em ${new Date(receita.vencimento).toLocaleDateString('pt-BR')}) continua sem quitação. Conforme o contrato, o imóvel deve ser desocupado.`,
+        descricao: `Cobrança de ${inquilino?.nome || 'inquilino'} (R$ ${Number(receita.valor).toFixed(2)}, venceu em ${new Date(receita.vencimento).toLocaleDateString('pt-BR')}) vencida há 7 dias úteis+ e continua sem quitação. Conforme o contrato, o imóvel deve ser desocupado.`,
         unidadeId: unidade.id,
         kitnetId: kitnet.id,
         categoria: 'Cobrança',

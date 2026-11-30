@@ -8,15 +8,19 @@ const diaUtil = require('../utils/diaUtil');
   em 27/11/2026, inserida entre as duas que já existiam) --
   verificarAtrasoCorteJob.js cuida do primeiro estágio (atraso 3 dias
   úteis -> vistoria "REALIZAR CORTE DE ÁGUA E ENERGIA"). Esse aqui cuida
-  do segundo: a vistoria de corte foi Realizada mas a cobrança continua
-  sem resolver por mais 2 dias úteis -> dispara a vistoria "FECHAR
-  PORTA COM GRADE". verificarEscalonamentoCorteJob.js (o antigo
-  "segundo estágio") agora é o terceiro, disparado a partir de
-  portaFechadaEm em vez de corteRealizadoEm diretamente.
+  do segundo: 5 dias ÚTEIS do VENCIMENTO (não da conclusão do estágio
+  anterior) -> dispara a vistoria "FECHAR PORTA COM GRADE".
 
-  "2 dias úteis depois do corte realizado" = corteRealizadoEm + 2 dias
-  ÚTEIS (mesma régua de dias úteis dos outros estágios).
-  vistoriaPortaCriadaEm evita criar duas vezes pra mesma Receita.
+  Ajustado em 30/11/2026 (pedido do usuário): os 3 prazos da escalada
+  (3/5/7 dias úteis) são FIXOS, contados sempre do vencimento original
+  -- não em cascata a partir de quando o zelador realizou a etapa
+  anterior. Antes disso, "fechar porta" só começava a contar depois de
+  corteRealizadoEm, o que deixava o total passar de 7 dias se o
+  zelador demorasse em qualquer etapa. Esse campo (corteRealizadoEm)
+  continua sendo gravado, só não é mais usado como gatilho -- é só
+  registro/histórico de quando aconteceu de verdade (ver
+  vistoriaService.atualizar). vistoriaPortaCriadaEm evita criar duas
+  vezes pra mesma Receita.
 */
 const resolverResponsavelZelador = async () => {
 
@@ -36,19 +40,25 @@ module.exports = async () => {
 
   const agora = new Date();
 
-  // Pré-filtro solto (48h corridas = 2 dias corridos) -- igual aos
-  // outros jobs da escalada, a conta exata de 2 dias ÚTEIS é feita
-  // depois com diaUtil.
+  // Pré-filtro solto (5 dias corridos) -- a conta exata de 5 dias
+  // ÚTEIS é feita depois com diaUtil.
   const limite = new Date(agora);
-  limite.setHours(limite.getHours() - 48);
+  limite.setDate(limite.getDate() - 5);
 
   const candidatas = await prisma.receita.findMany({
     where: {
-      corteRealizadoEm: { not: null, lte: limite },
-      vistoriaPortaId: null,
-      status: { notIn: ['PAGA', 'PAGO', 'CANCELADA'] },
-      gatewayReferencia: { not: null },
+      status: 'ATRASADA',
       categoria: 'Aluguel',
+      vencimento: { lte: limite },
+      vistoriaPortaId: null,
+      gatewayReferencia: { not: null },
+      // Mesma trava de verificarAtrasoCorteJob.js -- nunca fechar a
+      // porta de quem já não é mais inquilino (contrato já encerrado
+      // por outro caminho).
+      OR: [
+        { contratoId: null },
+        { contrato: { status: { not: "ENCERRADO" } } },
+      ],
     },
     include: {
       contrato: { include: { inquilino: true, kitnet: true, unidade: true } },
@@ -61,12 +71,12 @@ module.exports = async () => {
   const feriadosSet = await diaUtil.obterFeriadosSet([agora.getFullYear(), agora.getFullYear() + 1]);
 
   const receitas = candidatas.filter(
-    (receita) => diaUtil.adicionarDiasUteis(new Date(receita.corteRealizadoEm), 2, feriadosSet) <= agora
+    (receita) => diaUtil.adicionarDiasUteis(new Date(receita.vencimento), 5, feriadosSet) <= agora
   );
 
   if (receitas.length === 0) return;
 
-  console.log(`[JOB] Criando vistoria de "fechar porta com grade" pra ${receitas.length} cobrança(s) com corte realizado há 2 dias úteis+ sem quitação...`);
+  console.log(`[JOB] Criando vistoria de "fechar porta com grade" pra ${receitas.length} cobrança(s) vencida(s) há 5 dias úteis+...`);
 
   const responsavel = await resolverResponsavelZelador();
 
@@ -98,7 +108,7 @@ module.exports = async () => {
 
       const vistoria = await vistoriaService.criar({
         titulo: corteVistoriaService.TITULO_FECHAR_PORTA,
-        descricao: `Corte de água/energia realizado há 2 dias úteis+ e a cobrança de ${inquilino?.nome || 'inquilino'} (R$ ${Number(receita.valor).toFixed(2)}, venceu em ${new Date(receita.vencimento).toLocaleDateString('pt-BR')}) continua sem quitação. Conforme o contrato, a porta da kitnet deve ser fechada com grade.`,
+        descricao: `Cobrança de ${inquilino?.nome || 'inquilino'} (R$ ${Number(receita.valor).toFixed(2)}, venceu em ${new Date(receita.vencimento).toLocaleDateString('pt-BR')}) vencida há 5 dias úteis+ e continua sem quitação. Conforme o contrato, a porta da kitnet deve ser fechada com grade.`,
         unidadeId: unidade.id,
         kitnetId: kitnet.id,
         categoria: 'Cobrança',

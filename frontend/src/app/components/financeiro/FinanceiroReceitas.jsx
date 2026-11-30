@@ -129,15 +129,20 @@ function RelogioCorte({ receita }) {
 
   };
 
-  // Etapa do meio (pedido do usuário em 27/11/2026): corte realizado,
-  // aguarda fechar a porta com grade; porta fechada, aguarda a
-  // desocupação -- mesmo relógio, só muda o rótulo/campo de origem.
-  if (receita.portaFechadaEm) {
-    return relogio(receita.portaFechadaEm, "Desocupação", 48);
+  // Prazos FIXOS contados do vencimento (pedido do usuário em
+  // 30/11/2026): 3/5/7 dias úteis -- nunca em cascata a partir de
+  // quando a etapa anterior foi concluída (corteRealizadoEm/
+  // portaFechadaEm continuam gravados, só viraram histórico, não
+  // gatilho -- ver verificarFecharPortaCorteJob.js/
+  // verificarEscalonamentoCorteJob.js). O relógio mostra sempre a
+  // PRÓXIMA etapa ainda sem vistoria criada (vistoriaXId é o mesmo
+  // dedupe que os jobs usam pra saber se já dispararam aquela etapa).
+  if (receita.vistoriaPortaId) {
+    return relogio(receita.vencimento, "Desocupação", 7 * 24);
   }
 
-  if (receita.corteRealizadoEm) {
-    return relogio(receita.corteRealizadoEm, "Fechar porta", 48);
+  if (receita.vistoriaCorteId) {
+    return relogio(receita.vencimento, "Fechar porta", 5 * 24);
   }
 
   // Sem boleto enviado ao banco, não existe "risco de corte" de
