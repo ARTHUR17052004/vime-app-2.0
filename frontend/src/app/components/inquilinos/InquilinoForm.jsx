@@ -221,7 +221,9 @@ export default function InquilinoForm({
         [name]:
           type === "checkbox"
             ? checked
-            : value,
+            : name === "nome"
+              ? value.toUpperCase()
+              : value,
       };
 
       // Data final sugerida automaticamente (prazo em meses após o

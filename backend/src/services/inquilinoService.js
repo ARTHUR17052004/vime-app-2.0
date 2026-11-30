@@ -11,6 +11,13 @@ const { kitnetAindaOcupada, gerarVistoriaDeEntrega } = require('../utils/kitnetO
 
 const sanitizar = (dados) => {
 
+  // Nome sempre em caixa alta -- sem isso dava pra cadastrar com
+  // qualquer capitalização dependendo de quem digitou, e nome em
+  // minúscula destoava do resto da lista de inquilinos.
+  if (dados.nome !== undefined && dados.nome !== null) {
+    dados.nome = dados.nome.trim().toUpperCase();
+  }
+
   if (dados.cpf) {
     if (!validarCpf(dados.cpf)) {
       throw new Error('CPF inválido.');
