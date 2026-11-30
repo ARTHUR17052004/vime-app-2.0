@@ -560,6 +560,8 @@ export default function ContratoForm({
 
   return (
 
+    <>
+
     <form
       onSubmit={salvar}
       noValidate
@@ -971,6 +973,51 @@ export default function ContratoForm({
   </div>
 )}
 
+<div
+  className="
+    sticky bottom-0 -mx-8 -mb-8 mt-4
+    flex flex-col-reverse sm:flex-row sm:justify-end
+    gap-3 sm:gap-4
+    border-t
+    border-[var(--border-token)]
+    bg-[var(--surface)]
+    px-8 py-5
+  "
+>
+
+  <Button
+    type="button"
+    variant="secondary"
+    className="w-full sm:w-auto"
+    onClick={onCancel}
+    disabled={salvando}
+  >
+    Cancelar
+  </Button>
+
+  <Button type="submit" className="w-full sm:w-auto" disabled={salvando}>
+
+    {salvando
+      ? "Salvando..."
+      : contrato
+        ? "Salvar Alterações"
+        : "Criar Contrato"}
+
+  </Button>
+
+</div>
+
+</form>
+
+{/* Fora do <form> principal de propósito -- um <form> dentro de outro
+    <form> é HTML inválido, e o navegador quebra essa estrutura na
+    marra: ao confirmar, ele faz uma submissão NATIVA de verdade (GET
+    pra URL atual, com a senha em texto puro na query string!), nunca
+    chega a chamar o onSubmit/fetch do React. Foi exatamente esse o bug
+    relatado em 30/11/2026: editar o Dia de Vencimento "não dava em
+    nada" -- a página só recarregava, sem erro, sem log, sem chegar
+    perto do backend, porque o pedido de verdade nunca saía do
+    navegador. */}
 {confirmandoVencimento && (
 
   <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4">
@@ -1042,41 +1089,7 @@ export default function ContratoForm({
 
 )}
 
-<div
-  className="
-    sticky bottom-0 -mx-8 -mb-8 mt-4
-    flex flex-col-reverse sm:flex-row sm:justify-end
-    gap-3 sm:gap-4
-    border-t
-    border-[var(--border-token)]
-    bg-[var(--surface)]
-    px-8 py-5
-  "
->
-
-  <Button
-    type="button"
-    variant="secondary"
-    className="w-full sm:w-auto"
-    onClick={onCancel}
-    disabled={salvando}
-  >
-    Cancelar
-  </Button>
-
-  <Button type="submit" className="w-full sm:w-auto" disabled={salvando}>
-
-    {salvando
-      ? "Salvando..."
-      : contrato
-        ? "Salvar Alterações"
-        : "Criar Contrato"}
-
-  </Button>
-
-</div>
-
-</form>
+</>
 
 );
 
