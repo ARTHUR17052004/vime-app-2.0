@@ -80,11 +80,22 @@ export default function TokenCard() {
     setMensagem(null);
 
     try {
+      // Nunca manda o token vazio pro back (deleta a chave em vez de
+      // mandar null): pra usuário restrito a locador o GET já vem sem o
+      // token real (ver configuracaoController.semSegredos), então o
+      // campo carrega em branco mesmo com um token de verdade salvo --
+      // sem essa checagem, só de clicar "Salvar" pra mudar ambiente ou
+      // modelo já apagava o token real do banco. Bug real encontrado em
+      // 30/11/2026 (contrato caiu em modo mock, inquilino não recebeu
+      // e-mail de assinatura).
       const payload = {
         clicksignAmbiente: dados.ambiente,
-        clicksignToken: dados.apiKey || null,
         clicksignTemplateKey: dados.templateKey || null,
       };
+
+      if (dados.apiKey) {
+        payload.clicksignToken = dados.apiKey;
+      }
 
       if (configuracaoId) {
         await ConfiguracaoService.atualizar(configuracaoId, payload);

@@ -61,6 +61,15 @@ const PADRAO = {
   manutencaoMensagem: "",
 };
 
+// Campos de segredo (mesma lista do backend, ver configuracaoController.js
+// semSegredos) -- pra usuário restrito a locador o GET já vem sem eles, e
+// "dados" cai pro vazio do PADRAO acima. Sem o filtro abaixo, salvar
+// QUALQUER cartão desta tela (Empresa, Tema, SMTP...) reenviaria esse
+// vazio e apagaria o token/senha de verdade no banco -- bug real
+// encontrado em 30/11/2026 (clicksignToken zerado matou o envio de
+// contrato pra assinatura, caiu tudo em modo mock sem ninguém notar).
+const CAMPOS_SEGREDO = ["smtpSenha", "asaasToken", "clicksignToken", "whatsappToken"];
+
 export default function ConfiguracoesPage() {
   const podeVisualizar = usePermissao("configuracoes.visualizar");
   const podeEditar = usePermissao("configuracoes.editar");
@@ -124,6 +133,10 @@ export default function ConfiguracoesPage() {
       delete payload.id;
       delete payload.createdAt;
       delete payload.updatedAt;
+
+      CAMPOS_SEGREDO.forEach((campo) => {
+        if (!payload[campo]) delete payload[campo];
+      });
 
       if (dados.id) {
         await ConfiguracaoService.atualizar(dados.id, payload);
