@@ -110,20 +110,41 @@ const criar = async (req, res) => {
 
 const atualizar = async (req, res) => {
 
+  console.log(`[contratoController.atualizar] recebido -- contrato=${req.params.id} usuario=${req.usuario?.nome} campos=${Object.keys(req.body || {}).join(",")}`);
+
   if (await foraDoEscopo(req)) {
     return res.status(404).json({ success: false, message: 'Contrato não encontrado.' });
   }
 
-  const contrato = await contratoService.atualizar(
-    req.params.id,
-    req.body,
-    req.usuario
-  );
+  try {
 
-  return res.json({
-    success: true,
-    data: contrato
-  });
+    const contrato = await contratoService.atualizar(
+      req.params.id,
+      req.body,
+      req.usuario
+    );
+
+    console.log(`[contratoController.atualizar] sucesso -- contrato=${req.params.id}`);
+
+    return res.json({
+      success: true,
+      data: contrato
+    });
+
+  } catch (erro) {
+
+    // Mesmo tratamento do ajustarVencimento -- qualquer falha aqui
+    // sempre volta como JSON com mensagem clara, nunca em silêncio
+    // (bug relatado em 30/11/2026: edição de contrato falhando sem
+    // deixar rastro nenhum, nem erro visível nem auditoria).
+    console.error('[contratoController.atualizar] erro:', erro);
+
+    return res.status(400).json({
+      success: false,
+      message: erro.message || 'Erro ao atualizar o contrato.'
+    });
+
+  }
 
 };
 

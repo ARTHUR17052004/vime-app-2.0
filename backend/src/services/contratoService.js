@@ -465,6 +465,13 @@ const criar = async (dados, usuario) => {
 
 const atualizar = async (id, dados, autor) => {
 
+  // Log em cada etapa -- bug relatado em 30/11/2026: edição de contrato
+  // falhando sem deixar rastro nenhum (nem erro, nem auditoria). Com
+  // isso, qualquer falha futura (nesta função ou em outra chamada por
+  // baixo dela) sempre vai deixar pelo menos esses pontos no log do
+  // servidor pra saber até onde chegou.
+  console.log(`[contratoService.atualizar] início -- contrato=${id} campos=${Object.keys(dados || {}).join(",")}`);
+
   // Já cumpriu seu papel no middleware (exigirConfirmacaoEdicaoVencimentoContrato)
   // -- não é coluna do Contrato, o Prisma quebra com "Unknown argument"
   // se sobrar aqui.
@@ -526,10 +533,14 @@ const atualizar = async (id, dados, autor) => {
 
   }
 
+  console.log(`[contratoService.atualizar] validação OK, chamando prisma.contrato.update -- contrato=${id}`);
+
   const contrato = await prisma.contrato.update({
     where: { id },
     data: dados
   });
+
+  console.log(`[contratoService.atualizar] update no banco OK -- contrato=${id}`);
 
   await auditoriaService.registrar({
     usuarioId: autor?.id || null,
