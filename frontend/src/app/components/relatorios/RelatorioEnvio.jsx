@@ -2,8 +2,8 @@
 
 "use client";
 
-import { useEffect, useState } from "react";
-import { Send, Mail, Clock, X, CheckCircle2, AlertCircle, Download, Repeat } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Send, Mail, Clock, X, CheckCircle2, AlertCircle, Download, Repeat, ChevronDown } from "lucide-react";
 
 import Card from "../ui/Card";
 import Select from "../ui/Select";
@@ -58,6 +58,9 @@ export default function RelatorioEnvio({ podeEnviar = true, podeCancelar = true 
   const [enviandoAgora, setEnviandoAgora] = useState(false);
   const [cancelandoId, setCancelandoId] = useState(null);
   const [baixandoId, setBaixandoId] = useState(null);
+  const [filtroStatus, setFiltroStatus] = useState("");
+  const [menuStatusAberto, setMenuStatusAberto] = useState(false);
+  const menuStatusRef = useRef(null);
 
   const [relatorioChave, setRelatorioChave] = useState("");
   const [formato, setFormato] = useState("pdf");
@@ -68,6 +71,21 @@ export default function RelatorioEnvio({ podeEnviar = true, podeCancelar = true 
   const [recorrente, setRecorrente] = useState(false);
 
   const ehExtratoConta = relatorioChave === CHAVE_EXTRATO_CONTA;
+
+  const agendadosFiltrados = filtroStatus
+    ? agendados.filter((a) => a.status === filtroStatus)
+    : agendados;
+
+  useEffect(() => {
+    if (!menuStatusAberto) return;
+    function aoClicarFora(e) {
+      if (menuStatusRef.current && !menuStatusRef.current.contains(e.target)) {
+        setMenuStatusAberto(false);
+      }
+    }
+    document.addEventListener("mousedown", aoClicarFora);
+    return () => document.removeEventListener("mousedown", aoClicarFora);
+  }, [menuStatusAberto]);
 
   async function carregar() {
     try {
@@ -368,13 +386,50 @@ export default function RelatorioEnvio({ podeEnviar = true, podeCancelar = true 
                   <th className="py-2 pr-3 font-medium">Destinatário</th>
                   <th className="py-2 pr-3 font-medium">Formato</th>
                   <th className="py-2 pr-3 font-medium">Agendado para</th>
-                  <th className="py-2 pr-3 font-medium">Status</th>
+                  <th className="py-2 pr-3 font-medium relative" ref={menuStatusRef}>
+                    <button
+                      type="button"
+                      onClick={() => setMenuStatusAberto((v) => !v)}
+                      className={`flex items-center gap-1 font-medium ${filtroStatus ? "text-indigo-400" : "text-[var(--text-faint)] hover:text-[var(--text-subtle)]"}`}
+                    >
+                      Status
+                      <ChevronDown size={13} />
+                    </button>
+                    {menuStatusAberto && (
+                      <div className="absolute z-10 top-full left-0 mt-1 w-36 rounded-lg border border-[var(--border-token)] bg-[var(--surface)] shadow-lg py-1 font-normal normal-case">
+                        <button
+                          type="button"
+                          onClick={() => { setFiltroStatus(""); setMenuStatusAberto(false); }}
+                          className={`block w-full text-left px-3 py-1.5 text-xs hover:bg-[var(--surface-3)] transition ${!filtroStatus ? "text-indigo-400 font-medium" : "text-[var(--text-subtle)]"}`}
+                        >
+                          Todos
+                        </button>
+                        {Object.entries(ROTULO_STATUS).map(([chave, { texto }]) => (
+                          <button
+                            key={chave}
+                            type="button"
+                            onClick={() => { setFiltroStatus(chave); setMenuStatusAberto(false); }}
+                            className={`block w-full text-left px-3 py-1.5 text-xs hover:bg-[var(--surface-3)] transition ${filtroStatus === chave ? "text-indigo-400 font-medium" : "text-[var(--text-subtle)]"}`}
+                          >
+                            {texto}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </th>
                   <th className="py-2 pr-3 font-medium">Enviado em</th>
                   <th className="py-2 pr-3 font-medium" />
                 </tr>
               </thead>
               <tbody>
-                {agendados.map((a) => {
+                {agendadosFiltrados.length === 0 && (
+                  <tr>
+                    <td colSpan={7} className="py-4 text-center text-[var(--text-faint)]">
+                      Nenhum envio com esse status.
+                    </td>
+                  </tr>
+                )}
+                {agendadosFiltrados.map((a) => {
                   const status = ROTULO_STATUS[a.status] || ROTULO_STATUS.PENDENTE;
                   const Icone = status.Icone;
                   return (
