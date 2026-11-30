@@ -32,6 +32,12 @@ export const RelatorioService = {
     });
   },
 
+  enviarAgora(id) {
+    return api(`/relatorios/agendados/${id}/enviar-agora`, {
+      method: "POST",
+    });
+  },
+
   async baixarAgendado(id) {
     const token =
       typeof window !== "undefined"

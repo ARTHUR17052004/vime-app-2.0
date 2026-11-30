@@ -177,19 +177,12 @@ const gerarConteudo = async (agendamento) => {
 
 };
 
-// Chamado pelo job (enviarRelatoriosAgendadosJob.js) -- gera o arquivo
-// na hora (nunca guarda o PDF/Excel pronto, só a configuração do envio)
-// e manda por e-mail. Cada agendamento resolve sozinho: um erro num não
-// trava os outros da fila.
-const processarPendentes = async () => {
-
-  const pendentes = await prisma.relatorioAgendado.findMany({
-    where: { status: "PENDENTE", dataAgendada: { lte: new Date() } },
-  });
-
-  for (const agendamento of pendentes) {
-
-    try {
+// Gera o arquivo na hora (nunca guarda o PDF/Excel pronto, só a
+// configuração do envio) e manda por e-mail -- usado tanto pela fila
+// normal (processarPendentes, chamado pelo job de 15 em 15 min) quanto
+// pelo botão "Enviar agora" (enviarAgora, dispara esse mesmo
+// agendamento na hora, sem esperar o próximo tick do job).
+const processarUm = async (agendamento) => {
 
       const relatorio = await gerarConteudo(agendamento);
 
@@ -257,6 +250,23 @@ const processarPendentes = async () => {
         });
       }
 
+};
+
+// Chamado pelo job (enviarRelatoriosAgendadosJob.js, de 15 em 15 min) --
+// cada agendamento resolve sozinho: um erro num não trava os outros da
+// fila.
+const processarPendentes = async () => {
+
+  const pendentes = await prisma.relatorioAgendado.findMany({
+    where: { status: "PENDENTE", dataAgendada: { lte: new Date() } },
+  });
+
+  for (const agendamento of pendentes) {
+
+    try {
+
+      await processarUm(agendamento);
+
     } catch (erro) {
 
       console.error(`[relatorio-envio] Falha ao enviar agendamento ${agendamento.id}:`, erro.message);
@@ -269,6 +279,41 @@ const processarPendentes = async () => {
     }
 
   }
+
+};
+
+// Botão "Enviar agora" (RelatorioEnvio.jsx) -- processa esse
+// agendamento específico na hora, sem esperar o próximo tick do job.
+// Só dispara um PENDENTE (nunca reenviar um que já foi ENVIADO/deu
+// ERRO por engano de clique duplo).
+const enviarAgora = async (id) => {
+
+  const agendamento = await prisma.relatorioAgendado.findUnique({ where: { id } });
+
+  if (!agendamento) {
+    throw new Error("Agendamento não encontrado.");
+  }
+
+  if (agendamento.status !== "PENDENTE") {
+    throw new Error("Só dá pra enviar agora um agendamento que ainda não foi processado.");
+  }
+
+  try {
+
+    await processarUm(agendamento);
+
+  } catch (erro) {
+
+    await prisma.relatorioAgendado.update({
+      where: { id },
+      data: { status: "ERRO", erro: erro.message },
+    });
+
+    throw erro;
+
+  }
+
+  return prisma.relatorioAgendado.findUnique({ where: { id } });
 
 };
 
@@ -295,5 +340,6 @@ module.exports = {
   listar,
   cancelar,
   processarPendentes,
+  enviarAgora,
   obterArquivo,
 };

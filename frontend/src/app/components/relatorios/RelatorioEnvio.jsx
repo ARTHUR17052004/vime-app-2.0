@@ -9,6 +9,7 @@ import Card from "../ui/Card";
 import Select from "../ui/Select";
 import Input from "../ui/Input";
 import Button from "../ui/Button";
+import SelectBusca from "../common/SelectBusca";
 
 import { RelatorioService } from "@/services/relatorio.service";
 import { ContaPagamentoService } from "@/services/contaPagamento.service";
@@ -54,6 +55,7 @@ export default function RelatorioEnvio({ podeEnviar = true, podeCancelar = true 
   const [erro, setErro] = useState("");
   const [sucesso, setSucesso] = useState("");
   const [enviandoForm, setEnviandoForm] = useState(false);
+  const [enviandoAgora, setEnviandoAgora] = useState(false);
   const [cancelandoId, setCancelandoId] = useState(null);
   const [baixandoId, setBaixandoId] = useState(null);
 
@@ -138,6 +140,56 @@ export default function RelatorioEnvio({ podeEnviar = true, podeCancelar = true 
 
   }
 
+  // "Enviar agora" -- cria o agendamento com a data/hora de agora
+  // mesmo (ignora o que estiver em "Enviar em") e processa na hora, em
+  // vez de esperar o próximo tick do job de 15 em 15 min.
+  async function enviarAgora() {
+
+    setErro("");
+    setSucesso("");
+
+    if (!relatorioChave || !destinatarioEmail) {
+      setErro("Preencha o relatório e o e-mail de destino.");
+      return;
+    }
+
+    if (ehExtratoConta && (!contaPagamentoId || !mesReferencia)) {
+      setErro("Escolha a conta e o mês do extrato.");
+      return;
+    }
+
+    setEnviandoAgora(true);
+
+    try {
+
+      const resposta = await RelatorioService.agendar({
+        relatorioChave,
+        formato: ehExtratoConta ? "excel" : formato,
+        destinatarioEmail: destinatarioEmail.trim(),
+        dataAgendada: new Date().toISOString(),
+        recorrente,
+        ...(ehExtratoConta ? { contaPagamentoId, mesReferencia } : {}),
+      });
+
+      await RelatorioService.enviarAgora(resposta.data.id);
+
+      setSucesso("Enviado agora.");
+      setDestinatarioEmail("");
+      await carregar();
+
+    } catch (err) {
+
+      setErro(err.message || "Erro ao enviar agora.");
+      await carregar();
+
+    } finally {
+
+      setEnviandoAgora(false);
+
+    }
+
+  }
+
   async function cancelar(id) {
 
     setErro("");
@@ -196,16 +248,18 @@ export default function RelatorioEnvio({ podeEnviar = true, podeCancelar = true 
         <form onSubmit={agendar} className="grid grid-cols-1 md:grid-cols-5 gap-3 items-end mt-6">
 
           <div className="md:col-span-2">
-            <Select
-              label="Relatório"
+            <label className="block text-xs text-[var(--text-faint)] mb-1.5">
+              Relatório
+            </label>
+            <SelectBusca
               value={relatorioChave}
-              onChange={(e) => setRelatorioChave(e.target.value)}
-            >
-              <option value={CHAVE_EXTRATO_CONTA}>Extrato de Receitas (por conta/mês)</option>
-              {tipos.map((t) => (
-                <option key={t.chave} value={t.chave}>{t.rotulo}</option>
-              ))}
-            </Select>
+              onChange={setRelatorioChave}
+              placeholder="Digite pra buscar um relatório..."
+              options={[
+                { id: CHAVE_EXTRATO_CONTA, label: "Extrato de Receitas (por conta/mês)" },
+                ...tipos.map((t) => ({ id: t.chave, label: t.rotulo })),
+              ]}
+            />
           </div>
 
           {ehExtratoConta ? (
@@ -248,12 +302,28 @@ export default function RelatorioEnvio({ podeEnviar = true, podeCancelar = true 
             onChange={(e) => setDestinatarioEmail(e.target.value)}
           />
 
-          <Input
-            label="Enviar em"
-            type="datetime-local"
-            value={dataAgendada}
-            onChange={(e) => setDataAgendada(e.target.value)}
-          />
+          <div className="flex items-end gap-2">
+
+            <div className="flex-1">
+              <Input
+                label="Enviar em"
+                type="datetime-local"
+                value={dataAgendada}
+                onChange={(e) => setDataAgendada(e.target.value)}
+              />
+            </div>
+
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={enviarAgora}
+              disabled={enviandoAgora}
+              loading={enviandoAgora}
+            >
+              Enviar agora
+            </Button>
+
+          </div>
 
           <div className="md:col-span-5 flex items-center justify-between gap-4 flex-wrap">
 

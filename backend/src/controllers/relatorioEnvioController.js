@@ -22,4 +22,9 @@ const baixarArquivo = async (req, res) => {
   return res.send(buffer);
 };
 
-module.exports = { listar, criar, cancelar, baixarArquivo };
+const enviarAgora = async (req, res) => {
+  const dados = await relatorioEnvioService.enviarAgora(req.params.id);
+  return res.json({ success: true, data: dados });
+};
+
+module.exports = { listar, criar, cancelar, baixarArquivo, enviarAgora };

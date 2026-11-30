@@ -26,4 +26,8 @@ router.post("/agendados", permissaoMiddleware("relatorios.enviar"), relatorioEnv
 router.delete("/agendados/:id", permissaoMiddleware("relatorios.cancelarEnvio"), relatorioEnvioController.cancelar);
 router.get("/agendados/:id/arquivo", permissaoMiddleware("relatorios.visualizar"), relatorioEnvioController.baixarArquivo);
 
+// "Enviar agora" (RelatorioEnvio.jsx) -- processa esse agendamento na
+// hora, sem esperar o próximo tick do job de 15 em 15 min.
+router.post("/agendados/:id/enviar-agora", permissaoMiddleware("relatorios.enviar"), relatorioEnvioController.enviarAgora);
+
 module.exports = router;
