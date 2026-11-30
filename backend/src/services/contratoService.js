@@ -1057,6 +1057,62 @@ const enviarParaClicksign = async (contratoId, signatariosExtras = [], autor) =>
 
 };
 
+// Caminho dedicado e mínimo só pra corrigir o Dia de Vencimento --
+// criado em 30/11/2026 depois de tentativas via "Editar Contrato"
+// (atualizar() normal) falharem sem deixar rastro nenhum (nem
+// auditoria, nem erro visível) pro usuário. Sem toda a validação de
+// Campos Obrigatórios/demais campos do form inteiro -- só confere o
+// essencial e grava, com log em cada passo pra nunca mais falhar em
+// silêncio.
+const ajustarVencimento = async (id, novoDia, autor) => {
+
+  console.log(`[ajustarVencimento] início -- contrato=${id} novoDia=${novoDia} autor=${autor?.nome || "desconhecido"}`);
+
+  const dia = Number(novoDia);
+
+  if (!Number.isInteger(dia) || dia < 1 || dia > 31) {
+    throw new Error("Dia de vencimento inválido -- precisa ser um número inteiro entre 1 e 31.");
+  }
+
+  const anterior = await prisma.contrato.findUnique({ where: { id } });
+
+  if (!anterior) {
+    throw new Error("Contrato não encontrado.");
+  }
+
+  console.log(`[ajustarVencimento] contrato encontrado -- diaVencimento atual=${anterior.diaVencimento}`);
+
+  const contrato = await prisma.contrato.update({
+    where: { id },
+    data: { diaVencimento: dia },
+  });
+
+  console.log(`[ajustarVencimento] update no banco OK -- diaVencimento agora=${contrato.diaVencimento}`);
+
+  await auditoriaService.registrar({
+    usuarioId: autor?.id || null,
+    usuarioNome: autor?.nome || "Sistema",
+    modulo: "CONTRATOS",
+    registroId: contrato.id,
+    acao: "ATUALIZAR",
+    valorAnterior: { diaVencimento: anterior.diaVencimento },
+    valorNovo: { diaVencimento: contrato.diaVencimento },
+  });
+
+  await logService.registrar({
+    usuarioId: autor?.id || null,
+    usuarioNome: autor?.nome || "Sistema",
+    modulo: "CONTRATOS",
+    acao: "ATUALIZAR",
+    descricao: `Dia de vencimento do contrato ${contrato.id} alterado de ${anterior.diaVencimento} para ${contrato.diaVencimento} por ${autor?.nome || "Sistema"}.`,
+  });
+
+  console.log(`[ajustarVencimento] concluído com sucesso -- contrato=${id}`);
+
+  return contrato;
+
+};
+
 module.exports = {
   listar,
   buscarPorId,
@@ -1067,5 +1123,6 @@ module.exports = {
   renovar,
   anexarArquivo,
   notificarSeVencimentoProximo,
-  enviarParaClicksign
+  enviarParaClicksign,
+  ajustarVencimento,
 };

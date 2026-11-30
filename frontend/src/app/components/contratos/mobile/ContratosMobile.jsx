@@ -77,6 +77,7 @@ export default function ContratosMobile({
   onEnviarClicksign,
   onRenovar,
   onEncerrar,
+  onAjustarVencimento,
   search,
   onSearchChange,
   residenciaSelecionada,
@@ -318,6 +319,7 @@ export default function ContratosMobile({
                 onEnviarClicksign={onEnviarClicksign}
                 onRenovar={onRenovar}
                 onEncerrar={onEncerrar}
+                onAjustarVencimento={onAjustarVencimento}
                 onAbrir={() => router.push(`/contratos/${contrato.id}`)}
               />
             ))}
@@ -473,6 +475,7 @@ function ContratoCard({
   onEnviarClicksign,
   onRenovar,
   onEncerrar,
+  onAjustarVencimento,
   onAbrir,
 }) {
   const podeEditar = usePermissao("contratos.editar");
@@ -622,6 +625,16 @@ function ContratoCard({
             label="Editar"
             cor="text-yellow-400 hover:bg-yellow-500/10"
             onClick={() => onEdit?.(contrato)}
+            onCloseMenu={() => setOpen(false)}
+          />
+        )}
+
+        {podeEditar && (
+          <MenuItem
+            icon={<CalendarClock size={17} />}
+            label="Ajustar Vencimento"
+            cor="text-sky-400 hover:bg-sky-500/10"
+            onClick={() => onAjustarVencimento?.(contrato)}
             onCloseMenu={() => setOpen(false)}
           />
         )}

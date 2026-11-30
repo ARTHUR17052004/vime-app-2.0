@@ -102,6 +102,17 @@ router.patch(
 
 router.patch('/:id/renovar', podeContrato('editar'), contratoController.renovar);
 
+// Caminho dedicado só pro Dia de Vencimento (ver contratoController.
+// ajustarVencimento) -- criado em 30/11/2026 porque "Editar Contrato"
+// normal estava falhando sem deixar rastro nenhum. Passa pela mesma
+// trava de senha, só não entra em todo o resto da validação do form.
+router.patch(
+  '/:id/vencimento',
+  podeContrato('editar'),
+  exigirConfirmacaoEdicaoVencimentoContrato,
+  contratoController.ajustarVencimento
+);
+
 // Envio pra assinatura é ação do próprio Contrato (finaliza o
 // documento), não do módulo "Clicksign" (que cobre a área de
 // integração/documentos avulsos) -- fica sob a permissão de Contratos.

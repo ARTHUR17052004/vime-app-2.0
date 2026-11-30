@@ -15,6 +15,7 @@ import {
   Ban,
   ChevronUp,
   ChevronDown,
+  CalendarClock,
 } from "lucide-react";
 
 import Table from "../ui/Table";
@@ -66,6 +67,7 @@ export default function ContratoTable({
   onEnviarClicksign,
   onRenovar,
   onEncerrar,
+  onAjustarVencimento,
   ordenacao,
   onOrdenar,
 }) {
@@ -563,6 +565,41 @@ export default function ContratoTable({
                     <Pencil size={18} />
 
                     Editar
+
+                  </button>
+
+                )}
+
+                {podeEditar && (
+
+                  <button
+                    onClick={() => {
+
+                      setMenuAberto(null);
+
+                      onAjustarVencimento?.(contrato);
+
+                    }}
+                    className="
+                      flex
+                      items-center
+                      gap-3
+
+                      w-full
+
+                      px-5
+                      py-3
+
+                      text-sky-400
+
+                      hover:bg-sky-500/10
+                      transition
+                    "
+                  >
+
+                    <CalendarClock size={18} />
+
+                    Ajustar Vencimento
 
                   </button>
 

@@ -262,6 +262,44 @@ const enviarClicksign = async (req, res) => {
 
 };
 
+// Endpoint dedicado e enxuto só pro Dia de Vencimento -- try/catch
+// próprio (em vez de deixar o errorMiddleware pegar) pra garantir que
+// QUALQUER falha aqui sempre volta como JSON com mensagem clara pro
+// usuário, nunca em silêncio. Log também no console do servidor pra
+// sobrar rastro mesmo se, por algum motivo, a resposta não chegar no
+// navegador.
+const ajustarVencimento = async (req, res) => {
+
+  if (await foraDoEscopo(req)) {
+    return res.status(404).json({ success: false, message: 'Contrato não encontrado.' });
+  }
+
+  try {
+
+    const contrato = await contratoService.ajustarVencimento(
+      req.params.id,
+      req.body.diaVencimento,
+      req.usuario
+    );
+
+    return res.json({
+      success: true,
+      data: contrato
+    });
+
+  } catch (erro) {
+
+    console.error('[ajustarVencimento] erro:', erro);
+
+    return res.status(400).json({
+      success: false,
+      message: erro.message || 'Erro ao ajustar o dia de vencimento.'
+    });
+
+  }
+
+};
+
 module.exports = {
   listar,
   buscarPorId,
@@ -274,5 +312,6 @@ module.exports = {
   uploadArquivo,
   baixarArquivo,
   removerArquivo,
-  enviarClicksign
+  enviarClicksign,
+  ajustarVencimento,
 };

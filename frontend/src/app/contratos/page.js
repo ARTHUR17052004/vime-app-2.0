@@ -32,6 +32,7 @@ import ConfirmVistoriaEntregaModal from "../components/common/ConfirmVistoriaEnt
 import TerminoAntecipadoModal from "../components/common/TerminoAntecipadoModal";
 import ResidenciaFiltro from "../components/common/ResidenciaFiltro";
 import ContratosMobile from "../components/contratos/mobile/ContratosMobile";
+import AjustarVencimentoModal from "../components/contratos/AjustarVencimentoModal";
 
 import { ContratoService } from "@/services/contratos.service";
 import { usePermissao } from "../../hooks/usePermissao";
@@ -121,6 +122,9 @@ function ContratosPageConteudo() {
     useState([]);
 
   const [contratoEditando, setContratoEditando] =
+    useState(null);
+
+  const [contratoAjustandoVencimento, setContratoAjustandoVencimento] =
     useState(null);
 
   const [search, setSearch] =
@@ -258,6 +262,12 @@ function ContratosPageConteudo() {
     setContratoEditando(contrato);
 
     setModalOpen(true);
+
+  }
+
+  function abrirAjustarVencimento(contrato) {
+
+    setContratoAjustandoVencimento(contrato);
 
   }
 
@@ -517,6 +527,7 @@ function ContratosPageConteudo() {
               onEnviarClicksign={setDemonstrativoContratoId}
               onRenovar={renovarContrato}
               onEncerrar={encerrarContrato}
+              onAjustarVencimento={abrirAjustarVencimento}
               search={search}
               onSearchChange={setSearch}
               residenciaSelecionada={residenciaSelecionada}
@@ -580,6 +591,13 @@ function ContratosPageConteudo() {
                 }
                 await carregarContratos();
               }}
+            />
+
+            <AjustarVencimentoModal
+              aberto={!!contratoAjustandoVencimento}
+              contrato={contratoAjustandoVencimento}
+              onFechar={() => setContratoAjustandoVencimento(null)}
+              onSalvo={() => carregarContratos()}
             />
 
           </PageContainer>
@@ -743,6 +761,7 @@ function ContratosPageConteudo() {
                   onEnviarClicksign={setDemonstrativoContratoId}
                   onRenovar={renovarContrato}
                   onEncerrar={encerrarContrato}
+                  onAjustarVencimento={abrirAjustarVencimento}
                   ordenacao={ordenacao}
                   onOrdenar={setOrdenacao}
                 />
@@ -829,6 +848,13 @@ function ContratosPageConteudo() {
             }
             await carregarContratos();
           }}
+        />
+
+        <AjustarVencimentoModal
+          aberto={!!contratoAjustandoVencimento}
+          contrato={contratoAjustandoVencimento}
+          onFechar={() => setContratoAjustandoVencimento(null)}
+          onSalvo={() => carregarContratos()}
         />
 
       </PageContainer>

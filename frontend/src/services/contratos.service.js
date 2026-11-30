@@ -125,4 +125,14 @@ export const ContratoService = {
       method: "DELETE",
     });
   },
+
+  // Caminho dedicado e mínimo só pro Dia de Vencimento (ver
+  // AjustarVencimentoModal.jsx) -- criado em 30/11/2026 porque editar
+  // pela tela normal estava falhando sem erro nenhum visível.
+  ajustarVencimento(id, diaVencimento, senhaConfirmacao) {
+    return api(`/contratos/${id}/vencimento`, {
+      method: "PATCH",
+      body: JSON.stringify({ diaVencimento, senhaConfirmacao }),
+    });
+  },
 };
