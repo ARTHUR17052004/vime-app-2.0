@@ -237,25 +237,6 @@ export default function InquilinoDetalhesPage() {
                 />
 
                 <Info
-                  label="Tipo de Garantia"
-                  value={inquilino.tipoGarantia}
-                />
-
-                <Info
-                  label="Valor da Caução"
-                  value={
-                    inquilino.valorCaucao
-                      ? `R$ ${inquilino.valorCaucao}`
-                      : "-"
-                  }
-                />
-
-                <Info
-                  label="Índice de Reajuste"
-                  value={inquilino.indiceReajuste}
-                />
-
-                <Info
                   label="Status"
                   value={
                     inquilino.ativo
