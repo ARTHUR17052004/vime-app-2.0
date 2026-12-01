@@ -120,18 +120,19 @@ const iniciarJobs = () => {
 
   // Disparo automático ao banco: dia 01, depois da janela de revisão.
   //
-  // Pedido do usuário em 30/11/2026 (ajustado de novo em 01/12/2026: de
-  // 15h pra 16h, e depois pra 17h, pra dar tempo de gerar o backlog de
-  // receitas atrasadas antes do disparo): só o disparo de hoje
-  // (01/12/2026) precisa sair mais tarde, não o horário padrão dos
-  // próximos meses -- por isso NÃO mexe no "0 7 1 * *" de verdade. Em
-  // vez disso, o job das 7h pula só nesse dia específico, e um segundo
-  // cron às 17h roda só nesse mesmo dia específico -- comparando a data
-  // (fuso de Brasília, não UTC) contra essa data fixa. Nos próximos
-  // meses os dois "if" abaixo nunca mais batem, então o disparo volta
-  // sozinho pro horário de sempre (7h) sem precisar lembrar de
-  // reverter nada.
+  // Pedido do usuário em 30/11/2026 (ajustado de novo várias vezes em
+  // 01/12/2026: 15h -> 16h -> 17h -> cancelado de hoje de vez, adiado
+  // pra amanhã 02/12 às 11h, pra dar mais tempo de revisar o backlog de
+  // receitas atrasadas gerado hoje): só o disparo de hoje (01/12/2026)
+  // é cancelado, não o horário padrão dos próximos meses -- por isso
+  // NÃO mexe no "0 7 1 * *" de verdade, só pula ele nessa data
+  // específica. O disparo excepcional (amanhã, 11h) é um cron à parte
+  // travado pra essa data exata -- não é "dia 02" todo mês, só
+  // 02/12/2026 mesmo. Depois de amanhã isso não bate mais nunca, e o
+  // disparo volta sozinho pro horário de sempre (7h, dia 01) sem
+  // precisar lembrar de reverter nada.
   const DIA_DISPARO_ADIADO = "2026-12-01";
+  const DIA_DISPARO_EXCEPCIONAL = "2026-12-02";
   const dataDeHojeEmSaoPaulo = () =>
     new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
 
@@ -140,8 +141,8 @@ const iniciarJobs = () => {
     return dispararReceitasBanco();
   }, FUSO);
 
-  cron.schedule("0 17 1 * *", () => {
-    if (dataDeHojeEmSaoPaulo() !== DIA_DISPARO_ADIADO) return;
+  cron.schedule("0 11 2 * *", () => {
+    if (dataDeHojeEmSaoPaulo() !== DIA_DISPARO_EXCEPCIONAL) return;
     return dispararReceitasBanco();
   }, FUSO);
 
