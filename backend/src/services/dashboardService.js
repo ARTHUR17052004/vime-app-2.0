@@ -286,7 +286,21 @@ const ocupacaoPorResidencia = async (usuario) => {
         // por status) batia 8, mas a soma de "Vagas" por residência
         // dava só 3 -- 5 kitnets vazias tinham dívida de ex-inquilino
         // ainda em aberto e caíam aqui antes de chegar no DISPONIVEL.
-        if (kitnet.status === 'DISPONIVEL') vagas++;
+        if (kitnet.status === 'DISPONIVEL') {
+          vagas++;
+          // Vazia entra na lista também -- pedido do usuário em
+          // 01/12/2026: quer ver a kitnet vazia ali junto, só que sem
+          // inquilino/selo de atraso (o front mostra "Disponível" no
+          // lugar do nome e esconde o selo pra esse status).
+          moradores.push({
+            kitnetId: kitnet.id,
+            kitnetNome: kitnet.nome || kitnet.numero,
+            inquilinoNome: null,
+            status: 'DISPONIVEL',
+            valor: null,
+            vencimento: null,
+          });
+        }
         continue;
       }
 
@@ -306,12 +320,13 @@ const ocupacaoPorResidencia = async (usuario) => {
 
     }
 
-    // Atrasada primeiro (mais urgente), depois Pendente, depois Em dia;
-    // dentro de Atrasada/Pendente, vencimento mais antigo primeiro.
-    const PRIORIDADE = { ATRASADA: 0, PENDENTE: 1, EM_DIA: 2 };
+    // Atrasada primeiro (mais urgente), depois Pendente, depois Em dia,
+    // Disponível (vazia) por último; dentro de Atrasada/Pendente,
+    // vencimento mais antigo primeiro.
+    const PRIORIDADE = { ATRASADA: 0, PENDENTE: 1, EM_DIA: 2, DISPONIVEL: 3 };
     moradores.sort((a, b) => {
       if (a.status !== b.status) return PRIORIDADE[a.status] - PRIORIDADE[b.status];
-      if (a.status === 'EM_DIA') return (a.kitnetNome || '').localeCompare(b.kitnetNome || '', 'pt-BR', { numeric: true });
+      if (a.status === 'EM_DIA' || a.status === 'DISPONIVEL') return (a.kitnetNome || '').localeCompare(b.kitnetNome || '', 'pt-BR', { numeric: true });
       return new Date(a.vencimento) - new Date(b.vencimento);
     });
 

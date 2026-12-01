@@ -468,26 +468,31 @@ export default function DashboardMobile({
                         <div className="mt-3 pt-3 border-t border-[var(--border-token)] space-y-2">
                           {residencia.moradores.map((m) => (
                             <div key={m.kitnetId} className="flex items-center justify-between gap-2">
-                              <span className="min-w-0 flex-1 text-[12px] text-[var(--text)] truncate">
+                              <span className={`min-w-0 flex-1 text-[12px] truncate ${m.status === "DISPONIVEL" ? "text-[var(--text-faint)]" : "text-[var(--text)]"}`}>
                                 <b>{m.kitnetNome}</b>
-                                {m.inquilinoNome ? ` · ${m.inquilinoNome}` : ""}
+                                {m.status === "DISPONIVEL" ? " · Disponível" : m.inquilinoNome ? ` · ${m.inquilinoNome}` : ""}
                               </span>
                               {m.valor != null && (
                                 <span className="shrink-0 text-[11px] text-[var(--text-faint)] tabular-nums">
                                   {formatCurrency(m.valor)}
                                 </span>
                               )}
-                              <span
-                                className={`shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                                  m.status === "ATRASADA"
-                                    ? "text-red-400 bg-red-500/10"
-                                    : m.status === "PENDENTE"
-                                    ? "text-amber-400 bg-amber-500/10"
-                                    : "text-emerald-400 bg-emerald-500/10"
-                                }`}
-                              >
-                                {m.status === "ATRASADA" ? "Atrasada" : m.status === "PENDENTE" ? "Em aberto" : "Em dia"}
-                              </span>
+                              {/* Vazia (Disponível) não tem situação de
+                                  cobrança nenhuma -- sem selo. Pedido do
+                                  usuário em 01/12/2026. */}
+                              {m.status !== "DISPONIVEL" && (
+                                <span
+                                  className={`shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                                    m.status === "ATRASADA"
+                                      ? "text-red-400 bg-red-500/10"
+                                      : m.status === "PENDENTE"
+                                      ? "text-amber-400 bg-amber-500/10"
+                                      : "text-emerald-400 bg-emerald-500/10"
+                                  }`}
+                                >
+                                  {m.status === "ATRASADA" ? "Atrasada" : m.status === "PENDENTE" ? "Em aberto" : "Em dia"}
+                                </span>
+                              )}
                             </div>
                           ))}
                         </div>
