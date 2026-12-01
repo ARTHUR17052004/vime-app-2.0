@@ -18,6 +18,7 @@ import {
   LifeBuoy,
   Sparkles,
   LayoutGrid,
+  Zap,
 } from "lucide-react";
 
 // `permissao` é a chave conferida contra usuario.permissoes (ver
@@ -169,6 +170,16 @@ const menuConfig = [
         icon: Bot,
         badge: "IA",
         permissao: "whatsapp.visualizar",
+      },
+      {
+        // Ferramenta de teste provisória (ver /disjuntores/page.js) --
+        // fica no menu só pra ser achável/navegável enquanto a tela
+        // definitiva não existe. Pedido do usuário em 01/12/2026.
+        label: "Disjuntores",
+        href: "/disjuntores",
+        icon: Zap,
+        badge: "Teste",
+        permissao: "disjuntores.visualizar",
       },
     ],
   },
