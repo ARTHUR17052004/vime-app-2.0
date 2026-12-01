@@ -13,6 +13,7 @@ const receitaService = require("./receitaService");
 const { filtroContrato } = require("../utils/escopoLocador");
 const { kitnetAindaOcupada, inquilinoTemOutroContratoAtivo, gerarVistoriaDeEntrega } = require("../utils/kitnetOcupacao");
 const { diffCampos } = require("../utils/diffCampos");
+const { calcularFimCicloAtual } = require("../utils/cicloContrato");
 
 // Mesmo problema do vistoriaService.semMidia -- arquivoDados é o
 // PDF/foto do contrato em base64 (às vezes alguns MB), que não precisa
@@ -867,9 +868,14 @@ const encerrar = async (id, autor, opcoes = {}) => {
 
 };
 
-// Prazo padrão de renovação: sempre 4 meses a partir do dia em que o
-// usuário clica em "Renovar" (não a partir do fim do contrato anterior
-// -- combinado com o usuário: a renovação conta da data do clique).
+// Regra dos "4 ciclos" (pedido do usuário em 01/12/2026, revisitando o
+// combinado de 26/11/2026): contrato vive em ciclos fixos de 4 em 4
+// meses contados a partir do dataInicio ORIGINAL -- a renovação (manual
+// ou automática) sempre pousa no fim do ciclo atual, no mesmo
+// dia-do-mês do início de verdade, nunca "today + 4 meses" (isso fazia
+// o dia-do-mês derivar conforme a data em que o job/clique acontecesse).
+// Sem dataInicio pra ancorar (não deveria existir, mas por segurança),
+// cai pro comportamento antigo.
 const MESES_RENOVACAO = 4;
 
 const renovar = async (id, autor) => {
@@ -882,7 +888,8 @@ const renovar = async (id, autor) => {
     throw new Error('Contrato não encontrado.');
   }
 
-  const novaDataFim = somarMeses(new Date(), MESES_RENOVACAO);
+  const ciclo = anterior.dataInicio ? calcularFimCicloAtual(anterior.dataInicio) : null;
+  const novaDataFim = ciclo ? ciclo.fimCiclo : somarMeses(new Date(), MESES_RENOVACAO);
 
   const contrato = await prisma.contrato.update({
     where: { id },
