@@ -255,13 +255,42 @@ const processarUm = async (agendamento) => {
 // Chamado pelo job (enviarRelatoriosAgendadosJob.js, de 15 em 15 min) --
 // cada agendamento resolve sozinho: um erro num não trava os outros da
 // fila.
+//
+// Autocura: um PROCESSANDO que ficou preso há mais de 10 min (processo
+// morreu no meio do envio -- deploy, crash, etc. -- sem chegar no
+// ENVIADO/ERRO final) volta pra PENDENTE sozinho, sem precisar de
+// ninguém mexer no banco na mão.
 const processarPendentes = async () => {
+
+  await prisma.relatorioAgendado.updateMany({
+    where: { status: "PROCESSANDO", updatedAt: { lte: new Date(Date.now() - 10 * 60 * 1000) } },
+    data: { status: "PENDENTE" },
+  });
 
   const pendentes = await prisma.relatorioAgendado.findMany({
     where: { status: "PENDENTE", dataAgendada: { lte: new Date() } },
   });
 
   for (const agendamento of pendentes) {
+
+    // Trava otimista: só quem conseguir "reservar" o registro (UPDATE
+    // que exige status ainda PENDENTE) segue com o envio. Se outro
+    // processo rodando esse mesmo job ao mesmo tempo (ex.: um backend
+    // de debug local esquecido ligado e apontando pro banco de
+    // produção, ou dois workers em paralelo) já pegou essa linha
+    // primeiro, o UPDATE não acha nada pra mudar (count === 0) e esse
+    // processo pula -- nunca manda o mesmo e-mail em dobro nem cria o
+    // "próximo da série" duas vezes. Bug real em 01/12/2026: um
+    // backend local de debug mandou 4 extratos em dobro porque os dois
+    // processos pegaram a mesma fila ao mesmo tempo.
+    const reservado = await prisma.relatorioAgendado.updateMany({
+      where: { id: agendamento.id, status: "PENDENTE" },
+      data: { status: "PROCESSANDO" },
+    });
+
+    if (reservado.count === 0) {
+      continue;
+    }
 
     try {
 
@@ -288,15 +317,19 @@ const processarPendentes = async () => {
 // ERRO por engano de clique duplo).
 const enviarAgora = async (id) => {
 
-  const agendamento = await prisma.relatorioAgendado.findUnique({ where: { id } });
+  // Mesma trava otimista de processarPendentes -- evita mandar em
+  // dobro se o botão for clicado duas vezes rápido, ou se o job de
+  // fundo pegar esse mesmo agendamento ao mesmo tempo.
+  const reservado = await prisma.relatorioAgendado.updateMany({
+    where: { id, status: "PENDENTE" },
+    data: { status: "PROCESSANDO" },
+  });
 
-  if (!agendamento) {
-    throw new Error("Agendamento não encontrado.");
-  }
-
-  if (agendamento.status !== "PENDENTE") {
+  if (reservado.count === 0) {
     throw new Error("Só dá pra enviar agora um agendamento que ainda não foi processado.");
   }
+
+  const agendamento = await prisma.relatorioAgendado.findUnique({ where: { id } });
 
   try {
 

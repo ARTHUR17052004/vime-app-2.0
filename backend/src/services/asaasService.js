@@ -537,6 +537,11 @@ const enviarCobranca = async (receitaId, contaResolvida = null) => {
         email: pagador.email,
         mobilePhone: (pagador.telefone || '').replace(/\D/g, ''),
         cpfCnpj: (pagador.cpf || '').replace(/\D/g, ''),
+        // O VIME já avisa o inquilino por conta própria (WhatsApp) --
+        // sem isso, a Asaas manda os avisos dela também (email/SMS/
+        // WhatsApp) e cobra taxa de mensageria por cada um, mesmo sem
+        // ninguém ter pedido. Pedido do usuário em 30/11/2026.
+        notificationDisabled: true,
       }, override);
 
       customerId = cliente.id;
