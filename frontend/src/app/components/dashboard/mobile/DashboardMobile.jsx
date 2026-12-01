@@ -460,29 +460,33 @@ export default function DashboardMobile({
                         Ocupação da residência
                       </p>
 
-                      {/* Quem exatamente está atrasado/em aberto nessa
-                          residência -- os 3 cards acima só dão o número,
-                          não diziam qual kitnet/inquilino. Pedido do
-                          usuário em 01/12/2026. */}
-                      {residencia.pendencias?.length > 0 && (
+                      {/* Todo mundo que mora ali, não só quem tem
+                          problema -- os 3 cards acima só dão o número,
+                          não diziam qual kitnet/inquilino é qual. Pedido
+                          do usuário em 01/12/2026. */}
+                      {residencia.moradores?.length > 0 && (
                         <div className="mt-3 pt-3 border-t border-[var(--border-token)] space-y-2">
-                          {residencia.pendencias.map((p) => (
-                            <div key={p.kitnetId} className="flex items-center justify-between gap-2">
+                          {residencia.moradores.map((m) => (
+                            <div key={m.kitnetId} className="flex items-center justify-between gap-2">
                               <span className="min-w-0 flex-1 text-[12px] text-[var(--text)] truncate">
-                                <b>{p.kitnetNome}</b>
-                                {p.inquilinoNome ? ` · ${p.inquilinoNome}` : ""}
+                                <b>{m.kitnetNome}</b>
+                                {m.inquilinoNome ? ` · ${m.inquilinoNome}` : ""}
                               </span>
-                              <span className="shrink-0 text-[11px] text-[var(--text-faint)] tabular-nums">
-                                {formatCurrency(p.valor)}
-                              </span>
+                              {m.valor != null && (
+                                <span className="shrink-0 text-[11px] text-[var(--text-faint)] tabular-nums">
+                                  {formatCurrency(m.valor)}
+                                </span>
+                              )}
                               <span
                                 className={`shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                                  p.status === "ATRASADA"
+                                  m.status === "ATRASADA"
                                     ? "text-red-400 bg-red-500/10"
-                                    : "text-amber-400 bg-amber-500/10"
+                                    : m.status === "PENDENTE"
+                                    ? "text-amber-400 bg-amber-500/10"
+                                    : "text-emerald-400 bg-emerald-500/10"
                                 }`}
                               >
-                                {p.status === "ATRASADA" ? "Atrasada" : "Em aberto"}
+                                {m.status === "ATRASADA" ? "Atrasada" : m.status === "PENDENTE" ? "Em aberto" : "Em dia"}
                               </span>
                             </div>
                           ))}
