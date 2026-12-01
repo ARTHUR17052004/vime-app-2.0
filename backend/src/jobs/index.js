@@ -120,14 +120,15 @@ const iniciarJobs = () => {
 
   // Disparo automático ao banco: dia 01, depois da janela de revisão.
   //
-  // Pedido do usuário em 30/11/2026: só o disparo de amanhã (01/12/2026)
-  // precisa sair mais tarde (15h), não o horário padrão dos próximos
-  // meses -- por isso NÃO mexe no "0 7 1 * *" de verdade. Em vez disso,
-  // o job das 7h pula só nesse dia específico, e um segundo cron às 15h
-  // roda só nesse mesmo dia específico -- comparando a data (fuso de
-  // Brasília, não UTC) contra essa data fixa. Nos próximos meses os dois
-  // "if" abaixo nunca mais batem, então o disparo volta sozinho pro
-  // horário de sempre (7h) sem precisar lembrar de reverter nada.
+  // Pedido do usuário em 30/11/2026 (ajustado de novo em 01/12/2026, de
+  // 15h pra 16h): só o disparo de hoje (01/12/2026) precisa sair mais
+  // tarde, não o horário padrão dos próximos meses -- por isso NÃO mexe
+  // no "0 7 1 * *" de verdade. Em vez disso, o job das 7h pula só nesse
+  // dia específico, e um segundo cron às 16h roda só nesse mesmo dia
+  // específico -- comparando a data (fuso de Brasília, não UTC) contra
+  // essa data fixa. Nos próximos meses os dois "if" abaixo nunca mais
+  // batem, então o disparo volta sozinho pro horário de sempre (7h) sem
+  // precisar lembrar de reverter nada.
   const DIA_DISPARO_ADIADO = "2026-12-01";
   const dataDeHojeEmSaoPaulo = () =>
     new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
@@ -137,7 +138,7 @@ const iniciarJobs = () => {
     return dispararReceitasBanco();
   }, FUSO);
 
-  cron.schedule("0 15 1 * *", () => {
+  cron.schedule("0 16 1 * *", () => {
     if (dataDeHojeEmSaoPaulo() !== DIA_DISPARO_ADIADO) return;
     return dispararReceitasBanco();
   }, FUSO);
