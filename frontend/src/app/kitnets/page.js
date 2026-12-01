@@ -81,10 +81,21 @@ function KitnetsPageConteudo() {
   // -> abre já filtrado)? Lê o status da URL uma vez, na entrada.
   const searchParams = useSearchParams();
 
+  // Chegou aqui vindo do "Editar" da tela de Detalhes da Kitnet
+  // ([id]/page.js) -- essa tela não tem acesso ao modal/estado de edição
+  // daqui (eles só existem nesta página), então ela só manda o id pela
+  // URL e quem abre o modal de fato é este efeito, assim que a lista
+  // carregar.
+  const [idParaEditar, setIdParaEditar] = useState(null);
+
   useEffect(() => {
 
     const status = searchParams.get("status");
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (status) setStatusFiltro(status);
+
+    const editar = searchParams.get("editar");
+    if (editar) setIdParaEditar(editar);
 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -168,6 +179,19 @@ function KitnetsPageConteudo() {
     setModalOpen(true);
 
   }
+
+  useEffect(() => {
+
+    if (!idParaEditar || kitnets.length === 0) return;
+
+    const kitnet = kitnets.find((item) => String(item.id) === String(idParaEditar));
+
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (kitnet) editarKitnet(kitnet);
+
+    setIdParaEditar(null);
+
+  }, [idParaEditar, kitnets]);
 
   const excluirKitnet = async (id) => {
   const confirmar = window.confirm(

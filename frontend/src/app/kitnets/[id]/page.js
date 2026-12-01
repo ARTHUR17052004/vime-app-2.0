@@ -123,7 +123,7 @@ export default function KitnetDetalhesPage() {
                 {podeEditar && (
                   <Button
                     onClick={() =>
-                      router.push("/kitnets")
+                      router.push(`/kitnets?editar=${kitnet.id}`)
                     }
                   >
                     <Pencil size={18} />
