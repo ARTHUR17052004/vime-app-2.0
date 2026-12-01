@@ -8,16 +8,19 @@ const { emitirAtualizacao } = require('../socket');
 // Kitnet -> Contrato -> Receita: fonte única de verdade pro valor do
 // aluguel passa a ser a Kitnet (pedido do usuário em 01/12/2026).
 // Editar o aluguel da kitnet propaga pro Contrato ATIVO dela e pra
-// toda Receita de Aluguel ainda "aguardando envio ao banco" --
-// Pendente ou Atrasada, com gatewayReferencia vazio, a MESMA definição
-// que dispararReceitasBancoJob.js já usa pra "nunca foi enviada a
-// nenhum banco". Receita já enviada (gatewayReferencia preenchido)
-// NUNCA muda por aqui -- já virou cobrança de verdade no banco, mudar
-// o valor só localmente ficaria divergente do que foi emitido lá fora.
-// Chamado tanto da edição direta da kitnet (atualizar, abaixo) quanto
-// da sincronização em massa vinda da Residência (unidadeService.
-// sincronizarKitnets), pra nunca haver um caminho que muda o aluguel
-// da kitnet sem levar isso adiante.
+// Receita de Aluguel ainda Pendente, nunca enviada a nenhum banco
+// (gatewayReferencia vazio) -- a MESMA definição que
+// dispararReceitasBancoJob.js usa pra "nunca foi enviada a nenhum
+// banco", exceto que Atrasada fica de fora por pedido explícito do
+// usuário em 01/12/2026: uma cobrança que já venceu (Atrasada) não
+// deve ter o valor alterado por tabela, só manualmente (editando a
+// receita em si). Receita já enviada ao banco também NUNCA muda por
+// aqui -- já virou cobrança de verdade lá fora, mudar o valor só
+// localmente ficaria divergente do que foi emitido. Chamado tanto da
+// edição direta da kitnet (atualizar, abaixo) quanto da sincronização
+// em massa vinda da Residência (unidadeService.sincronizarKitnets),
+// pra nunca haver um caminho que muda o aluguel da kitnet sem levar
+// isso adiante.
 const propagarAluguelParaContratoEReceitas = async (kitnetId, novoAluguel) => {
 
   const contrato = await prisma.contrato.findFirst({
@@ -36,7 +39,7 @@ const propagarAluguelParaContratoEReceitas = async (kitnetId, novoAluguel) => {
   const resultado = await prisma.receita.updateMany({
     where: {
       categoria: 'Aluguel',
-      status: { in: ['PENDENTE', 'ATRASADA'] },
+      status: 'PENDENTE',
       gatewayReferencia: null,
       OR: [
         { contratoId: contrato.id },
