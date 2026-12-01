@@ -155,6 +155,12 @@ export default function DashboardMobile({
   // que o sistema barra assim que ele toca (ver Sidebar.jsx/menuConfig.js,
   // que já faz o mesmo no desktop).
   const acoesRapidas = [
+    // Botão amarelo de propósito (destoa dos outros, de leitura normal) --
+    // é o único atalho rápido que é um alerta ("tem kitnet parada"), não
+    // só uma ação de cadastro. Leva direto pra Kitnets já filtrado em
+    // "Disponível" (mesmo nome "Vazia" usado lá dentro). Pedido do
+    // usuário em 01/12/2026.
+    pode("kitnets.visualizar") && { titulo: "Vazias", icone: DoorOpen, href: "/kitnets?status=DISPONIVEL", cor: "text-amber-400" },
     pode("inquilinos.criar") && { titulo: "Novo Inquilino", icone: UserPlus, href: "/inquilinos" },
     pode("unidades.criar") && { titulo: "Nova Unidade", icone: Building2, href: "/unidades" },
     pode("financeiro.editar") && { titulo: "Lançar Recebimento", icone: DollarSign, href: "/financeiro" },
@@ -257,7 +263,7 @@ export default function DashboardMobile({
 
       {acoesRapidas.length > 0 && (
       <section className="grid grid-cols-4 gap-2">
-        {acoesRapidas.map(({ titulo, icone: Icone, href }) => (
+        {acoesRapidas.map(({ titulo, icone: Icone, href, cor }) => (
           <Link
             key={titulo}
             href={href}
@@ -276,7 +282,7 @@ export default function DashboardMobile({
               transition
             `}
           >
-            <Icone size={24} className="text-emerald-400" />
+            <Icone size={24} className={cor || "text-emerald-400"} />
             <span className="text-[11px] font-medium leading-tight text-[var(--text)]">
               {titulo}
             </span>
