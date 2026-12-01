@@ -77,48 +77,6 @@ module.exports = async () => {
     const inicioMesAlvo = new Date(proximoVencimento.getFullYear(), proximoVencimento.getMonth(), 1);
     const inicioMesSeguinte = new Date(proximoVencimento.getFullYear(), proximoVencimento.getMonth() + 1, 1);
 
-    // Também olha receita ligada por Contrato desse mesmo Inquilino
-    // (ver cobrancaRecorrenteService.js, o outro motor de recorrência --
-    // os dois geram "Aluguel" pro mesmo inquilino sem se conhecerem).
-    // Sem isso, esse motor duplicava por cima da cobrança que o motor
-    // de Contrato já tinha criado pro mês -- foi o que aconteceu em
-    // 11/2026, em quase todo contrato ativo.
-    const contratosDoInquilino = receita.inquilinoId
-      ? await prisma.contrato.findMany({
-          where: { inquilinoId: receita.inquilinoId },
-          select: { id: true },
-        })
-      : [];
-
-    const where = {
-      categoria: receita.categoria,
-      // Cancelada não conta como "já existe" -- sem isso, uma
-      // duplicata cancelada (ex.: as 29 do apagão de 11/2026) travava
-      // pra sempre a geração do mês seguinte, mesmo a cobrança de
-      // verdade já tendo sido paga.
-      status: { not: "CANCELADA" },
-      vencimento: { gte: inicioMesAlvo, lt: inicioMesSeguinte },
-      OR: receita.inquilinoId
-        ? [
-            { inquilinoId: receita.inquilinoId },
-            ...(contratosDoInquilino.length > 0
-              ? [{ contratoId: { in: contratosDoInquilino.map((c) => c.id) } }]
-              : []),
-          ]
-        : [{ inquilinoId: null }],
-    };
-
-    const existentes = await prisma.receita.findMany({ where });
-
-    const jaExiste = receita.inquilinoId
-      ? existentes.length > 0
-      : existentes.some((r) => r.pagadorCpf && r.pagadorCpf === receita.pagadorCpf);
-
-    if (jaExiste) {
-      jaExistiam++;
-      continue;
-    }
-
     // Taxa é da conta de PAGAMENTO, não do sistema inteiro -- resolve
     // pela kitnet desta receita de novo a cada uma (uma kitnet pode ter
     // conta própria, diferente da padrão do locador -- ver
@@ -141,27 +99,89 @@ module.exports = async () => {
       jurosValor = padrao.jurosValor;
     }
 
-    await prisma.receita.create({
-      data: {
-        inquilinoId: receita.inquilinoId,
-        locadorId: receita.locadorId,
-        pagadorNome: receita.pagadorNome,
-        pagadorCpf: receita.pagadorCpf,
-        pagadorEmail: receita.pagadorEmail,
-        pagadorTelefone: receita.pagadorTelefone,
+    // Checagem + criação dentro de uma transação com trava de banco
+    // (advisory lock, por inquilino -- ou por CPF do pagador avulso --
+    // liberada sozinha no fim da transação). Sem isso, dois processos
+    // rodando esse job ao mesmo tempo (ex.: um backend de debug local
+    // esquecido ligado no mesmo banco de produção, bug real de
+    // 01/12/2026 com o envio de relatório) podiam os dois ler "não
+    // existe ainda" antes de qualquer um criar -- aqui isso seria
+    // "Aluguel" duplicado de verdade pro inquilino, não só um e-mail.
+    const resultado = await prisma.$transaction(async (tx) => {
+
+      const chaveLock = receita.inquilinoId || receita.pagadorCpf || receita.id;
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${chaveLock}))`;
+
+      // Também olha receita ligada por Contrato desse mesmo Inquilino
+      // (ver cobrancaRecorrenteService.js, o outro motor de recorrência
+      // -- os dois geram "Aluguel" pro mesmo inquilino sem se
+      // conhecerem). Sem isso, esse motor duplicava por cima da
+      // cobrança que o motor de Contrato já tinha criado pro mês -- foi
+      // o que aconteceu em 11/2026, em quase todo contrato ativo.
+      const contratosDoInquilino = receita.inquilinoId
+        ? await tx.contrato.findMany({
+            where: { inquilinoId: receita.inquilinoId },
+            select: { id: true },
+          })
+        : [];
+
+      const where = {
         categoria: receita.categoria,
-        descricao: descricaoProximoMes(receita.descricao, proximoVencimento),
-        valor: receita.valor,
-        valorLiquido,
-        vencimento: proximoVencimento,
-        status: "PENDENTE",
-        recorrente: true,
-        multaValor,
-        jurosValor,
-      },
+        // Cancelada não conta como "já existe" -- sem isso, uma
+        // duplicata cancelada (ex.: as 29 do apagão de 11/2026) travava
+        // pra sempre a geração do mês seguinte, mesmo a cobrança de
+        // verdade já tendo sido paga.
+        status: { not: "CANCELADA" },
+        vencimento: { gte: inicioMesAlvo, lt: inicioMesSeguinte },
+        OR: receita.inquilinoId
+          ? [
+              { inquilinoId: receita.inquilinoId },
+              ...(contratosDoInquilino.length > 0
+                ? [{ contratoId: { in: contratosDoInquilino.map((c) => c.id) } }]
+                : []),
+            ]
+          : [{ inquilinoId: null }],
+      };
+
+      const existentes = await tx.receita.findMany({ where });
+
+      const jaExiste = receita.inquilinoId
+        ? existentes.length > 0
+        : existentes.some((r) => r.pagadorCpf && r.pagadorCpf === receita.pagadorCpf);
+
+      if (jaExiste) {
+        return { criada: false };
+      }
+
+      await tx.receita.create({
+        data: {
+          inquilinoId: receita.inquilinoId,
+          locadorId: receita.locadorId,
+          pagadorNome: receita.pagadorNome,
+          pagadorCpf: receita.pagadorCpf,
+          pagadorEmail: receita.pagadorEmail,
+          pagadorTelefone: receita.pagadorTelefone,
+          categoria: receita.categoria,
+          descricao: descricaoProximoMes(receita.descricao, proximoVencimento),
+          valor: receita.valor,
+          valorLiquido,
+          vencimento: proximoVencimento,
+          status: "PENDENTE",
+          recorrente: true,
+          multaValor,
+          jurosValor,
+        },
+      });
+
+      return { criada: true };
+
     });
 
-    criadas++;
+    if (resultado.criada) {
+      criadas++;
+    } else {
+      jaExistiam++;
+    }
 
   }
 

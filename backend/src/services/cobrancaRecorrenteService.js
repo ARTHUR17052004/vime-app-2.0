@@ -65,44 +65,6 @@ const gerarCobrancaParaContrato = async (contrato) => {
     return { criada: false, motivo: "contratoEncerraAntes" };
   }
 
-  // existeAluguelDuplicado (receitaService.js) é a ÚNICA checagem de
-  // verdade pra "já existe Aluguel esse mês" -- cruza Contrato e
-  // Inquilino do mesmo jeito que a criação manual e o outro motor
-  // (gerarRecorrenciaReceitasJob.js) usam, pra nunca mais divergir
-  // feito antes (foi exatamente essa divergência que causou 29
-  // "Aluguel" duplicados em 11/2026).
-  const jaTemEsteMes = await existeAluguelDuplicado({
-    categoria: "Aluguel",
-    vencimento: inicioMes,
-    contratoId: contrato.id,
-  });
-
-  if (jaTemEsteMes) {
-    return { criada: false, motivo: "jaExiste" };
-  }
-
-  // Regra à parte (não é sobre "já existe esse mês", é sobre "ainda
-  // não quitou um mês anterior") -- continua olhando todas as receitas
-  // do contrato/inquilino, não só o mês alvo. Cancelada nunca conta
-  // como pendente (não é cobrança "em aberto" nenhuma -- sem isso, uma
-  // duplicata cancelada travava pra sempre a geração do mês seguinte).
-  const receitasDoContrato = await prisma.receita.findMany({
-    where: {
-      categoria: "Aluguel",
-      status: { not: "CANCELADA" },
-      OR: [
-        { contratoId: contrato.id },
-        ...(contrato.inquilinoId ? [{ inquilinoId: contrato.inquilinoId }] : []),
-      ],
-    },
-  });
-
-  const temPendente = receitasDoContrato.some((r) => r.status !== "PAGA");
-
-  if (temPendente) {
-    return { criada: false, motivo: "aguardandoPagamento" };
-  }
-
   // Multa/juros vêm da CONTA que vai processar essa cobrança (mesma
   // resolução de kitnet->conta própria, senão a do locador) -- não do
   // locador direto, porque é a conta/banco que de fato cobra esse
@@ -111,22 +73,79 @@ const gerarCobrancaParaContrato = async (contrato) => {
   const contaDoContrato = await contaPagamentoService.resolverParaKitnet(contrato.kitnetId, contrato.locadorId);
   const { multaValor, jurosValor } = multaJurosPadrao(contaDoContrato);
 
-  const receita = await prisma.receita.create({
-    data: {
-      contratoId: contrato.id,
+  // Checagem + criação dentro de uma transação com trava de banco
+  // (advisory lock, liberada sozinha no fim da transação) -- sem isso,
+  // dois processos rodando esse job ao mesmo tempo (foi exatamente o
+  // que aconteceu em 01/12/2026 com o envio de relatório: um backend
+  // de debug local esquecido ligado, batendo no mesmo banco de
+  // produção) podiam os dois ler "não existe ainda" antes de qualquer
+  // um criar, e cada um gerar sua própria cobrança -- só que aqui
+  // seria "Aluguel" duplicado pro inquilino, não só um e-mail em dobro.
+  // A trava é por inquilino (ou pelo contrato, se avulso sem
+  // inquilino) -- só serializa quem disputaria a MESMA cobrança, nunca
+  // trava contratos de inquilinos diferentes entre si.
+  return prisma.$transaction(async (tx) => {
+
+    const chaveLock = contrato.inquilinoId || contrato.id;
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${chaveLock}))`;
+
+    // existeAluguelDuplicado (receitaService.js) é a ÚNICA checagem de
+    // verdade pra "já existe Aluguel esse mês" -- cruza Contrato e
+    // Inquilino do mesmo jeito que a criação manual usa, pra nunca
+    // mais divergir feito antes (foi exatamente essa divergência que
+    // causou 29 "Aluguel" duplicados em 11/2026). Roda com `tx` pra
+    // enxergar (e travar contra) qualquer criação concorrente.
+    const jaTemEsteMes = await existeAluguelDuplicado({
       categoria: "Aluguel",
-      descricao: `Aluguel - ${mes + 1}/${ano}`,
-      valor: contrato.valorAluguel,
-      vencimento,
-      status: "PENDENTE",
-      multaValor,
-      jurosValor,
-    },
+      vencimento: inicioMes,
+      contratoId: contrato.id,
+    }, {}, tx);
+
+    if (jaTemEsteMes) {
+      return { criada: false, motivo: "jaExiste" };
+    }
+
+    // Regra à parte (não é sobre "já existe esse mês", é sobre "ainda
+    // não quitou um mês anterior") -- continua olhando todas as
+    // receitas do contrato/inquilino, não só o mês alvo. Cancelada
+    // nunca conta como pendente (não é cobrança "em aberto" nenhuma --
+    // sem isso, uma duplicata cancelada travava pra sempre a geração
+    // do mês seguinte).
+    const receitasDoContrato = await tx.receita.findMany({
+      where: {
+        categoria: "Aluguel",
+        status: { not: "CANCELADA" },
+        OR: [
+          { contratoId: contrato.id },
+          ...(contrato.inquilinoId ? [{ inquilinoId: contrato.inquilinoId }] : []),
+        ],
+      },
+    });
+
+    const temPendente = receitasDoContrato.some((r) => r.status !== "PAGA");
+
+    if (temPendente) {
+      return { criada: false, motivo: "aguardandoPagamento" };
+    }
+
+    const receita = await tx.receita.create({
+      data: {
+        contratoId: contrato.id,
+        categoria: "Aluguel",
+        descricao: `Aluguel - ${mes + 1}/${ano}`,
+        valor: contrato.valorAluguel,
+        vencimento,
+        status: "PENDENTE",
+        multaValor,
+        jurosValor,
+      },
+    });
+
+    emitirAtualizacao("receita");
+
+    return { criada: true, receita };
+
   });
-
-  emitirAtualizacao("receita");
-
-  return { criada: true, receita };
 
 };
 

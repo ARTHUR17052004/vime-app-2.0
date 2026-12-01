@@ -68,7 +68,15 @@ const multaJurosPadrao = (conta) => ({
 // categoria "Aluguel" -- Multa/Taxa/Outros podem ter mais de um
 // lançamento legítimo no mesmo mês. `ignorarId`: pra reusar isto numa
 // edição, sem a própria receita contar contra si mesma.
-const existeAluguelDuplicado = async (dados, { ignorarId } = {}) => {
+// `cliente` (opcional, 3º parâmetro): por padrão usa o `prisma` global,
+// mas os dois motores automáticos (cobrancaRecorrenteService,
+// gerarRecorrenciaReceitasJob) passam uma transação (`tx`) com trava de
+// banco por trás -- ver comentário em gerarCobrancaParaContrato sobre o
+// bug de 01/12/2026 (cobrança em dobro se dois backends rodarem o job
+// ao mesmo tempo). Sem isso, essa checagem e o create() que vem depois
+// não são atômicos: dois processos podem ler "não existe" ao mesmo
+// tempo e cada um criar a sua.
+const existeAluguelDuplicado = async (dados, { ignorarId } = {}, cliente = prisma) => {
 
   if (dados.categoria !== 'Aluguel' || !dados.vencimento) return false;
 
@@ -82,7 +90,7 @@ const existeAluguelDuplicado = async (dados, { ignorarId } = {}) => {
 
     if (!dados.pagadorCpf) return false;
 
-    const existente = await prisma.receita.findFirst({
+    const existente = await cliente.receita.findFirst({
       where: {
         categoria: 'Aluguel',
         status: { not: 'CANCELADA' },
@@ -99,7 +107,7 @@ const existeAluguelDuplicado = async (dados, { ignorarId } = {}) => {
   let inquilinoReal = dados.inquilinoId || null;
 
   if (!inquilinoReal && dados.contratoId) {
-    const contrato = await prisma.contrato.findUnique({
+    const contrato = await cliente.contrato.findUnique({
       where: { id: dados.contratoId },
       select: { inquilinoId: true },
     });
@@ -108,12 +116,12 @@ const existeAluguelDuplicado = async (dados, { ignorarId } = {}) => {
 
   if (!inquilinoReal) return false;
 
-  const contratosDoInquilino = await prisma.contrato.findMany({
+  const contratosDoInquilino = await cliente.contrato.findMany({
     where: { inquilinoId: inquilinoReal },
     select: { id: true },
   });
 
-  const existente = await prisma.receita.findFirst({
+  const existente = await cliente.receita.findFirst({
     where: {
       categoria: 'Aluguel',
       status: { not: 'CANCELADA' },

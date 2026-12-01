@@ -25,7 +25,6 @@ const verificarEscalonamentoCorte = require("./verificarEscalonamentoCorteJob");
 const verificarCobrancaNaoEnviada = require("./verificarCobrancaNaoEnviadaJob");
 const dispararReceitasBanco = require("./dispararReceitasBancoJob");
 const avisoDisparoReceitas = require("./avisoDisparoReceitasJob");
-const diagnosticoMemoria = require("./diagnosticoMemoriaJob");
 const enviarRelatoriosAgendados = require("./enviarRelatoriosAgendadosJob");
 const verificarVistoriasOrfas = require("./verificarVistoriasOrfasJob");
 
@@ -36,10 +35,21 @@ const verificarVistoriasOrfas = require("./verificarVistoriasOrfasJob");
 // o lote diário das 8h passaria a disparar 5h da manhã.
 const FUSO = { timezone: "America/Sao_Paulo" };
 
-const iniciarJobs = () => {
+// Roda uma etapa do lote isolada das outras -- se uma travar/lançar
+// erro, loga e segue pra próxima em vez de derrubar o resto do lote
+// inteiro (antes, um erro em qualquer uma das ~15 chamadas em sequência
+// abaixo impedia todas as seguintes de rodar naquele dia -- risco real
+// encontrado na varredura de 01/12/2026, nunca confirmado tendo
+// acontecido de verdade, mas sem nenhuma proteção).
+const executarEtapa = async (nome, fn) => {
+  try {
+    await fn();
+  } catch (erro) {
+    console.error(`[JOBS] Etapa "${nome}" falhou, seguindo pras próximas:`, erro);
+  }
+};
 
-  // TEMPORÁRIO -- diagnóstico do OOM de 16/11/2026, ver diagnosticoMemoriaJob.js.
-  cron.schedule("* * * * *", diagnosticoMemoria, FUSO);
+const iniciarJobs = () => {
 
   // Status (Programada -> Pendente -> Atrasada) depende de estar perto
   // ou ter passado do prazo na hora certa -- de hora em hora é fino o
@@ -136,42 +146,42 @@ const iniciarJobs = () => {
 
     console.log("========== JOBS ==========");
 
-    await gerarRecorrenciaReceitas();
+    await executarEtapa("gerarRecorrenciaReceitas", gerarRecorrenciaReceitas);
 
-    await verificarVencimentos();
+    await executarEtapa("verificarVencimentos", verificarVencimentos);
 
     // depois de virar PENDENTE -> ATRASADA acima, avisa o inquilino
-    await cobrancaVencidaWhatsapp();
+    await executarEtapa("cobrancaVencidaWhatsapp", cobrancaVencidaWhatsapp);
 
-    await verificarContratos();
+    await executarEtapa("verificarContratos", verificarContratos);
 
-    await notificarVencimentoContrato();
+    await executarEtapa("notificarVencimentoContrato", notificarVencimentoContrato);
 
-    await verificarCobrancas();
+    await executarEtapa("verificarCobrancas", verificarCobrancas);
 
-    await verificarNotificacoes();
+    await executarEtapa("verificarNotificacoes", verificarNotificacoes);
 
-    await lembreteVencimento();
+    await executarEtapa("lembreteVencimento", lembreteVencimento);
 
     // Mesmo motivo/mesma janela do lembrete acima, mas pra equipe (não
     // pro inquilino): cobrança perto de vencer (ou já vencida) que
     // nunca foi enviada a banco nenhum -- ver verificarCobrancaNaoEnviadaJob.js.
-    await verificarCobrancaNaoEnviada();
+    await executarEtapa("verificarCobrancaNaoEnviada", verificarCobrancaNaoEnviada);
 
     // Lembrete de 5 dias / 24h antes do disparo automático do dia 01
     // (ver dispararReceitasBancoJob.js) -- roda todo dia, só age nos
     // dois marcos certos.
-    await avisoDisparoReceitas();
+    await executarEtapa("avisoDisparoReceitas", avisoDisparoReceitas);
 
-    await verificarKitnetsVazias();
+    await executarEtapa("verificarKitnetsVazias", verificarKitnetsVazias);
 
-    await verificarSolicitacoesAtrasadas();
+    await executarEtapa("verificarSolicitacoesAtrasadas", verificarSolicitacoesAtrasadas);
 
-    await lembrarVistoriasPendentes();
+    await executarEtapa("lembrarVistoriasPendentes", lembrarVistoriasPendentes);
 
-    await verificarVistoriasAtrasadas();
+    await executarEtapa("verificarVistoriasAtrasadas", verificarVistoriasAtrasadas);
 
-    await snapshotOcupacao();
+    await executarEtapa("snapshotOcupacao", snapshotOcupacao);
 
     console.log("==========================");
 
