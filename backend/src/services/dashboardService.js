@@ -191,7 +191,7 @@ const alertas = async (usuario) => {
 // por "status", precisa cruzar com Receita.
 const ocupacaoPorResidencia = async (usuario) => {
 
-  const [unidades, receitasAtrasadas] = await Promise.all([
+  const [unidades, receitasPendentesOuAtrasadas] = await Promise.all([
 
     // Unidade.kitnets é um Int solto (contador manual) -- a relação de
     // verdade com o model Kitnet se chama kitnetsRelacionadas.
@@ -202,27 +202,52 @@ const ocupacaoPorResidencia = async (usuario) => {
         nome: true,
         kitnetsRelacionadas: {
           where: filtroKitnet(usuario),
-          select: { id: true, status: true },
+          select: { id: true, status: true, nome: true, numero: true },
         },
       },
       orderBy: { nome: 'asc' },
     }),
 
+    // ATRASADA (venceu, não pagou) + PENDENTE (dentro do prazo, ainda
+    // não pagou) juntas -- é o detalhe por trás dos contadores "Em
+    // atraso"/Vagas de cada residência: qual kitnet/inquilino
+    // exatamente está em cada situação. Pedido do usuário em
+    // 01/12/2026 (clicar na seta de uma residência e ver quem está
+    // atrasado/em aberto ali, não só o número).
     prisma.receita.findMany({
-      where: { ...filtroReceita(usuario), status: 'ATRASADA', categoria: 'Aluguel' },
+      where: { ...filtroReceita(usuario), status: { in: ['ATRASADA', 'PENDENTE'] }, categoria: 'Aluguel' },
       select: {
-        contrato: { select: { kitnetId: true } },
-        inquilino: { select: { kitnetId: true } },
+        status: true,
+        valor: true,
+        vencimento: true,
+        contrato: { select: { kitnetId: true, inquilino: { select: { nome: true } } } },
+        inquilino: { select: { kitnetId: true, nome: true } },
       },
     }),
 
   ]);
 
-  const kitnetsEmAtraso = new Set();
+  // Por kitnet, guarda só a pendência mais relevante -- "Atrasada" tem
+  // prioridade sobre "Pendente" se as duas existirem juntas (não
+  // deveria: cobrancaRecorrenteService nunca empilha uma Aluguel em
+  // cima da anterior sem pagar, mas não custa ser defensivo aqui).
+  const pendenciaPorKitnet = new Map();
 
-  for (const receita of receitasAtrasadas) {
-    if (receita.contrato?.kitnetId) kitnetsEmAtraso.add(receita.contrato.kitnetId);
-    if (receita.inquilino?.kitnetId) kitnetsEmAtraso.add(receita.inquilino.kitnetId);
+  for (const receita of receitasPendentesOuAtrasadas) {
+
+    const kitnetId = receita.contrato?.kitnetId || receita.inquilino?.kitnetId;
+    if (!kitnetId) continue;
+
+    const existente = pendenciaPorKitnet.get(kitnetId);
+    if (existente?.status === 'ATRASADA' && receita.status === 'PENDENTE') continue;
+
+    pendenciaPorKitnet.set(kitnetId, {
+      status: receita.status,
+      inquilinoNome: receita.inquilino?.nome || receita.contrato?.inquilino?.nome || null,
+      valor: receita.valor,
+      vencimento: receita.vencimento,
+    });
+
   }
 
   return unidades.map((unidade) => {
@@ -230,8 +255,10 @@ const ocupacaoPorResidencia = async (usuario) => {
     let ocupadas = 0;
     let vagas = 0;
     let emAtraso = 0;
+    const pendencias = [];
 
     for (const kitnet of unidade.kitnetsRelacionadas) {
+
       // "Em atraso" só vale pra quem ainda MORA lá -- uma dívida de
       // ex-inquilino (contrato já ENCERRADO, mas a cobrança de antes
       // dele sair continua ATRASADA pra cobrança) não pode fazer a
@@ -240,13 +267,34 @@ const ocupacaoPorResidencia = async (usuario) => {
       // por status) batia 8, mas a soma de "Vagas" por residência
       // dava só 3 -- 5 kitnets vazias tinham dívida de ex-inquilino
       // ainda em aberto e caíam aqui antes de chegar no DISPONIVEL.
+      const pendencia = kitnet.status === 'OCUPADA' ? pendenciaPorKitnet.get(kitnet.id) : null;
+
       if (kitnet.status === 'OCUPADA') {
-        if (kitnetsEmAtraso.has(kitnet.id)) emAtraso++;
+        if (pendencia?.status === 'ATRASADA') emAtraso++;
         else ocupadas++;
       } else if (kitnet.status === 'DISPONIVEL') {
         vagas++;
       }
+
+      if (pendencia) {
+        pendencias.push({
+          kitnetId: kitnet.id,
+          kitnetNome: kitnet.nome || kitnet.numero,
+          inquilinoNome: pendencia.inquilinoNome,
+          status: pendencia.status,
+          valor: pendencia.valor,
+          vencimento: pendencia.vencimento,
+        });
+      }
+
     }
+
+    // Atrasada primeiro (mais urgente), depois Pendente; dentro de cada
+    // grupo, vencimento mais antigo primeiro.
+    pendencias.sort((a, b) => {
+      if (a.status !== b.status) return a.status === 'ATRASADA' ? -1 : 1;
+      return new Date(a.vencimento) - new Date(b.vencimento);
+    });
 
     const total = unidade.kitnetsRelacionadas.length;
 
@@ -258,6 +306,7 @@ const ocupacaoPorResidencia = async (usuario) => {
       vagas,
       emAtraso,
       percentual: total > 0 ? Math.round((ocupadas / total) * 100) : 0,
+      pendencias,
     };
 
   });

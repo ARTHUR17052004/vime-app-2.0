@@ -25,6 +25,7 @@ import {
 import { useNotificacoes } from "../../../../hooks/useNotificacoes";
 import { useClima } from "../../../../hooks/useClima";
 import { usePermissoes } from "../../../../hooks/usePermissao";
+import { formatCurrency } from "@/utils/formatCurrency";
 
 // Home do celular -- saudação, ações rápidas, indicadores, ocupação
 // (com detalhe por residência) e notificações. "Acesso rápido" foi
@@ -155,12 +156,6 @@ export default function DashboardMobile({
   // que o sistema barra assim que ele toca (ver Sidebar.jsx/menuConfig.js,
   // que já faz o mesmo no desktop).
   const acoesRapidas = [
-    // Botão amarelo de propósito (destoa dos outros, de leitura normal) --
-    // é o único atalho rápido que é um alerta ("tem kitnet parada"), não
-    // só uma ação de cadastro. Leva direto pra Kitnets já filtrado em
-    // "Disponível" (mesmo nome "Vazia" usado lá dentro). Pedido do
-    // usuário em 01/12/2026.
-    pode("kitnets.visualizar") && { titulo: "Vazias", icone: DoorOpen, href: "/kitnets?status=DISPONIVEL", cor: "text-amber-400" },
     pode("inquilinos.criar") && { titulo: "Novo Inquilino", icone: UserPlus, href: "/inquilinos" },
     pode("unidades.criar") && { titulo: "Nova Unidade", icone: Building2, href: "/unidades" },
     pode("financeiro.editar") && { titulo: "Lançar Recebimento", icone: DollarSign, href: "/financeiro" },
@@ -178,6 +173,11 @@ export default function DashboardMobile({
   // insightsService.js) -- clicar aqui tem que levar pro mesmo lugar
   // filtrado que clicar no card do BY leva.
   const indicadores = [
+    // Mesma aparência dos outros 4 (ícone+número+sub), só em amarelo --
+    // é um alerta ("tem kitnet parada"), não um cadastro. Leva direto
+    // pra Kitnets já filtrado em "Disponível" (mesmo nome "Vazia" usado
+    // lá dentro). Pedido do usuário em 01/12/2026.
+    pode("kitnets.visualizar") && { titulo: "Vazias", valor: vazias, sub: "Kitnets", icone: DoorOpen, cor: "text-amber-400 bg-amber-500/15", href: "/kitnets?status=DISPONIVEL" },
     podeIndicadores && { titulo: "Grupo Residencial", valor: dados?.unidades ?? 0, sub: "Cadastradas", icone: Building2, cor: "text-emerald-400 bg-emerald-500/15", href: "/unidades" },
     podeIndicadores && { titulo: "Inquilinos", valor: dados?.inquilinos ?? 0, sub: "Ativos", icone: Users, cor: "text-sky-400 bg-sky-500/15", href: "/inquilinos" },
     podeFinanceiro && { titulo: "Vencimentos", valor: vencidas, sub: "Em atraso", icone: TriangleAlert, cor: "text-red-400 bg-red-500/15", href: "/financeiro?aba=receitas&status=ATRASADA" },
@@ -263,7 +263,7 @@ export default function DashboardMobile({
 
       {acoesRapidas.length > 0 && (
       <section className="grid grid-cols-4 gap-2">
-        {acoesRapidas.map(({ titulo, icone: Icone, href, cor }) => (
+        {acoesRapidas.map(({ titulo, icone: Icone, href }) => (
           <Link
             key={titulo}
             href={href}
@@ -282,7 +282,7 @@ export default function DashboardMobile({
               transition
             `}
           >
-            <Icone size={24} className={cor || "text-emerald-400"} />
+            <Icone size={24} className="text-emerald-400" />
             <span className="text-[11px] font-medium leading-tight text-[var(--text)]">
               {titulo}
             </span>
@@ -388,6 +388,25 @@ export default function DashboardMobile({
                       </span>
                     </span>
 
+                    {/* Resumo compacto (ocupadas/vagas/em atraso) já na
+                        linha fechada -- antes só dava pra ver esses 3
+                        números clicando pra abrir. Pedido do usuário em
+                        01/12/2026. */}
+                    <span className="shrink-0 flex items-center gap-2 text-[11px] font-bold tabular-nums">
+                      <span className="flex items-center gap-1 text-emerald-400" title="Ocupadas">
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                        {residencia.ocupadas}
+                      </span>
+                      <span className="flex items-center gap-1 text-amber-400" title="Vagas">
+                        <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
+                        {residencia.vagas}
+                      </span>
+                      <span className="flex items-center gap-1 text-red-400" title="Em atraso">
+                        <span className="w-1.5 h-1.5 rounded-full bg-red-400" />
+                        {residencia.emAtraso}
+                      </span>
+                    </span>
+
                     <ChevronDown
                       size={18}
                       className={`shrink-0 text-[var(--text-subtle)] transition-transform ${aberta ? "rotate-180" : ""}`}
@@ -440,6 +459,35 @@ export default function DashboardMobile({
                       <p className="mt-1.5 text-[10px] text-[var(--text-faint)]">
                         Ocupação da residência
                       </p>
+
+                      {/* Quem exatamente está atrasado/em aberto nessa
+                          residência -- os 3 cards acima só dão o número,
+                          não diziam qual kitnet/inquilino. Pedido do
+                          usuário em 01/12/2026. */}
+                      {residencia.pendencias?.length > 0 && (
+                        <div className="mt-3 pt-3 border-t border-[var(--border-token)] space-y-2">
+                          {residencia.pendencias.map((p) => (
+                            <div key={p.kitnetId} className="flex items-center justify-between gap-2">
+                              <span className="min-w-0 flex-1 text-[12px] text-[var(--text)] truncate">
+                                <b>{p.kitnetNome}</b>
+                                {p.inquilinoNome ? ` · ${p.inquilinoNome}` : ""}
+                              </span>
+                              <span className="shrink-0 text-[11px] text-[var(--text-faint)] tabular-nums">
+                                {formatCurrency(p.valor)}
+                              </span>
+                              <span
+                                className={`shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                                  p.status === "ATRASADA"
+                                    ? "text-red-400 bg-red-500/10"
+                                    : "text-amber-400 bg-amber-500/10"
+                                }`}
+                              >
+                                {p.status === "ATRASADA" ? "Atrasada" : "Em aberto"}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
 
                     </div>
                   )}
