@@ -189,7 +189,14 @@ const alertas = async (usuario) => {
 // de cobrança já usam, mantido sozinho por verificarVencimentosJob).
 // Não é um status da própria Kitnet -- por isso não dá pra só filtrar
 // por "status", precisa cruzar com Receita.
+// Mesmo prazo que insightsService.js (DIAS_A_VENCER) já usa pro card
+// "Cobranças a vencer" do BI -- reaproveitado aqui de propósito, não é
+// um número novo escolhido só pra essa lista.
+const DIAS_A_VENCER_OCUPACAO = 7;
+
 const ocupacaoPorResidencia = async (usuario) => {
+
+  const limiteAVencer = new Date(Date.now() + DIAS_A_VENCER_OCUPACAO * 24 * 60 * 60 * 1000);
 
   const [unidades, receitasPendentesOuAtrasadas] = await Promise.all([
 
@@ -208,14 +215,28 @@ const ocupacaoPorResidencia = async (usuario) => {
       orderBy: { nome: 'asc' },
     }),
 
-    // ATRASADA (venceu, não pagou) + PENDENTE (dentro do prazo, ainda
-    // não pagou) juntas -- é o detalhe por trás dos contadores "Em
-    // atraso"/Vagas de cada residência: qual kitnet/inquilino
-    // exatamente está em cada situação. Pedido do usuário em
-    // 01/12/2026 (clicar na seta de uma residência e ver quem está
-    // atrasado/em aberto ali, não só o número).
+    // ATRASADA (venceu, não pagou, sem corte de data -- mesma regra do
+    // "Cobranças vencidas" do BI) + PENDENTE só quando vence logo (até
+    // DIAS_A_VENCER, mesmo prazo do "Cobranças a vencer" do BI/VIME
+    // Insights). É o detalhe por trás dos contadores "Em atraso"/Vagas
+    // de cada residência: qual kitnet/inquilino exatamente está em cada
+    // situação. Pedido do usuário em 01/12/2026.
+    //
+    // SEM o corte de data em PENDENTE, a lista "Em aberto" pegava
+    // praticamente toda kitnet ocupada (a receita do mês nasce
+    // Pendente com até ~10 dias de antecedência, antes mesmo de vencer)
+    // -- bug relatado em 01/12/2026: residência com 0 "Em atraso" e só
+    // 2-3 kitnets de verdade pendentes mostrava 10+ nomes na lista, a
+    // maioria com vencimento só semanas à frente.
     prisma.receita.findMany({
-      where: { ...filtroReceita(usuario), status: { in: ['ATRASADA', 'PENDENTE'] }, categoria: 'Aluguel' },
+      where: {
+        ...filtroReceita(usuario),
+        categoria: 'Aluguel',
+        OR: [
+          { status: 'ATRASADA' },
+          { status: 'PENDENTE', vencimento: { lte: limiteAVencer } },
+        ],
+      },
       select: {
         status: true,
         valor: true,
