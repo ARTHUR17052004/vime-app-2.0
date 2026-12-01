@@ -75,6 +75,15 @@ const CATALOGO = [
     acoes: ["visualizar", "criar", "editar", "excluir"],
   },
   {
+    // Controle remoto do disjuntor WiFi (Tuya) de uma kitnet --
+    // "controlar" cobre ligar/desligar; desligar ainda pede senha por
+    // cima (ver exigirConfirmacaoDesligarDisjuntor no backend), igual
+    // toda ação sensível do sistema.
+    modulo: "Disjuntores",
+    chave: "disjuntores",
+    acoes: ["visualizar", "controlar"],
+  },
+  {
     modulo: "Inquilinos",
     chave: "inquilinos",
     acoes: ["visualizar", "criar", "editar", "excluir"],

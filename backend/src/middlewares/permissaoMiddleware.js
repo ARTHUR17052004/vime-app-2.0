@@ -563,6 +563,59 @@ const permissaoOuMiddleware = (...chaves) => {
 
 };
 
+// Desligar o disjuntor de uma kitnet corta energia de verdade pra quem
+// mora lá -- mesma categoria de "ação sensível" que exclusão/edição de
+// valor (regra do usuário: toda ação sensível pede senha). Ligar de
+// volta não exige (reverter é sempre seguro); só desligar.
+const exigirConfirmacaoDesligarDisjuntor = async (req, res, next) => {
+
+  try {
+
+    const permitido = await temPermissao(req.usuario, "disjuntores.controlar");
+
+    if (!permitido) {
+      return res.status(403).json({
+        success: false,
+        message: "Você não tem permissão para controlar disjuntores.",
+      });
+    }
+
+    if (!req.body?.senhaConfirmacao) {
+      return res.status(400).json({
+        success: false,
+        message: "Digite sua senha para confirmar o desligamento.",
+      });
+    }
+
+    const usuario = await prisma.usuario.findUnique({
+      where: { id: req.usuario.id },
+    });
+
+    const senhaValida =
+      usuario && (await bcrypt.compare(req.body.senhaConfirmacao, usuario.senha));
+
+    if (!senhaValida) {
+      return res.status(403).json({
+        success: false,
+        message: "Senha incorreta.",
+      });
+    }
+
+    return next();
+
+  } catch (error) {
+
+    console.error(error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Erro ao verificar o desligamento.",
+    });
+
+  }
+
+};
+
 module.exports = permissaoMiddleware;
 module.exports.temPermissao = temPermissao;
 module.exports.permissaoOuMiddleware = permissaoOuMiddleware;
@@ -572,5 +625,6 @@ module.exports.exigirConfirmacaoEdicaoVencimentoContrato = exigirConfirmacaoEdic
 module.exports.exigirConfirmacaoExclusao = exigirConfirmacaoExclusao;
 module.exports.exigirConfirmacaoTerminoAntecipado = exigirConfirmacaoTerminoAntecipado;
 module.exports.exigirConfirmacaoInadimplencia = exigirConfirmacaoInadimplencia;
+module.exports.exigirConfirmacaoDesligarDisjuntor = exigirConfirmacaoDesligarDisjuntor;
 module.exports.MOTIVOS_TERMINO_ANTECIPADO = MOTIVOS_TERMINO_ANTECIPADO;
 module.exports.MOTIVO_FIM_NORMAL = MOTIVO_FIM_NORMAL;

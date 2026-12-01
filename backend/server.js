@@ -60,6 +60,7 @@ const pushRoutes = require("./src/routes/pushRoutes");
 const relatorioRoutes = require("./src/routes/relatorioRoutes");
 const insightsRoutes = require("./src/routes/insightsRoutes");
 const sabadoRoutes = require("./src/routes/sabadoRoutes");
+const tuyaRoutes = require("./src/routes/tuyaRoutes");
 
 const errorMiddleware = require("./src/middlewares/errorMiddleware");
 
@@ -169,6 +170,7 @@ app.use("/signatarios-fixos", signatarioFixoRoutes);
 app.use("/relatorios", relatorioRoutes);
 app.use("/insights", insightsRoutes);
 app.use("/sabado", sabadoRoutes);
+app.use("/disjuntores", tuyaRoutes);
 
 app.use((req, res) => {
   return res.status(404).json({
