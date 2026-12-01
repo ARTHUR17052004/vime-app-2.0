@@ -10,8 +10,14 @@ const {
 
 const resumo = async (usuario) => {
 
+  // "ativo: true" -- sem isso, conta também o inquilino antigo que já
+  // saiu da kitnet (o registro fica no banco pra manter histórico, só
+  // deixa de ser o ativo quando o novo inquilino entra), inflando o
+  // número acima da quantidade real de kitnets. Bug real reportado em
+  // 01/12/2026: card mostrava 84 inquilinos pra locadora "SH" com
+  // só 82 kitnets.
   const inquilinos = await prisma.inquilino.count({
-    where: { kitnet: { unidade: filtroUnidade(usuario) } }
+    where: { ativo: true, kitnet: { unidade: filtroUnidade(usuario) } }
   });
 
   const unidades = await prisma.unidade.count({
