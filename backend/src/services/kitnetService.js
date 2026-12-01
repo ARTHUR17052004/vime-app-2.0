@@ -3,6 +3,59 @@ const campoObrigatorioService = require('./campoObrigatorioService');
 const { filtroKitnet } = require('../utils/escopoLocador');
 const { gerarVistoriaDeEntrega } = require('../utils/kitnetOcupacao');
 const notificacaoService = require('./notificacaoService');
+const { emitirAtualizacao } = require('../socket');
+
+// Kitnet -> Contrato -> Receita: fonte única de verdade pro valor do
+// aluguel passa a ser a Kitnet (pedido do usuário em 01/12/2026).
+// Editar o aluguel da kitnet propaga pro Contrato ATIVO dela e pra
+// toda Receita de Aluguel ainda "aguardando envio ao banco" --
+// Pendente ou Atrasada, com gatewayReferencia vazio, a MESMA definição
+// que dispararReceitasBancoJob.js já usa pra "nunca foi enviada a
+// nenhum banco". Receita já enviada (gatewayReferencia preenchido)
+// NUNCA muda por aqui -- já virou cobrança de verdade no banco, mudar
+// o valor só localmente ficaria divergente do que foi emitido lá fora.
+// Chamado tanto da edição direta da kitnet (atualizar, abaixo) quanto
+// da sincronização em massa vinda da Residência (unidadeService.
+// sincronizarKitnets), pra nunca haver um caminho que muda o aluguel
+// da kitnet sem levar isso adiante.
+const propagarAluguelParaContratoEReceitas = async (kitnetId, novoAluguel) => {
+
+  const contrato = await prisma.contrato.findFirst({
+    where: { kitnetId, status: 'ATIVO' },
+  });
+
+  if (!contrato) return { contratoAtualizado: false, receitasAtualizadas: 0 };
+
+  const valor = Number(novoAluguel) || 0;
+
+  await prisma.contrato.update({
+    where: { id: contrato.id },
+    data: { valorAluguel: valor },
+  });
+
+  const resultado = await prisma.receita.updateMany({
+    where: {
+      categoria: 'Aluguel',
+      status: { in: ['PENDENTE', 'ATRASADA'] },
+      gatewayReferencia: null,
+      OR: [
+        { contratoId: contrato.id },
+        { inquilinoId: contrato.inquilinoId },
+      ],
+    },
+    data: { valor },
+  });
+
+  console.log(
+    `[kitnetService] Aluguel da kitnet ${kitnetId} propagado -- contrato ${contrato.id} -> R$ ${valor}, ${resultado.count} receita(s) aguardando banco atualizada(s).`
+  );
+
+  emitirAtualizacao('contrato');
+  if (resultado.count > 0) emitirAtualizacao('receita');
+
+  return { contratoAtualizado: true, receitasAtualizadas: resultado.count };
+
+};
 
 const listar = (usuario) => {
   return prisma.kitnet.findMany({
@@ -142,11 +195,12 @@ const atualizar = async (id, dados) => {
   // Só marca como "editada manualmente" se o aluguel realmente mudou --
   // assim um salvar sem mexer nesse campo não trava a sincronização
   // automática vinda da Residência.
-  if (
+  const aluguelMudou =
     atual &&
     dados.aluguel !== undefined &&
-    Number(dados.aluguel) !== atual.aluguel
-  ) {
+    Number(dados.aluguel) !== atual.aluguel;
+
+  if (aluguelMudou) {
     dados.aluguelManual = true;
   }
 
@@ -162,6 +216,10 @@ const atualizar = async (id, dados) => {
     where: { id },
     data: dados
   });
+
+  if (aluguelMudou) {
+    await propagarAluguelParaContratoEReceitas(id, resultado.aluguel);
+  }
 
   // Ficou vazia agora mesmo (editada direto nesta tela, não por um
   // contrato/inquilino) -- mesmo gatilho de vistoria automática, mas só
@@ -236,5 +294,6 @@ module.exports = {
   buscarPorId,
   criar,
   atualizar,
-  remover
+  remover,
+  propagarAluguelParaContratoEReceitas,
 };

@@ -4,6 +4,7 @@ const { validarCep } = require('../utils/validadores');
 const { filtroUnidade } = require('../utils/escopoLocador');
 const { gerarVistoriaDeEntrega } = require('../utils/kitnetOcupacao');
 const notificacaoService = require('./notificacaoService');
+const kitnetService = require('./kitnetService');
 
 const sanitizar = (dados) => {
 
@@ -158,10 +159,26 @@ const sincronizarKitnets = async (antes, depois) => {
   const aluguelMudou = (depois.aluguel ?? null) !== (antes.aluguel ?? null);
 
   if (aluguelMudou) {
+
+    const novoValor = depois.aluguel || 0;
+
+    const kitnetsAfetadas = kitnets.filter((k) => !k.aluguelManual);
+
     await prisma.kitnet.updateMany({
       where: { unidadeId: depois.id, aluguelManual: false },
-      data: { aluguel: depois.aluguel || 0 },
+      data: { aluguel: novoValor },
     });
+
+    // Mesma propagação pra Contrato/Receita que a edição direta de uma
+    // kitnet já faz (kitnetService.atualizar) -- sem isso, reajustar o
+    // aluguel pela Residência inteira só atualizava as kitnets, e
+    // contrato/receita ficavam desatualizados só porque o caminho foi
+    // o de cima (Residência) em vez do de baixo (Kitnet). Pedido do
+    // usuário em 01/12/2026.
+    for (const kitnet of kitnetsAfetadas) {
+      await kitnetService.propagarAluguelParaContratoEReceitas(kitnet.id, novoValor);
+    }
+
   }
 
   const alvo = depois.kitnets || 0;
