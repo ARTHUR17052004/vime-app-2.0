@@ -145,7 +145,12 @@ function LinhaIndicador({ indicador, expandido, onToggleInfo, onClick, carregand
             </p>
           </div>
 
-          <ChevronRight size={16} className="text-[var(--text-faint)] mt-2 shrink-0 hidden sm:block" />
+          {/* Visível também no mobile -- sem isso não tinha nenhum sinal
+              de que tocar na linha leva pra lista filtrada (ex.: "Kitnets
+              vazias" -> /kitnets só com as vazias, "Cobranças vencidas" ->
+              /financeiro só com as atrasadas). Pedido do usuário em
+              01/12/2026. */}
+          <ChevronRight size={16} className="text-[var(--text-faint)] mt-2 shrink-0" />
 
         </button>
 
@@ -295,6 +300,13 @@ export default function VisaoGeralPage() {
   const [contratosAberto, setContratosAberto] = useState(false);
   const [solicVistAberto, setSolicVistAberto] = useState(false);
 
+  // Período (seletor de mês + indicadores "Nesse período") começa
+  // escondido dentro do Financeiro -- o essencial ao abrir o módulo é
+  // "Situação agora" (o que está em aberto HOJE), não um recorte de
+  // mês que o usuário só às vezes quer ver. Pedido do usuário em
+  // 01/12/2026.
+  const [periodoAberto, setPeriodoAberto] = useState(false);
+
   const carregar = useCallback(async () => {
 
     try {
@@ -394,7 +406,7 @@ export default function VisaoGeralPage() {
     : carregando && indicadoresImoveis.length === 0
       ? "Calculando..."
       : taxaOcupacao && kitnetsVaziasInd
-        ? `${taxaOcupacao.valor}% ocupado agora -- ${kitnetsVaziasInd.valor} kitnet(s) disponível(is)`
+        ? `${taxaOcupacao.valor}% ocupado agora -- ${kitnetsVaziasInd.valor} kitnet(s) vazia(s)`
         : "Toque para ver os indicadores.";
 
   const indicadoresContratos = resumoContratosDados?.indicadores || [];
@@ -519,69 +531,11 @@ export default function VisaoGeralPage() {
                   onToggle={() => setFinanceiroAberto((v) => !v)}
                 >
 
-                  <div className="px-6 py-4 flex items-center justify-between gap-3 flex-wrap bg-[var(--surface-2)]">
-
-                    <div>
-                      <p className="text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wide">
-                        Período
-                      </p>
-                      <p className="text-sm text-[var(--text)] mt-0.5">
-                        {resumo?.periodo
-                          ? `${formatarDataCurta(resumo.periodo.inicio)} a ${formatarDataCurta(resumo.periodo.fim)}`
-                          : "Carregando..."}
-                      </p>
-                    </div>
-
-                    <div className="flex items-center gap-2 shrink-0">
-
-                      <button
-                        onClick={(e) => { e.stopPropagation(); setMesOffset((v) => v - 1); }}
-                        className="w-9 h-9 rounded-xl bg-[var(--surface)] hover:bg-[var(--surface-3)] flex items-center justify-center transition"
-                        title="Mês anterior"
-                      >
-                        <ChevronLeft size={16} className="text-[var(--text-muted)]" />
-                      </button>
-
-                      {mesOffset !== 0 && (
-                        <button
-                          onClick={(e) => { e.stopPropagation(); setMesOffset(0); }}
-                          className="text-xs text-emerald-400 hover:underline px-1 whitespace-nowrap"
-                        >
-                          Mês atual
-                        </button>
-                      )}
-
-                      <button
-                        onClick={(e) => { e.stopPropagation(); setMesOffset((v) => v + 1); }}
-                        className="w-9 h-9 rounded-xl bg-[var(--surface)] hover:bg-[var(--surface-3)] flex items-center justify-center transition"
-                        title="Próximo mês"
-                      >
-                        <ChevronRight size={16} className="text-[var(--text-muted)]" />
-                      </button>
-
-                    </div>
-
-                  </div>
-
-                  {indicadoresPeriodo.length > 0 && (
-                    <>
-                      <DivisoriaGrupo
-                        titulo="Nesse período"
-                        descricao="Muda quando você troca o mês acima."
-                      />
-                      {indicadoresPeriodo.map((ind) => (
-                        <LinhaIndicador
-                          key={ind.chave}
-                          indicador={ind}
-                          expandido={expandidos.has(ind.chave)}
-                          onToggleInfo={toggleInfo}
-                          carregando={carregando}
-                          onClick={() => router.push(construirUrl(ind.navegacao))}
-                        />
-                      ))}
-                    </>
-                  )}
-
+                  {/* "Situação agora" primeiro e sempre visível -- é o
+                      essencial (o que está em aberto HOJE, não depende de
+                      mês nenhum). O recorte por período vem depois,
+                      escondido atrás da setinha. Pedido do usuário em
+                      01/12/2026. */}
                   {indicadoresAtual.length > 0 && (
                     <>
                       <DivisoriaGrupo
@@ -598,6 +552,92 @@ export default function VisaoGeralPage() {
                           onClick={() => router.push(construirUrl(ind.navegacao))}
                         />
                       ))}
+                    </>
+                  )}
+
+                  <button
+                    onClick={(e) => { e.stopPropagation(); setPeriodoAberto((v) => !v); }}
+                    className="
+                      w-full flex items-center justify-between gap-3
+                      px-6 py-3 border-t border-[var(--border-token)]
+                      text-left hover:bg-[var(--surface-2)] transition
+                    "
+                  >
+                    <span className="text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wide">
+                      Período {resumo?.periodo ? `· ${formatarDataCurta(resumo.periodo.inicio)} a ${formatarDataCurta(resumo.periodo.fim)}` : ""}
+                    </span>
+                    <ChevronDown
+                      size={16}
+                      className={`text-[var(--text-faint)] shrink-0 transition-transform ${periodoAberto ? "rotate-180" : ""}`}
+                    />
+                  </button>
+
+                  {periodoAberto && (
+                    <>
+
+                      <div className="px-6 py-4 flex items-center justify-between gap-3 flex-wrap bg-[var(--surface-2)]">
+
+                        <div>
+                          <p className="text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wide">
+                            Período
+                          </p>
+                          <p className="text-sm text-[var(--text)] mt-0.5">
+                            {resumo?.periodo
+                              ? `${formatarDataCurta(resumo.periodo.inicio)} a ${formatarDataCurta(resumo.periodo.fim)}`
+                              : "Carregando..."}
+                          </p>
+                        </div>
+
+                        <div className="flex items-center gap-2 shrink-0">
+
+                          <button
+                            onClick={(e) => { e.stopPropagation(); setMesOffset((v) => v - 1); }}
+                            className="w-9 h-9 rounded-xl bg-[var(--surface)] hover:bg-[var(--surface-3)] flex items-center justify-center transition"
+                            title="Mês anterior"
+                          >
+                            <ChevronLeft size={16} className="text-[var(--text-muted)]" />
+                          </button>
+
+                          {mesOffset !== 0 && (
+                            <button
+                              onClick={(e) => { e.stopPropagation(); setMesOffset(0); }}
+                              className="text-xs text-emerald-400 hover:underline px-1 whitespace-nowrap"
+                            >
+                              Mês atual
+                            </button>
+                          )}
+
+                          <button
+                            onClick={(e) => { e.stopPropagation(); setMesOffset((v) => v + 1); }}
+                            className="w-9 h-9 rounded-xl bg-[var(--surface)] hover:bg-[var(--surface-3)] flex items-center justify-center transition"
+                            title="Próximo mês"
+                          >
+                            <ChevronRight size={16} className="text-[var(--text-muted)]" />
+                          </button>
+
+                        </div>
+
+                      </div>
+
+                      {indicadoresPeriodo.length > 0 && (
+                        <>
+                          <DivisoriaGrupo
+                            titulo="Nesse período"
+                            descricao="Muda quando você troca o mês acima."
+                          />
+                          {indicadoresPeriodo.map((ind) => (
+                            <LinhaIndicador
+                              key={ind.chave}
+                              indicador={ind}
+                              expandido={expandidos.has(ind.chave)}
+                              onToggleInfo={toggleInfo}
+                              carregando={carregando}
+                              onClick={() => router.push(construirUrl(ind.navegacao))}
+                            />
+                          ))}
+                        </>
+                      )}
+
                     </>
                   )}
 

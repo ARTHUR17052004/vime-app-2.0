@@ -53,6 +53,34 @@ function formatarRestante(ms) {
   return `${horas}h${String(minutos).padStart(2, "0")}`;
 }
 
+// Dias corridos desde o vencimento até hoje -- lido em UTC pro mesmo
+// dia que já aparece na coluna/linha de vencimento (toLocaleDateString
+// com timeZone: "UTC"), senão virava 1 dia a mais/a menos perto da
+// meia-noite. Badge em vermelho separado do RelogioCorte -- esse só
+// existe pra Aluguel e só até certa etapa da escalada; "X dias em
+// atraso" vale pra qualquer categoria (Multa, Taxa, Outros) e continua
+// mesmo depois da escalada acabar. Pedido do usuário em 01/12/2026: ao
+// abrir a lista de "Cobranças vencidas" (BI), quer ver o tempo de
+// atraso de cada uma, não só o selo "Atrasada".
+function diasEmAtraso(vencimento) {
+  if (!vencimento) return null;
+  const hoje = new Date();
+  const hojeLocal = Date.UTC(hoje.getFullYear(), hoje.getMonth(), hoje.getDate());
+  const v = new Date(vencimento);
+  const vencimentoUTC = Date.UTC(v.getUTCFullYear(), v.getUTCMonth(), v.getUTCDate());
+  return Math.max(0, Math.round((hojeLocal - vencimentoUTC) / 86400000));
+}
+
+function BadgeDiasAtraso({ receita }) {
+  const dias = diasEmAtraso(receita.vencimento);
+  if (dias === null) return null;
+  return (
+    <Badge variant="red" size="sm">
+      {dias === 0 ? "Venceu hoje" : `${dias} ${dias === 1 ? "dia" : "dias"} em atraso`}
+    </Badge>
+  );
+}
+
 function formatarDecorrido(ms) {
   const totalHoras = Math.floor(ms / (60 * 60 * 1000));
   const minutos = Math.floor((ms % (60 * 60 * 1000)) / (60 * 1000));
@@ -751,7 +779,10 @@ export default function FinanceiroReceitas({
                     )}
 
                     {item.status === "ATRASADA" && (
-                      <RelogioCorte receita={item} />
+                      <>
+                        <BadgeDiasAtraso receita={item} />
+                        <RelogioCorte receita={item} />
+                      </>
                     )}
 
                     {item.gatewayProvider ? (
@@ -975,7 +1006,10 @@ export default function FinanceiroReceitas({
                       )}
 
                       {item.status === "ATRASADA" && (
-                        <RelogioCorte receita={item} />
+                        <>
+                          <BadgeDiasAtraso receita={item} />
+                          <RelogioCorte receita={item} />
+                        </>
                       )}
 
                       {item.gatewayProvider ? (

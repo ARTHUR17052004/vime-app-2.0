@@ -426,12 +426,12 @@ const resumoImoveis = async (usuario) => {
 
       {
         chave: "kitnets_vazias",
-        rotulo: "Kitnets disponíveis",
+        rotulo: "Kitnets vazias",
         valor: kitnetsVazias,
         formato: "numero",
         quantidade: kitnetsVazias,
         escopo: "atual",
-        criterio: "Kitnets com status \"Disponível\" neste momento -- prontas pra locação, mesma definição do alerta de \"kitnet vazia\".",
+        criterio: "Kitnets com status \"Disponível\" neste momento -- prontas pra locação, mesmo nome (\"Vazia\") já usado na tela de Kitnets.",
         navegacao: { href: "/kitnets", query: { status: "DISPONIVEL" } },
       },
 
