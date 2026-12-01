@@ -66,12 +66,6 @@ export const ContratoService = {
     });
   },
 
-  renovar(id) {
-    return api(`/contratos/${id}/renovar`, {
-      method: "PATCH",
-    });
-  },
-
   encerrar(id, dados = {}) {
     return api(`/contratos/${id}/encerrar`, {
       method: "PATCH",

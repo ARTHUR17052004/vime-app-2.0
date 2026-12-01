@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { CalendarClock, RefreshCw, Ban } from "lucide-react";
+import { CalendarClock, Ban } from "lucide-react";
 
 import DashboardCard from "../dashboard/DashboardCard";
 import Badge from "../ui/Badge";
@@ -22,7 +22,6 @@ function calcularUrgencia(diasRestantes) {
 
 export default function ContratoProximosVencimentos({
   contratos,
-  onRenovar,
   onEncerrar,
 }) {
 
@@ -87,7 +86,7 @@ export default function ContratoProximosVencimentos({
           </h2>
 
           <p className="text-[var(--text-subtle)]">
-            Contratos ativos ordenados por data de fim -- pra decidir renovar ou não
+            Contratos ativos ordenados por data de fim -- renovam sozinhos automaticamente, a não ser que sejam encerrados
           </p>
 
         </div>
@@ -188,32 +187,6 @@ export default function ContratoProximosVencimentos({
                   {podeEditar && (
 
                     <div className="flex items-center gap-2">
-
-                      <button
-                        onClick={() => onRenovar?.(contrato.id)}
-                        title="Renovar contrato"
-                        className="
-                          flex
-                          items-center
-                          justify-center
-
-                          w-10
-                          h-10
-
-                          rounded-xl
-
-                          bg-emerald-500/10
-                          border
-                          border-emerald-500/20
-
-                          text-emerald-400
-
-                          hover:bg-emerald-500/20
-                          transition
-                        "
-                      >
-                        <RefreshCw size={18} />
-                      </button>
 
                       <button
                         onClick={() => onEncerrar?.(contrato.id)}

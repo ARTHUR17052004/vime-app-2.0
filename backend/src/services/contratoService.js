@@ -58,10 +58,12 @@ const DIAS_ALERTA_VENCIMENTO = 10;
 
 // Mais de um lembrete conforme o prazo aperta -- um aviso só lá na
 // primeira marca (10 dias) é fácil de passar batido; 5 e 3 dias dão
-// mais uma chance de lembrar o funcionário de clicar em "Renovar".
-// Checa da MAIOR pra MENOR: se o job ficou fora do ar um dia e pulou
-// uma marca exata, a próxima rodada ainda manda os avisos que
-// ficaram pra trás (cada um dedupado pelo próprio título).
+// mais uma chance de o funcionário encerrar o contrato na mão, se for
+// o caso -- a renovação em si acontece sozinha (verificarContratosJob),
+// não precisa mais de ação nenhuma pra continuar. Checa da MAIOR pra
+// MENOR: se o job ficou fora do ar um dia e pulou uma marca exata, a
+// próxima rodada ainda manda os avisos que ficaram pra trás (cada um
+// dedupado pelo próprio título).
 const MARCOS_LEMBRETE_VENCIMENTO = [10, 5, 3];
 
 // Notifica (uma única vez por contrato POR MARCO) quando o contrato
@@ -121,7 +123,7 @@ const notificarSeVencimentoProximo = async (contrato) => {
       mensagem: await notificacaoService.renderizarMensagem(
         'CONTRATO_VENCENDO',
         { inquilino: inquilino?.nome || 'um inquilino', prazo: prazoVencimento, data: fim.toLocaleDateString('pt-BR') },
-        `O contrato de ${inquilino?.nome || 'um inquilino'} vence ${prazoVencimento} (${fim.toLocaleDateString('pt-BR')}) -- lembre de clicar em "Renovar" se for o caso.`
+        `O contrato de ${inquilino?.nome || 'um inquilino'} vence ${prazoVencimento} (${fim.toLocaleDateString('pt-BR')}) -- renova automaticamente sozinho; encerre manualmente se for o caso.`
       ),
       link
     });

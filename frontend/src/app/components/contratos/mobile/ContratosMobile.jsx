@@ -13,7 +13,6 @@ import {
   MoreVertical,
   Pencil,
   PenLine,
-  RefreshCw,
   Send,
   Trash2,
   TriangleAlert,
@@ -75,7 +74,6 @@ export default function ContratosMobile({
   onDelete,
   onBaixarPdf,
   onEnviarClicksign,
-  onRenovar,
   onEncerrar,
   onAjustarVencimento,
   search,
@@ -317,7 +315,6 @@ export default function ContratosMobile({
                 onDelete={onDelete}
                 onBaixarPdf={onBaixarPdf}
                 onEnviarClicksign={onEnviarClicksign}
-                onRenovar={onRenovar}
                 onEncerrar={onEncerrar}
                 onAjustarVencimento={onAjustarVencimento}
                 onAbrir={() => router.push(`/contratos/${contrato.id}`)}
@@ -394,25 +391,6 @@ export default function ContratosMobile({
                         <button
                           onClick={(e) => {
                             e.stopPropagation();
-                            onRenovar?.(contrato.id);
-                          }}
-                          className="
-                            flex items-center justify-center
-                            w-9 h-9
-                            rounded-xl
-                            bg-emerald-500/10
-                            border border-emerald-500/20
-                            text-emerald-400
-                            active:scale-95
-                            transition
-                          "
-                        >
-                          <RefreshCw size={16} />
-                        </button>
-
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
                             onEncerrar?.(contrato.id);
                           }}
                           className="
@@ -473,7 +451,6 @@ function ContratoCard({
   onDelete,
   onBaixarPdf,
   onEnviarClicksign,
-  onRenovar,
   onEncerrar,
   onAjustarVencimento,
   onAbrir,
@@ -597,16 +574,6 @@ function ContratoCard({
             <PenLine size={17} />
             Assinar na Clicksign
           </a>
-        )}
-
-        {podeEditar && (
-          <MenuItem
-            icon={<RefreshCw size={17} />}
-            label="Renovar"
-            cor="text-emerald-400 hover:bg-emerald-500/10"
-            onClick={() => onRenovar?.(contrato.id)}
-            onCloseMenu={() => setOpen(false)}
-          />
         )}
 
         {podeEditar && contrato.status === "ATIVO" && (

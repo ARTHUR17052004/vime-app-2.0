@@ -11,7 +11,6 @@ import {
   Download,
   PenLine,
   Send,
-  RefreshCw,
   Ban,
   ChevronUp,
   ChevronDown,
@@ -65,7 +64,6 @@ export default function ContratoTable({
   onDelete,
   onBaixarPdf,
   onEnviarClicksign,
-  onRenovar,
   onEncerrar,
   onAjustarVencimento,
   ordenacao,
@@ -462,41 +460,6 @@ export default function ContratoTable({
                     Assinar na Clicksign
 
                   </a>
-
-                )}
-
-                {podeEditar && (
-
-                  <button
-                    onClick={() => {
-
-                      setMenuAberto(null);
-
-                      onRenovar?.(contrato.id);
-
-                    }}
-                    className="
-                      flex
-                      items-center
-                      gap-3
-
-                      w-full
-
-                      px-5
-                      py-3
-
-                      text-emerald-400
-
-                      hover:bg-emerald-500/10
-                      transition
-                    "
-                  >
-
-                    <RefreshCw size={18} />
-
-                    Renovar
-
-                  </button>
 
                 )}
 

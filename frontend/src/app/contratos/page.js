@@ -352,32 +352,6 @@ function ContratosPageConteudo() {
 
   }
 
-  async function renovarContrato(id) {
-
-    const confirmar = window.confirm(
-      "Renovar este contrato por mais 4 meses a partir de hoje?"
-    );
-
-    if (!confirmar) return;
-
-    try {
-
-      await ContratoService.renovar(id);
-
-      await carregarContratos();
-
-    } catch (error) {
-
-      console.error(
-        "Erro ao renovar contrato:",
-        error
-      );
-
-      alert(error.message || "Erro ao renovar contrato.");
-
-    }
-
-  }
     const COMPARADORES_CONTRATO = {
       "inicio-recente": (a, b) => new Date(b.dataInicio || 0) - new Date(a.dataInicio || 0),
       "inicio-antigo": (a, b) => new Date(a.dataInicio || 0) - new Date(b.dataInicio || 0),
@@ -525,7 +499,6 @@ function ContratosPageConteudo() {
               onDelete={excluirContrato}
               onBaixarPdf={gerarPdfContrato}
               onEnviarClicksign={setDemonstrativoContratoId}
-              onRenovar={renovarContrato}
               onEncerrar={encerrarContrato}
               onAjustarVencimento={abrirAjustarVencimento}
               search={search}
@@ -759,7 +732,6 @@ function ContratosPageConteudo() {
                   onDelete={excluirContrato}
                   onBaixarPdf={gerarPdfContrato}
                   onEnviarClicksign={setDemonstrativoContratoId}
-                  onRenovar={renovarContrato}
                   onEncerrar={encerrarContrato}
                   onAjustarVencimento={abrirAjustarVencimento}
                   ordenacao={ordenacao}
@@ -773,7 +745,6 @@ function ContratosPageConteudo() {
 
               <ContratoProximosVencimentos
                 contratos={contratos}
-                onRenovar={renovarContrato}
                 onEncerrar={encerrarContrato}
               />
 
