@@ -4,6 +4,7 @@ const {
   filtroUnidade,
   filtroKitnet,
   filtroContrato,
+  filtroInquilino,
   filtroReceita,
   filtroSolicitacao,
 } = require('../utils/escopoLocador');
@@ -215,7 +216,13 @@ const ocupacaoPorResidencia = async (usuario) => {
   const [inquilinosAtivos, receitasPendentesOuAtrasadas] = await Promise.all([
 
     prisma.inquilino.findMany({
-      where: { kitnetId: { in: kitnetIdsOcupadas }, ativo: true },
+      // kitnetIdsOcupadas já vem só das kitnets que passaram por
+      // filtroKitnet/filtroUnidade acima, mas repete o filtro de
+      // locador aqui também, explícito -- cada perfil só pode ver a
+      // quantidade/lista do SEU locador (ARA só ARA, SH só SH), nunca
+      // confiar só numa lista de IDs já filtrada antes. Mesmo cuidado
+      // do fix de vazamento de locador via JWT.
+      where: { ...filtroInquilino(usuario), kitnetId: { in: kitnetIdsOcupadas }, ativo: true },
       select: { nome: true, kitnetId: true },
     }),
 
