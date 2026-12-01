@@ -52,6 +52,13 @@ export default function DisjuntoresPage() {
 
   }, []);
 
+  // A Tuya demora uns segundos pra propagar o novo status pra consulta
+  // (a leitura logo após o comando às vezes ainda vem com o estado
+  // antigo) -- confirma de novo um pouco depois, só em segundo plano.
+  const atualizarComAtraso = () => {
+    setTimeout(carregarStatus, 2500);
+  };
+
   useEffect(() => {
 
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -67,7 +74,14 @@ export default function DisjuntoresPage() {
     try {
 
       await DisjuntorService.ligar(DEVICE_ID);
-      await carregarStatus();
+
+      // Resposta otimista -- o comando já foi aceito pela Tuya, mas a
+      // nuvem demora um pouco pra refletir o novo status/leituras numa
+      // consulta (ficava uns segundos mostrando o estado antigo até o
+      // "Atualizar" manual). Vira o badge na hora, e confirma com os
+      // números de verdade (potência, corrente etc.) logo em seguida.
+      setStatus((atual) => (atual ? { ...atual, ligado: true } : atual));
+      atualizarComAtraso();
 
     } catch (err) {
 
@@ -88,7 +102,9 @@ export default function DisjuntoresPage() {
     try {
 
       await DisjuntorService.desligar(DEVICE_ID, senhaConfirmacao);
-      await carregarStatus();
+
+      setStatus((atual) => (atual ? { ...atual, ligado: false } : atual));
+      atualizarComAtraso();
 
     } finally {
 
