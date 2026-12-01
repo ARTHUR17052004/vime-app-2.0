@@ -136,6 +136,14 @@ const gerarCobrancaParaContrato = async (contrato) => {
         valor: contrato.valorAluguel,
         vencimento,
         status: "PENDENTE",
+        // Rede de segurança (pedido do usuário em 01/12/2026, depois de
+        // achar contratos sem a próxima cobrança gerada): o outro motor
+        // de recorrência (gerarRecorrenciaReceitasJob, por flag) já
+        // confere contra receita de Contrato antes de criar qualquer
+        // coisa, então marcar recorrente aqui nunca duplica -- só dá
+        // uma segunda chance de gerar o mês seguinte se este motor, por
+        // algum motivo, não pegar o contrato na janela de dias 20-30.
+        recorrente: true,
         multaValor,
         jurosValor,
       },
