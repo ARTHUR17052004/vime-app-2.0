@@ -177,8 +177,21 @@ function FinanceiroPageConteudo() {
 
     if (aba) setAbaSelecionada(aba);
     if (status) setStatusFiltro(status);
+
     if (de) setDataDe(de);
     if (ate) setDataAte(ate);
+
+    // Veio um status pelo link mas SEM período junto (ex.: card
+    // "Vencimentos" do Dashboard mobile)? Limpa o período em vez de
+    // deixar o padrão (mês atual inteiro) -- senão uma cobrança
+    // atrasada com vencimento de um mês anterior (o caso mais comum de
+    // "atrasada") fica escondida pelo filtro de data, e a tela abre
+    // "sem mostrar nada" mesmo tendo atraso de verdade no sistema. Bug
+    // real reportado em 01/12/2026.
+    if (status && !de && !ate) {
+      setDataDe("");
+      setDataAte("");
+    }
 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
