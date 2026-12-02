@@ -218,6 +218,11 @@ class WhatsappService {
           ? ultima.createdAt.toLocaleTimeString("pt-BR", {
               hour: "2-digit",
               minute: "2-digit",
+              // Sem isso, usa o fuso do PROCESSO Node (UTC no servidor,
+              // mesmo o relógio do servidor em si estando certo em -03)
+              // -- mensagem das 16h aparecia como "19:06" no chat. Bug
+              // relatado pelo usuário em 02/12/2026.
+              timeZone: "America/Sao_Paulo",
             })
           : "",
         mensagens: conversa.mensagens.map((m) => ({
@@ -246,6 +251,7 @@ class WhatsappService {
           hora: m.createdAt.toLocaleTimeString("pt-BR", {
             hour: "2-digit",
             minute: "2-digit",
+            timeZone: "America/Sao_Paulo",
           }),
           // Timestamp cru (não só a hora formatada) -- o front usa pra
           // mostrar um divisor de data entre mensagens de dias
