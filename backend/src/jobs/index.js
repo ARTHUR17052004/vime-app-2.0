@@ -136,12 +136,25 @@ const iniciarJobs = () => {
   const dataDeHojeEmSaoPaulo = () =>
     new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
 
+  // PAUSADO a pedido do usuário em 02/12/2026: achou inquilino (TIAGO
+  // CÓ) com a última receita Paga mas sem nenhuma Pendente aguardando
+  // banco gerada pro mês seguinte -- sinal de que o backlog gerado em
+  // 01/12 pode ter deixado gente de fora. Nenhum disparo automático
+  // (nem o de todo dia 01, nem o excepcional de hoje 11h) acontece
+  // enquanto isso não for investigado e corrigido -- o usuário vai
+  // disparar na mão, pela ferramenta de disparo manual (ver
+  // administracao/disparo-receitas), até sentir que está tudo
+  // alinhado. Reative tirando esse `return` assim que o usuário pedir.
+  const DISPARO_AUTOMATICO_PAUSADO = true;
+
   cron.schedule("0 7 1 * *", () => {
+    if (DISPARO_AUTOMATICO_PAUSADO) return;
     if (dataDeHojeEmSaoPaulo() === DIA_DISPARO_ADIADO) return;
     return dispararReceitasBanco();
   }, FUSO);
 
   cron.schedule("0 11 2 * *", () => {
+    if (DISPARO_AUTOMATICO_PAUSADO) return;
     if (dataDeHojeEmSaoPaulo() !== DIA_DISPARO_EXCEPCIONAL) return;
     return dispararReceitasBanco();
   }, FUSO);
