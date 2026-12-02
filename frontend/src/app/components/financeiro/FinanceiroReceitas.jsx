@@ -113,9 +113,18 @@ function RelogioCorte({ receita }) {
   // bug relatado em 26/11/2026.
   if (receita.categoria !== "Aluguel") return null;
 
-  const relogio = (desde, rotulo, horasPrazo) => {
+  // Prazo real (3/5/7 dias ÚTEIS, pulando fim de semana e feriado) já
+  // vem pronto do backend (receitaService.calcularPrazoEscalada), com
+  // o MESMO diaUtil que os jobs usam de verdade pra disparar cada
+  // etapa -- esse relógio só exibe, nunca mais calcula dia útil
+  // sozinho. Antes somava horas corridas direto (72/120/168h) e
+  // acusava "atrasado" num fim de semana ou perto de feriado, bem
+  // antes do prazo de verdade vencer (bug relatado em 02/12/2026).
+  const relogio = (prazoIso, rotulo) => {
 
-    const prazo = new Date(desde).getTime() + horasPrazo * 60 * 60 * 1000;
+    if (!prazoIso) return null;
+
+    const prazo = new Date(prazoIso).getTime();
     const restanteMs = prazo - agora;
 
     if (restanteMs <= 0) {
@@ -166,11 +175,11 @@ function RelogioCorte({ receita }) {
   // PRÓXIMA etapa ainda sem vistoria criada (vistoriaXId é o mesmo
   // dedupe que os jobs usam pra saber se já dispararam aquela etapa).
   if (receita.vistoriaPortaId) {
-    return relogio(receita.vencimento, "Desocupação", 7 * 24);
+    return relogio(receita.prazoEscalada, "Desocupação");
   }
 
   if (receita.vistoriaCorteId) {
-    return relogio(receita.vencimento, "Fechar porta", 5 * 24);
+    return relogio(receita.prazoEscalada, "Fechar porta");
   }
 
   // Sem boleto enviado ao banco, não existe "risco de corte" de
@@ -180,7 +189,7 @@ function RelogioCorte({ receita }) {
   const enviada = !!receita.gatewayReferencia && receita.status !== "PAGA" && receita.status !== "PAGO" && receita.status !== "CANCELADA";
   if (!receita.vencimento || !enviada) return null;
 
-  return relogio(receita.vencimento, "Corte", 72);
+  return relogio(receita.prazoEscalada, "Corte");
 
 }
 

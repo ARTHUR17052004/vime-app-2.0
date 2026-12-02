@@ -2,6 +2,7 @@ const prisma = require('../config/prisma');
 const { paraDataOuNull } = require('../utils/data');
 const { filtroReceita } = require('../utils/escopoLocador');
 const { emitirAtualizacao } = require('../socket');
+const diaUtil = require('../utils/diaUtil');
 
 const logService = require('./logService');
 const auditoriaService = require('./auditoriaService');
@@ -216,8 +217,57 @@ const sanitizar = (dados) => {
 // cobrança (mesmo bug do GET /contratos, ver contratoService.listar).
 const SEM_ARQUIVO_DO_CONTRATO = { omit: { arquivoDados: true } };
 
-const listar = (usuario) => {
-  return prisma.receita.findMany({
+// O relógio de corte/fechar porta/desocupação na tela de Receitas
+// (RelogioCorte, em FinanceiroReceitas.jsx) mostrava sempre vencimento
+// + 72/120/168 horas CORRIDAS, enquanto os jobs que de fato disparam
+// cada etapa (verificarAtrasoCorteJob/verificarFecharPortaCorteJob/
+// verificarEscalonamentoCorteJob) usam 3/5/7 dias ÚTEIS de verdade
+// (diaUtil, pulando fim de semana e feriado) -- então o relógio
+// acusava "atrasado" num sábado/domingo ou perto de um feriado, bem
+// antes do prazo de verdade vencer (bug relatado pelo usuário em
+// 02/12/2026: vencimento num domingo mostrando corte atrasado na
+// quarta de manhã, quando o prazo útil só fecha na quinta). Calcula
+// aqui, com o MESMO diaUtil dos jobs, e manda pronto pro front -- ele
+// só exibe o prazo, nunca mais calcula dia útil sozinho.
+const calcularPrazoEscalada = (receita, feriadosSet) => {
+
+  if (!receita.vencimento || receita.categoria !== 'Aluguel') return null;
+
+  const vencimento = new Date(receita.vencimento);
+
+  if (receita.vistoriaPortaId) return diaUtil.adicionarDiasUteis(vencimento, 7, feriadosSet);
+  if (receita.vistoriaCorteId) return diaUtil.adicionarDiasUteis(vencimento, 5, feriadosSet);
+
+  return diaUtil.adicionarDiasUteis(vencimento, 3, feriadosSet);
+
+};
+
+const anexarPrazoEscalada = async (receitas) => {
+
+  const lista = Array.isArray(receitas) ? receitas : [receitas];
+
+  const anosComVencimento = lista
+    .map((r) => r?.vencimento && new Date(r.vencimento).getFullYear())
+    .filter(Boolean);
+
+  const anos = anosComVencimento.length
+    ? [...new Set(anosComVencimento.flatMap((ano) => [ano, ano + 1]))]
+    : [new Date().getFullYear()];
+
+  const feriadosSet = await diaUtil.obterFeriadosSet(anos);
+
+  const comPrazo = lista.map((receita) => ({
+    ...receita,
+    prazoEscalada: calcularPrazoEscalada(receita, feriadosSet),
+  }));
+
+  return Array.isArray(receitas) ? comPrazo : comPrazo[0];
+
+};
+
+const listar = async (usuario) => {
+
+  const receitas = await prisma.receita.findMany({
     where: filtroReceita(usuario),
     include: {
       contrato: { ...SEM_ARQUIVO_DO_CONTRATO, include: { inquilino: true, kitnet: true, unidade: true } },
@@ -227,16 +277,23 @@ const listar = (usuario) => {
       createdAt: 'desc'
     }
   });
+
+  return anexarPrazoEscalada(receitas);
+
 };
 
-const buscarPorId = (id, usuario) => {
-  return prisma.receita.findFirst({
+const buscarPorId = async (id, usuario) => {
+
+  const receita = await prisma.receita.findFirst({
     where: { id, ...filtroReceita(usuario) },
     include: {
       contrato: { ...SEM_ARQUIVO_DO_CONTRATO, include: { inquilino: true, kitnet: true, unidade: true } },
       inquilino: { include: { kitnet: { include: { unidade: true } } } }
     }
   });
+
+  return receita ? anexarPrazoEscalada(receita) : receita;
+
 };
 
 // Cada campo-timestamp da Receita que marca um evento do sistema sem
