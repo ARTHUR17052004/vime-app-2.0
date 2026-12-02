@@ -549,7 +549,18 @@ function FinanceiroPageConteudo() {
 
         sucesso++;
 
-        const banco = resposta.data?.gatewayProvider === "BB" ? "Banco do Brasil" : "Asaas";
+        // Resumo mostrava só "Banco do Brasil" ou "Asaas" (ternário
+        // binário) -- qualquer outro provider (EFI, BRB) caía errado no
+        // "Asaas" mesmo sem ter ido pra lá. Bug relatado pelo usuário em
+        // 02/12/2026: lote da VIME I foi corretamente BB + EFI, mas o
+        // resumo mostrou BB + Asaas.
+        const NOME_BANCO = {
+          BB: "Banco do Brasil",
+          ASAAS: "Asaas",
+          EFI: "EFÍ",
+          BRB: "BRB",
+        };
+        const banco = NOME_BANCO[resposta.data?.gatewayProvider] || resposta.data?.gatewayProvider || "banco não identificado";
         porBanco[banco] = (porBanco[banco] || 0) + 1;
 
       } catch (error) {
