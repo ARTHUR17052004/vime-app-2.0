@@ -44,6 +44,23 @@ export function statusExibidoReceita(item) {
 
 }
 
+// Qual permissão de exclusão (ver administracao/permissoes) cobre essa
+// receita -- espelha backend/src/middlewares/permissaoMiddleware.js
+// (bucketDaReceita). "Em Aberto" e "Pendente não enviada" são o mesmo
+// status PENDENTE por baixo, só muda se gatewayReferencia já foi
+// preenchido (Enviar Cobrança). Cancelada (ou qualquer status fora dos
+// 4 de cima) cai no null -- usa a permissão genérica "excluir".
+export function acaoExclusaoReceita(item) {
+
+  if (item.status === "PAGO" || item.status === "PAGA") return "excluirPaga";
+  if (item.status === "ATRASADA") return "excluirAtrasada";
+  if (item.status === "PENDENTE" && item.gatewayReferencia) return "excluirAberto";
+  if (item.status === "PENDENTE" && !item.gatewayReferencia) return "excluirPendenteNaoEnviada";
+
+  return null;
+
+}
+
 // Pro FILTRO de Status (Financeiro > Extratos). Os selos da escalada
 // EMPILHAM na lista (badgesEscaladaReceita) -- uma receita atrasada
 // que já teve o corte realizado continua Atrasada E virou Corte de

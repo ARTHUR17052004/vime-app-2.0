@@ -257,22 +257,55 @@ const exigirConfirmacaoEdicaoVencimentoContrato = async (req, res, next) => {
 
 };
 
+// "Em aberto" (já enviada ao banco, aguardando o inquilino pagar) e
+// "Pendente ainda não enviada ao banco" são as duas faces do mesmo
+// status no banco de dados (PENDENTE) -- a diferença é só
+// gatewayReferencia ter sido preenchido ou não (ver statusReceita.js
+// no front, mesma lógica espelhada aqui). Paga e Atrasada já são
+// valores de status reais, sem precisar de nenhum campo extra.
+const bucketDaReceita = (receita) => {
+
+  if (receita.status === "PAGA" || receita.status === "PAGO") return "Paga";
+  if (receita.status === "ATRASADA") return "Atrasada";
+  if (receita.status === "PENDENTE" && receita.gatewayReferencia) return "Aberto";
+  if (receita.status === "PENDENTE" && !receita.gatewayReferencia) return "PendenteNaoEnviada";
+
+  // Cancelada (ou qualquer status fora dos 4 de cima) não tem permissão
+  // própria -- continua coberta pela antiga "financeiro.excluir",
+  // genérica, pra nunca ficar sem trava nenhuma.
+  return null;
+
+};
+
 // Excluir uma cobrança de vez é tão (ou mais) sensível quanto mudar o
 // valor dela -- principalmente depois do apagão de 11/2026 (29
 // cobranças duplicadas de aluguel), onde excluir ao invés de cancelar
 // teria apagado o rastro da duplicata sem deixar auditoria nenhuma.
 // Mesma trava de permissão + motivo + senha (re-autenticação) de
-// exigirConfirmacaoEdicaoValor, agora pra exclusão.
+// exigirConfirmacaoEdicaoValor, agora pra exclusão. Pedido do usuário
+// em 02/12/2026: separar a permissão por status da receita (Paga,
+// Em Aberto, Atrasada, Pendente não enviada ao banco são sensibilidades
+// bem diferentes -- excluir uma Paga é bem mais grave que excluir uma
+// Pendente que nem foi pro banco ainda).
 const exigirConfirmacaoExclusao = async (req, res, next) => {
 
   try {
 
-    const permitido = await temPermissao(req.usuario, "financeiro.excluir");
+    const receita = await prisma.receita.findUnique({ where: { id: req.params.id } });
+
+    if (!receita) {
+      return res.status(404).json({ success: false, message: "Receita não encontrada." });
+    }
+
+    const bucket = bucketDaReceita(receita);
+    const chavePermissao = bucket ? `financeiro.excluir${bucket}` : "financeiro.excluir";
+
+    const permitido = await temPermissao(req.usuario, chavePermissao);
 
     if (!permitido) {
       return res.status(403).json({
         success: false,
-        message: "Você não tem permissão para excluir cobranças.",
+        message: "Você não tem permissão para excluir cobranças nesse status.",
       });
     }
 

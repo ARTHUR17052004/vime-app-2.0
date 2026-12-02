@@ -26,7 +26,7 @@ import ReceitaExcluirModal from "./ReceitaExcluirModal";
 
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { usePermissao } from "../../../hooks/usePermissao";
-import { statusExibidoReceita, badgesEscaladaReceita } from "@/utils/statusReceita";
+import { statusExibidoReceita, badgesEscaladaReceita, acaoExclusaoReceita } from "@/utils/statusReceita";
 
 // Relógio da escalada de corte de água/energia -> desocupação de imóvel
 // (ver corteVistoriaService.js no backend) -- 2 janelas em sequência,
@@ -287,6 +287,22 @@ export default function FinanceiroReceitas({
   const podeEditar = usePermissao("financeiro.editar");
   const podeMarcarPago = usePermissao("financeiro.marcarPago");
 
+  // Exclusão separada por status da receita (pedido do usuário em
+  // 02/12/2026) -- espelha backend/permissaoMiddleware.js
+  // (bucketDaReceita). "excluir" genérico sobra só pra Cancelada.
+  const podeExcluirPorAcao = {
+    excluirPaga: usePermissao("financeiro.excluirPaga"),
+    excluirAberto: usePermissao("financeiro.excluirAberto"),
+    excluirAtrasada: usePermissao("financeiro.excluirAtrasada"),
+    excluirPendenteNaoEnviada: usePermissao("financeiro.excluirPendenteNaoEnviada"),
+    excluir: usePermissao("financeiro.excluir"),
+  };
+
+  function podeExcluirReceita(item) {
+    const acao = acaoExclusaoReceita(item) || "excluir";
+    return podeExcluirPorAcao[acao];
+  }
+
   const [receitaSelecionada, setReceitaSelecionada] =
     useState(null);
 
@@ -450,7 +466,7 @@ export default function FinanceiroReceitas({
           />
         )}
 
-        {podeEditar && (
+        {podeExcluirReceita(item) && (
           <MenuButton
             label="Excluir"
             danger

@@ -104,12 +104,28 @@ const CATALOGO = [
   {
     modulo: "Financeiro",
     chave: "financeiro",
-    // "editarValor" e "excluir" são à parte de "editar" de propósito --
-    // editar uma cobrança já lançada (qualquer campo) ou excluir ela de
-    // vez são sensíveis (ver middlewares/permissaoMiddleware.js: as
-    // duas exigem também motivo + a senha de quem está fazendo, e
-    // disparam notificação pra equipe inteira).
-    acoes: ["visualizar", "editar", "editarValor", "excluir", "exportar", "marcarPago"],
+    // "editarValor" e as 4 "excluir*" são à parte de "editar" de
+    // propósito -- editar uma cobrança já lançada (qualquer campo) ou
+    // excluir ela de vez são sensíveis (ver
+    // middlewares/permissaoMiddleware.js: as duas exigem também motivo
+    // + a senha de quem está fazendo, e disparam notificação pra
+    // equipe inteira). A exclusão foi separada por status da receita
+    // (pedido do usuário em 02/12/2026) -- excluir uma receita Paga é
+    // bem mais grave que excluir uma Pendente que nem foi pro banco
+    // ainda, então cada uma tem sua própria permissão. "excluir" (sem
+    // sufixo) continua existindo só como fallback pra Cancelada.
+    acoes: [
+      "visualizar",
+      "editar",
+      "editarValor",
+      "excluir",
+      "excluirPaga",
+      "excluirAberto",
+      "excluirAtrasada",
+      "excluirPendenteNaoEnviada",
+      "exportar",
+      "marcarPago",
+    ],
   },
   {
     modulo: "Solicitações",
@@ -189,6 +205,10 @@ const ROTULOS_ACAO = {
   criar: "Criar",
   editar: "Editar",
   excluir: "Excluir",
+  excluirPaga: "Excluir cobrança Paga (exige senha + motivo)",
+  excluirAberto: "Excluir cobrança Em Aberto -- já enviada ao banco (exige senha + motivo)",
+  excluirAtrasada: "Excluir cobrança Atrasada (exige senha + motivo)",
+  excluirPendenteNaoEnviada: "Excluir cobrança Pendente ainda não enviada ao banco (exige senha + motivo)",
   exportar: "Exportar",
   marcarPago: "Marcar receita/despesa como paga",
   editarValor: "Editar cobrança (exige senha + motivo)",
