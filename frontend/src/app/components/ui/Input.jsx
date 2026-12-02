@@ -92,6 +92,20 @@ export default function Input({
         <input
           type={type}
           {...props}
+          onWheel={
+            type === "number"
+              ? (e) => {
+                  // Campo numérico focado + rodinha do mouse em cima muda o
+                  // valor em 1 por "clique" de scroll (padrão do Chrome/Edge)
+                  // -- bug relatado em 02/12/2026: editar o aluguel da kitnet
+                  // e o valor salvar 1 ou 2 a menos, sem ninguém ter digitado
+                  // isso. Tira o foco assim que o scroll chega, antes de
+                  // mudar o valor.
+                  e.target.blur();
+                  props.onWheel?.(e);
+                }
+              : props.onWheel
+          }
           className={`
             ${fullWidth ? "w-full" : ""}
 
