@@ -172,13 +172,12 @@ const menuConfig = [
         permissao: "whatsapp.visualizar",
       },
       {
-        // Ferramenta de teste provisória (ver /disjuntores/page.js) --
-        // fica no menu só pra ser achável/navegável enquanto a tela
-        // definitiva não existe. Pedido do usuário em 01/12/2026.
-        label: "Disjuntores",
-        href: "/disjuntores",
+        // Pedido do usuário em 02/12/2026: evolução da ferramenta de
+        // teste do disjuntor -- agora é a visão de todas as kitnets
+        // (consumo, limite, corte), não mais só 1 disjuntor avulso.
+        label: "Rede de Energia",
+        href: "/rede-de-energia",
         icon: Zap,
-        badge: "Teste",
         permissao: "disjuntores.visualizar",
       },
     ],

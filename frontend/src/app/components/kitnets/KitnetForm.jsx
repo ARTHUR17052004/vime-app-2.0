@@ -52,6 +52,8 @@ export default function KitnetForm({
     status: "DISPONIVEL",
     observacoes: "",
     contaPagamentoId: "",
+    disjuntorDeviceId: "",
+    limiteEnergiaKwh: "",
   });
 
   /* ======================================
@@ -132,6 +134,7 @@ export default function KitnetForm({
 
     if (kitnet) {
 
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setFormData({
 
         nome: kitnet.nome || "",
@@ -160,6 +163,12 @@ export default function KitnetForm({
         contaPagamentoId:
           kitnet.contaPagamentoId || "",
 
+        disjuntorDeviceId:
+          kitnet.disjuntorDeviceId || "",
+
+        limiteEnergiaKwh:
+          kitnet.limiteEnergiaKwh ?? "",
+
       });
 
     } else {
@@ -175,6 +184,8 @@ export default function KitnetForm({
         status: "DISPONIVEL",
         observacoes: "",
         contaPagamentoId: "",
+        disjuntorDeviceId: "",
+        limiteEnergiaKwh: "",
 
       });
 
@@ -276,6 +287,10 @@ export default function KitnetForm({
       observacoes: formData.observacoes,
 
       contaPagamentoId: formData.contaPagamentoId || null,
+
+      disjuntorDeviceId: formData.disjuntorDeviceId.trim() || null,
+
+      limiteEnergiaKwh: formData.limiteEnergiaKwh === "" ? null : Number(formData.limiteEnergiaKwh),
 
       gerarVistoriaEntrega,
 
@@ -435,6 +450,39 @@ export default function KitnetForm({
       <p className="text-xs text-[var(--text-faint)] -mt-5">
         Só preencha &quot;Conta de pagamento&quot; se essa kitnet específica recebe por uma conta diferente da padrão do locador -- qualquer conta do sistema pode ser escolhida, não só as do locador dessa residência.
       </p>
+
+      <div className="space-y-2">
+
+        <p className="text-sm font-semibold text-[var(--text-muted)]">
+          Rede de Energia (disjuntor Tuya)
+        </p>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+
+          <Input
+            label="Device ID da Tuya"
+            name="disjuntorDeviceId"
+            value={formData.disjuntorDeviceId}
+            onChange={handleChange}
+            placeholder="Deixe em branco se ainda não conectou o disjuntor"
+          />
+
+          <Input
+            label="Limite de energia (kWh/mês)"
+            name="limiteEnergiaKwh"
+            type="number"
+            value={formData.limiteEnergiaKwh}
+            onChange={handleChange}
+            placeholder="Ex.: 100"
+          />
+
+        </div>
+
+        <p className="text-xs text-[var(--text-faint)]">
+          Só preencha o Device ID depois de conectar o disjuntor físico dessa kitnet na Tuya -- o resto (leitura, cobrança do excedente) funciona sozinho a partir daí. Acompanhe em <strong>Rede de Energia</strong>.
+        </p>
+
+      </div>
 
       <Textarea
         label="Observações"

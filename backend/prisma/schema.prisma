@@ -89,6 +89,23 @@ model Kitnet {
   unidade             Unidade         @relation(fields: [unidadeId], references: [id], onDelete: Cascade)
   vistorias           Vistoria[]
 
+  // Rede de Energia (disjuntor Tuya por kitnet) -- pedido do usuário em
+  // 02/12/2026. Null = ainda sem disjuntor físico conectado nessa
+  // kitnet (a ideia é só conectar o aparelho e preencher isso aqui,
+  // sem precisar mexer em código). limiteEnergiaKwh é o consumo
+  // mensal combinado com o inquilino antes de virar cobrança
+  // "Excedente". O medidor da Tuya só sabe o total ACUMULADO desde
+  // sempre (forward_energy_total nunca zera sozinho) -- por isso
+  // leituraBaseEnergiaKwh guarda "quanto já tinha" no início do ciclo
+  // atual, e energiaCicloDesde quando esse ciclo começou; o consumo do
+  // mês é sempre (leitura atual - leituraBaseEnergiaKwh). Ver
+  // verificarConsumoEnergiaJob.js, que lê isso todo dia e gera a
+  // cobrança quando passa do limite.
+  disjuntorDeviceId      String?
+  limiteEnergiaKwh       Float?
+  leituraBaseEnergiaKwh  Float?
+  energiaCicloDesde      DateTime?
+
   @@index([status])
   @@index([unidadeId])
 }
@@ -1242,6 +1259,11 @@ model Configuracao {
 
   manutencaoAtiva    Boolean @default(false)
   manutencaoMensagem String?
+
+  // Rede de Energia -- preço cobrado por kWh excedente (acima do
+  // limite de cada kitnet), igual pra todo o sistema. Pedido do
+  // usuário em 02/12/2026.
+  precoKwhExcedente Float? @default(0)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

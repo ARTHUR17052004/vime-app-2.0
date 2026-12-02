@@ -7,6 +7,7 @@ import {
   Eye,
   Pencil,
   Trash2,
+  Zap,
 } from "lucide-react";
 
 import { useRouter } from "next/navigation";
@@ -24,6 +25,7 @@ export default function KitnetActionsMenu({
 
   const podeEditar = usePermissao("kitnets.editar");
   const podeExcluir = usePermissao("kitnets.excluir");
+  const podeVerEnergia = usePermissao("disjuntores.visualizar");
 
   const [open, setOpen] = useState(false);
 
@@ -138,6 +140,22 @@ export default function KitnetActionsMenu({
 
           }}
         />
+
+        {podeVerEnergia && (
+          <MenuButton
+            icon={<Zap size={17} />}
+            label="Energia"
+            onClick={() => {
+
+              router.push(
+                `/kitnets/${kitnet.id}/energia`
+              );
+
+              setOpen(false);
+
+            }}
+          />
+        )}
 
         {podeEditar && (
           <MenuButton
