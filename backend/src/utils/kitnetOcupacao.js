@@ -125,6 +125,16 @@ const gerarVistoriaDeEntrega = async (kitnetId) => {
         status: "PENDENTE",
         data: agora,
         dataProxima: new Date(agora.getTime() + 72 * 60 * 60 * 1000),
+        // Sem isso, "Periodicidade" (quando marcada obrigatória em
+        // Campos Obrigatórios) travava QUALQUER vistoria de entrega
+        // automática na hora de concluir -- vistoriaService.atualizar
+        // valida o registro inteiro (anterior + alterações), e essa
+        // vistoria nascia sem esse campo por ser criada direto aqui
+        // (fora de vistoriaService.criar, que já preenche isso em todo
+        // outro lugar, ex.: verificarAtrasoCorteJob.js). "Única" = não
+        // repete, mesmo padrão das outras vistorias automáticas de
+        // uma vez só. Bug relatado pelo usuário Edson em 02/12/2026.
+        periodicidade: "Única",
       },
     });
 
