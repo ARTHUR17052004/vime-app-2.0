@@ -525,7 +525,29 @@ const listarMissoes = async (vistoriaId) => {
   const [residencias, progressos, missoes] = await Promise.all([
     prisma.unidade.findMany({ where: { status: 'Ativa' }, orderBy: { nome: 'asc' } }),
     prisma.vistoriaProgresso.findMany({ where: { vistoriaId } }),
-    prisma.vistoriaMissao.findMany({ where: { vistoriaId }, orderBy: { ciclo: 'desc' } }),
+    // SELECT normal (ou findMany sem select) trazia o conteúdo inteiro
+    // de "fotos" -- base64 de foto/vídeo que pode passar fácil de
+    // alguns MB por registro, e com várias missões concluídas isso
+    // estourava o limite do bridge Rust/napi do Prisma na hora de
+    // devolver o resultado: "Failed to convert rust `String` into napi
+    // `string`" (bug relatado pelo usuário Edson em 02/12/2026,
+    // travando a conclusão de QUALQUER vistoria "Geral" com histórico
+    // de fotos). Mesmo motivo/mesma correção de listarMissoesRealizadas
+    // logo abaixo -- aqui também não tem uso nenhum do conteúdo de
+    // fotos (só realizadoPor/observacoes), então nem precisa da
+    // contagem, só não seleciona a coluna.
+    prisma.vistoriaMissao.findMany({
+      where: { vistoriaId },
+      orderBy: { ciclo: 'desc' },
+      select: {
+        id: true,
+        unidadeId: true,
+        ciclo: true,
+        dataRealizacao: true,
+        realizadoPor: true,
+        observacoes: true,
+      },
+    }),
   ]);
 
   const progressoPorUnidade = new Map(progressos.map((p) => [p.unidadeId, p]));
@@ -557,7 +579,6 @@ const listarMissoes = async (vistoriaId) => {
         nuncaVistoriada: !progresso?.dataUltima,
         atrasada: !!dataProxima && dataProxima <= agora,
         realizadoPor: ultimaMissao?.realizadoPor || null,
-        fotos: ultimaMissao?.fotos || null,
         observacoes: ultimaMissao?.observacoes || null,
       };
 
