@@ -38,9 +38,58 @@ module.exports = async () => {
   // kitnet/inquilino/receita nenhuma, porque o contrato não está
   // acabando de verdade. Quem precisar encerrar de propósito continua
   // usando o botão "Encerrar contrato" (manual, com motivo).
+  //
+  // TRAVA (pedido do usuário em 02/12/2026): inquilino com receita
+  // ATRASADA não renova sozinho -- renovar de bom grado quem está
+  // devendo (empurrando o prazo igual quem está em dia) não faz
+  // sentido. Fica como estava (ATIVO, dataFim no passado) até alguém
+  // da equipe decidir -- cobrar/negociar e renovar na mão depois, ou
+  // encerrar de vez. Nunca vira ENCERRADO sozinho por causa disso.
   for (const contrato of contratos) {
 
     try {
+
+      const receitaAtrasada = await prisma.receita.findFirst({
+        where: {
+          status: "ATRASADA",
+          OR: [
+            { contratoId: contrato.id },
+            ...(contrato.inquilinoId ? [{ inquilinoId: contrato.inquilinoId }] : []),
+          ],
+        },
+        select: { id: true, descricao: true },
+      });
+
+      if (receitaAtrasada) {
+
+        await logService.registrar({
+          usuarioId: null,
+          usuarioNome: "Scheduler",
+          modulo: "CONTRATOS",
+          acao: "RENOVACAO_BLOQUEADA_INADIMPLENCIA",
+          descricao: `Contrato ${contrato.id} (${contrato.inquilino?.nome || "inquilino"}) venceu mas NÃO foi renovado automaticamente -- tem receita "${receitaAtrasada.descricao || receitaAtrasada.id}" atrasada. Precisa de decisão manual (cobrar e renovar, ou encerrar).`
+        });
+
+        try {
+          await notificacaoService.criar({
+            origem: "SISTEMA",
+            titulo: "Contrato vencido NÃO renovado -- inquilino em atraso",
+            mensagem: await notificacaoService.renderizarMensagem(
+              'CONTRATO_RENOVACAO_BLOQUEADA_INADIMPLENCIA',
+              { contrato: contrato.id },
+              `Contrato de ${contrato.inquilino?.nome || 'um inquilino'} venceu, mas não foi renovado automaticamente por ter cobrança atrasada. Decida manualmente: cobrar e renovar, ou encerrar.`
+            ),
+            link: `/contratos/${contrato.id}`
+          });
+        } catch (erroNotificacao) {
+          console.error(`[JOB] Erro ao notificar bloqueio de renovação do contrato ${contrato.id}:`, erroNotificacao.message);
+        }
+
+        console.log(`[JOB] Contrato ${contrato.id} NÃO renovado -- inquilino com receita atrasada.`);
+
+        continue;
+
+      }
 
       const renovado = await contratoService.renovar(contrato.id, { id: null, nome: "Scheduler" });
 
