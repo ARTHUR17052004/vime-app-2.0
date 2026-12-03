@@ -36,6 +36,14 @@ model Unidade {
   observacoes         String?
   vencimento          Int?
   dataInicioCobranca  DateTime?
+  // Rede de Energia -- custo real por kWh excedente DESSA residência
+  // (pedido do usuário em 03/12/2026). Cada VIME tem o seu, solar ou
+  // não: com painel solar o custo efetivo é bem menor que a tarifa
+  // cheia (a geração abate quase tudo, sobra só a parte do Fio B que
+  // a lei do solar não deixa compensar + a Contrib. Iluminação
+  // Pública); sem solar é a tarifa normal da distribuidora. Null =
+  // ainda não calibrado, cai no padrão de Configuracao.precoKwhExcedente.
+  precoKwhExcedente   Float?
   contratos           Contrato[]
   kitnetsRelacionadas Kitnet[]
   locadorRel          Locador?            @relation(fields: [locadorId], references: [id])

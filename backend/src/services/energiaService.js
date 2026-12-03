@@ -20,10 +20,18 @@ const corDoStatus = (percentual) => {
   return 'verde';
 };
 
-const obterPrecoKwhExcedente = async () => {
+const obterPrecoKwhExcedentePadrao = async () => {
   const config = await prisma.configuracao.findFirst({ orderBy: { id: 'asc' } });
   return config?.precoKwhExcedente || 0;
 };
+
+// O custo real por kWh é da RESIDÊNCIA (cada VIME tem o seu -- com
+// painel solar o custo efetivo é bem menor que a tarifa cheia, sem
+// solar é a tarifa normal da distribuidora; pedido do usuário em
+// 03/12/2026). Padrão do sistema (Configuracao) só entra enquanto a
+// residência ainda não foi calibrada.
+const resolverPrecoKwhExcedente = (kitnet, precoPadrao) =>
+  kitnet.unidade?.precoKwhExcedente ?? precoPadrao ?? 0;
 
 const montarBase = (kitnet) => ({
   id: kitnet.id,
@@ -39,9 +47,11 @@ const montarBase = (kitnet) => ({
 // Energia) quanto na tela individual da kitnet. Nunca derruba a
 // chamada inteira por causa de uma kitnet com disjuntor offline/sem
 // resposta -- devolve o erro só daquela, as outras continuam normais.
-// precoKwhExcedente vem de fora (buscado 1x só, nunca por kitnet) pra
-// não bater na Configuracao 117 vezes numa listagem só.
-const statusDaKitnet = async (kitnet, precoKwhExcedente) => {
+// precoKwhExcedentePadrao vem de fora (buscado 1x só, nunca por
+// kitnet) pra não bater na Configuracao 117 vezes numa listagem só --
+// o preço de verdade usado é o da RESIDÊNCIA da kitnet, esse só é a
+// reserva enquanto ela não foi calibrada.
+const statusDaKitnet = async (kitnet, precoKwhExcedentePadrao) => {
 
   const base = montarBase(kitnet);
 
@@ -89,7 +99,8 @@ const statusDaKitnet = async (kitnet, precoKwhExcedente) => {
         ? consumoCicloKwh - kitnet.limiteEnergiaKwh
         : 0;
 
-    const valorExcedenteCalculado = excedenteKwh * (precoKwhExcedente || 0);
+    const precoKwhExcedente = resolverPrecoKwhExcedente(kitnet, precoKwhExcedentePadrao);
+    const valorExcedenteCalculado = excedenteKwh * precoKwhExcedente;
 
     return {
       ...base,
@@ -104,6 +115,7 @@ const statusDaKitnet = async (kitnet, precoKwhExcedente) => {
       percentual,
       status: corDoStatus(percentual),
       excedenteKwh,
+      precoKwhExcedente,
       valorExcedenteCalculado,
     };
 
@@ -121,33 +133,33 @@ const statusDaKitnet = async (kitnet, precoKwhExcedente) => {
 // esperando só ser conectada).
 const listarRede = async () => {
 
-  const [kitnets, precoKwhExcedente] = await Promise.all([
+  const [kitnets, precoKwhExcedentePadrao] = await Promise.all([
     prisma.kitnet.findMany({
       include: { unidade: true },
       orderBy: [{ unidade: { nome: 'asc' } }, { numero: 'asc' }],
     }),
-    obterPrecoKwhExcedente(),
+    obterPrecoKwhExcedentePadrao(),
   ]);
 
-  return Promise.all(kitnets.map((k) => statusDaKitnet(k, precoKwhExcedente)));
+  return Promise.all(kitnets.map((k) => statusDaKitnet(k, precoKwhExcedentePadrao)));
 
 };
 
 const statusPorKitnetId = async (kitnetId) => {
 
-  const [kitnet, precoKwhExcedente] = await Promise.all([
+  const [kitnet, precoKwhExcedentePadrao] = await Promise.all([
     prisma.kitnet.findUnique({
       where: { id: kitnetId },
       include: { unidade: true },
     }),
-    obterPrecoKwhExcedente(),
+    obterPrecoKwhExcedentePadrao(),
   ]);
 
   if (!kitnet) {
     throw new Error('Kitnet não encontrada.');
   }
 
-  return statusDaKitnet(kitnet, precoKwhExcedente);
+  return statusDaKitnet(kitnet, precoKwhExcedentePadrao);
 
 };
 
@@ -157,28 +169,36 @@ const statusPorKitnetId = async (kitnetId) => {
 // momento em statusDaKitnet (valorExcedenteCalculado), antes ou depois
 // de gerada. Fecha o ciclo (reseta a leitura-base) só DEPOIS de criar
 // a cobrança -- nunca cobra a mesma ultrapassagem duas vezes, e o
-// consumo volta a contar do zero pro próximo período. Sem conta
-// (preço do kWh zerado) ou sem contrato ATIVO pra cobrar, não gera
-// nada e não fecha o ciclo -- tenta de novo no dia seguinte.
+// consumo volta a contar do zero pro próximo período. Preço do kWh é
+// o da RESIDÊNCIA da kitnet (cada VIME, solar ou não, tem o seu --
+// padrão do sistema só entra enquanto ela não foi calibrada). Sem
+// preço nenhum (nem da residência, nem o padrão) ou sem contrato
+// ATIVO pra cobrar, não gera nada pra ESSA kitnet e não fecha o ciclo
+// dela -- tenta de novo no dia seguinte, as outras seguem normal.
 const gerarCobrancasExcedente = async () => {
 
-  const precoKwhExcedente = await obterPrecoKwhExcedente();
-
-  if (!precoKwhExcedente) {
-    return { geradas: 0, motivo: 'precoNaoConfigurado' };
-  }
-
-  const kitnets = await prisma.kitnet.findMany({
-    where: { disjuntorDeviceId: { not: null }, limiteEnergiaKwh: { not: null } },
-    include: { unidade: true },
-  });
+  const [precoKwhExcedentePadrao, kitnets] = await Promise.all([
+    obterPrecoKwhExcedentePadrao(),
+    prisma.kitnet.findMany({
+      where: { disjuntorDeviceId: { not: null }, limiteEnergiaKwh: { not: null } },
+      include: { unidade: true },
+    }),
+  ]);
 
   let geradas = 0;
+  let semPreco = 0;
   const erros = [];
 
   for (const kitnet of kitnets) {
 
     try {
+
+      const precoKwhExcedente = resolverPrecoKwhExcedente(kitnet, precoKwhExcedentePadrao);
+
+      if (!precoKwhExcedente) {
+        semPreco++;
+        continue;
+      }
 
       const leitura = await tuyaService.obterStatus(kitnet.disjuntorDeviceId);
 
@@ -249,7 +269,7 @@ const gerarCobrancasExcedente = async () => {
 
   if (geradas > 0) emitirAtualizacao('receita');
 
-  return { geradas, total: kitnets.length, erros };
+  return { geradas, semPreco, total: kitnets.length, erros };
 
 };
 

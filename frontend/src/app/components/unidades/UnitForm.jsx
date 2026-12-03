@@ -32,6 +32,7 @@ const ROTULOS = {
   kitnets: "Quantidade de Kitnets",
   aluguel: "Valor do Aluguel",
   dataInicioCobranca: "Data de Início da Cobrança",
+  precoKwhExcedente: "Preço por kWh excedente (Rede de Energia)",
   status: "Status",
   observacoes: "Observações",
 };
@@ -71,6 +72,8 @@ export default function UnitForm({
     aluguel: "",
 
     dataInicioCobranca: "",
+
+    precoKwhExcedente: "",
 
     status: "Ativa",
 
@@ -187,6 +190,9 @@ export default function UnitForm({
           unidade.dataInicioCobranca
             ? String(unidade.dataInicioCobranca).slice(0, 10)
             : "",
+
+        precoKwhExcedente:
+          unidade.precoKwhExcedente ?? "",
 
         status:
           unidade.status || "Ativa",
@@ -664,6 +670,23 @@ export default function UnitForm({
               A partir dessa data o sistema gera a cobrança do aluguel sozinho, todo
               mês (só cobra a próxima quando a anterior já estiver paga). Deixe em
               branco para começar já.
+            </p>
+          </div>
+
+          <div>
+            <Input
+              label="Preço por kWh excedente (R$)"
+              type="number"
+              step="0.01"
+              name="precoKwhExcedente"
+              value={formData.precoKwhExcedente}
+              onChange={handleChange}
+            />
+            <p className="mt-1.5 text-xs text-[var(--text-faint)]">
+              Custo real por kWh dessa residência na Rede de Energia -- com painel
+              solar é bem menor que a tarifa cheia (a geração abate quase tudo); sem
+              solar é a tarifa normal da distribuidora. Em branco usa o padrão do
+              sistema (Configurações).
             </p>
           </div>
 

@@ -61,6 +61,27 @@ const sanitizar = (dados) => {
       : null;
   }
 
+  // Rede de Energia -- custo real por kWh excedente dessa residência
+  // (pedido do usuário em 03/12/2026). Em branco = null, cai no padrão
+  // do sistema (Configuracao.precoKwhExcedente) na hora de calcular.
+  if (dados.precoKwhExcedente !== undefined) {
+
+    if (dados.precoKwhExcedente === "" || dados.precoKwhExcedente === null) {
+      dados.precoKwhExcedente = null;
+    } else {
+
+      const preco = Number(dados.precoKwhExcedente);
+
+      if (!Number.isFinite(preco) || preco < 0) {
+        throw new Error('Preço por kWh excedente deve ser um número válido (0 ou mais).');
+      }
+
+      dados.precoKwhExcedente = preco;
+
+    }
+
+  }
+
   delete dados.id;
   delete dados.createdAt;
   delete dados.updatedAt;

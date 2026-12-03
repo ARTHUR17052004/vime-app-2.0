@@ -13,13 +13,9 @@ module.exports = async () => {
 
   const resultado = await energiaService.gerarCobrancasExcedente();
 
-  if (resultado.motivo === 'precoNaoConfigurado') {
-    console.log('[JOB] Excedente de energia: preço por kWh ainda não configurado (Configurações > Rede de Energia) -- nada gerado.');
-    return resultado;
-  }
-
   console.log(
-    `[JOB] Excedente de energia: ${resultado.geradas} cobrança(s) gerada(s) de ${resultado.total} kitnet(s) com disjuntor e limite configurados.`
+    `[JOB] Excedente de energia: ${resultado.geradas} cobrança(s) gerada(s) de ${resultado.total} kitnet(s) com disjuntor e limite configurados` +
+    (resultado.semPreco > 0 ? ` (${resultado.semPreco} sem preço por kWh configurado -- nem na residência, nem o padrão de Configurações).` : '.')
   );
 
   if (resultado.erros?.length > 0) {
