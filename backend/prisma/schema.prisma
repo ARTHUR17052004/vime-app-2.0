@@ -657,6 +657,12 @@ model Receita {
   enviadaSerasaEm                DateTime?
   enviadaSerasaPor               String?
   motivoSerasa                   String?
+  // Quanto a Serasa (ou o parceiro usado) cobra PELO SERVIÇO de
+  // negativar -- digitado na hora do envio (ver ReceitaSerasaModal.jsx),
+  // já que ainda não tem API pra isso vir automático. Separado de
+  // "valor" (a dívida do inquilino) de propósito -- são números
+  // completamente diferentes. Pedido do usuário em 03/12/2026.
+  taxaServicoSerasa              Float?
   removidaSerasaEm               DateTime?
   removidaSerasaPor              String?
 
@@ -1279,6 +1285,15 @@ model Configuracao {
 
   whatsappToken  String?
   whatsappNumero String?
+
+  // Serasa -- ainda sem contrato/API real (pedido do usuário em
+  // 03/12/2026): esses 3 campos só guardam quem é o provedor/parceiro
+  // usado hoje e como acessar o portal dele pra negativar manualmente,
+  // igual a página de configuração teria quando a integração de
+  // verdade existir.
+  serasaProvedor    String?
+  serasaPortalUrl   String?
+  serasaObservacoes String?
 
   manutencaoAtiva    Boolean @default(false)
   manutencaoMensagem String?

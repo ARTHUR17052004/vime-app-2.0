@@ -19,6 +19,7 @@ import {
   Sparkles,
   LayoutGrid,
   Zap,
+  ShieldAlert,
 } from "lucide-react";
 
 // `permissao` é a chave conferida contra usuario.permissoes (ver
@@ -179,6 +180,16 @@ const menuConfig = [
         href: "/rede-de-energia",
         icon: Zap,
         permissao: "disjuntores.visualizar",
+      },
+      {
+        // Pedido do usuário em 03/12/2026: mesma ideia de página de
+        // configuração que Clicksign/WhatsApp/Contas já têm -- guarda o
+        // provedor usado e o histórico de negativação (data, hora e
+        // custo do serviço).
+        label: "Serasa",
+        href: "/serasa",
+        icon: ShieldAlert,
+        permissao: "serasa.visualizar",
       },
     ],
   },

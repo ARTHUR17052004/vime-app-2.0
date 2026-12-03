@@ -11,6 +11,7 @@ import { useState } from "react";
 export default function ReceitaSerasaModal({ isOpen, onClose, receita, onConfirmar }) {
 
   const [motivoSerasa, setMotivoSerasa] = useState("");
+  const [taxaServicoSerasa, setTaxaServicoSerasa] = useState("");
   const [senhaConfirmacao, setSenhaConfirmacao] = useState("");
   const [erro, setErro] = useState("");
   const [enviando, setEnviando] = useState(false);
@@ -22,6 +23,7 @@ export default function ReceitaSerasaModal({ isOpen, onClose, receita, onConfirm
 
   const fechar = () => {
     setMotivoSerasa("");
+    setTaxaServicoSerasa("");
     setSenhaConfirmacao("");
     setErro("");
     onClose?.();
@@ -36,6 +38,11 @@ export default function ReceitaSerasaModal({ isOpen, onClose, receita, onConfirm
       return;
     }
 
+    if (taxaServicoSerasa === "" || Number(taxaServicoSerasa) < 0) {
+      setErro("Digite quanto foi cobrado pelo serviço de negativação (0 se não cobrou nada).");
+      return;
+    }
+
     if (!senhaConfirmacao) {
       setErro("Digite sua senha pra confirmar.");
       return;
@@ -46,7 +53,11 @@ export default function ReceitaSerasaModal({ isOpen, onClose, receita, onConfirm
 
     try {
 
-      await onConfirmar?.(receita.id, { motivoSerasa, senhaConfirmacao });
+      await onConfirmar?.(receita.id, {
+        motivoSerasa,
+        taxaServicoSerasa: Number(taxaServicoSerasa),
+        senhaConfirmacao,
+      });
 
       fechar();
 
@@ -98,6 +109,23 @@ export default function ReceitaSerasaModal({ isOpen, onClose, receita, onConfirm
             value={motivoSerasa}
             onChange={(e) => setMotivoSerasa(e.target.value)}
             placeholder="Ex.: inquilino não pagou após X dias de atraso..."
+            className="border border-[var(--border-token)] bg-[var(--surface-2)] text-[var(--text)] rounded-xl p-3 w-full"
+          />
+        </div>
+
+        <div>
+          <label className="block text-xs text-[var(--text-faint)] mb-1.5">
+            Taxa de serviço cobrada pela negativação (R$)
+          </label>
+          <input
+            type="number"
+            min="0"
+            step="0.01"
+            name="taxaServicoSerasaReceita"
+            autoComplete="off"
+            value={taxaServicoSerasa}
+            onChange={(e) => setTaxaServicoSerasa(e.target.value)}
+            placeholder="Ex.: 15.00 (0 se não cobrou nada)"
             className="border border-[var(--border-token)] bg-[var(--surface-2)] text-[var(--text)] rounded-xl p-3 w-full"
           />
         </div>

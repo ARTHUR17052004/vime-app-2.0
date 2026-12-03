@@ -86,6 +86,16 @@ const CATALOGO = [
     acoes: ["visualizar", "controlar"],
   },
   {
+    // Página de configuração + histórico de negativação (pedido do
+    // usuário em 03/12/2026) -- "editar" é só a configuração (provedor/
+    // portal/observações, trocada via apenasIrrestrito no backend);
+    // enviar/remover a negativação em si continua em
+    // "financeiro.enviarSerasa", nos 3 pontinhos de cada cobrança.
+    modulo: "Serasa",
+    chave: "serasa",
+    acoes: ["visualizar", "editar"],
+  },
+  {
     modulo: "Inquilinos",
     chave: "inquilinos",
     acoes: ["visualizar", "criar", "editar", "excluir"],

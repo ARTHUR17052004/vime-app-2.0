@@ -198,7 +198,7 @@ const enviarSerasa = async (req, res) => {
 
     const atualizada = await receitaService.enviarSerasa(
       req.params.id,
-      { motivoSerasa: req.body.motivoSerasa },
+      { motivoSerasa: req.body.motivoSerasa, taxaServicoSerasa: req.body.taxaServicoSerasa },
       req.usuario
     );
 

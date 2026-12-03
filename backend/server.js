@@ -62,6 +62,7 @@ const insightsRoutes = require("./src/routes/insightsRoutes");
 const sabadoRoutes = require("./src/routes/sabadoRoutes");
 const tuyaRoutes = require("./src/routes/tuyaRoutes");
 const energiaRoutes = require("./src/routes/energiaRoutes");
+const serasaRoutes = require("./src/routes/serasaRoutes");
 
 const errorMiddleware = require("./src/middlewares/errorMiddleware");
 
@@ -173,6 +174,7 @@ app.use("/insights", insightsRoutes);
 app.use("/sabado", sabadoRoutes);
 app.use("/disjuntores", tuyaRoutes);
 app.use("/energia", energiaRoutes);
+app.use("/serasa", serasaRoutes);
 
 app.use((req, res) => {
   return res.status(404).json({

@@ -861,7 +861,7 @@ const estaNegativadaSerasa = (receita) =>
 // usar assim que o contrato existir. Nunca mexe no status da receita
 // nem no boleto -- é só uma anotação à parte, igual
 // classificarInadimplencia.
-const enviarSerasa = async (id, { motivoSerasa }, autor) => {
+const enviarSerasa = async (id, { motivoSerasa, taxaServicoSerasa }, autor) => {
 
   const receita = await prisma.receita.findUnique({ where: { id } });
 
@@ -879,6 +879,7 @@ const enviarSerasa = async (id, { motivoSerasa }, autor) => {
       enviadaSerasaEm: new Date(),
       enviadaSerasaPor: autor?.nome || "Sistema",
       motivoSerasa,
+      taxaServicoSerasa,
       removidaSerasaEm: null,
       removidaSerasaPor: null,
     },
@@ -899,7 +900,7 @@ const enviarSerasa = async (id, { motivoSerasa }, autor) => {
     usuarioNome: autor?.nome || "Sistema",
     modulo: "RECEITAS",
     acao: "ATUALIZAR",
-    descricao: `Receita "${receita.descricao || receita.id}" enviada ao Serasa por ${autor?.nome || "Sistema"} -- motivo: ${motivoSerasa}.`,
+    descricao: `Receita "${receita.descricao || receita.id}" enviada ao Serasa por ${autor?.nome || "Sistema"} -- motivo: ${motivoSerasa} -- taxa do serviço: R$ ${Number(taxaServicoSerasa || 0).toFixed(2)}.`,
   });
 
   const inquilino = receita.inquilinoId

@@ -466,6 +466,19 @@ const exigirConfirmacaoSerasa = async (req, res, next) => {
       });
     }
 
+    // Pedido do usuário em 03/12/2026: o histórico precisa guardar
+    // quanto o provedor/parceiro cobrou pelo SERVIÇO de negativar (não
+    // é o valor da dívida do inquilino, que a receita já tem) -- sem
+    // número nenhum, fica sem registro de custo pra sempre.
+    const taxaServico = Number(req.body?.taxaServicoSerasa);
+
+    if (req.body?.taxaServicoSerasa === undefined || req.body?.taxaServicoSerasa === "" || !Number.isFinite(taxaServico) || taxaServico < 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Digite quanto foi cobrado pelo serviço de negativação (0 se não cobrou nada).",
+      });
+    }
+
     if (!req.body?.senhaConfirmacao) {
       return res.status(400).json({
         success: false,
@@ -486,6 +499,8 @@ const exigirConfirmacaoSerasa = async (req, res, next) => {
         message: "Senha incorreta.",
       });
     }
+
+    req.body.taxaServicoSerasa = taxaServico;
 
     return next();
 
