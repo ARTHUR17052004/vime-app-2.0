@@ -127,6 +127,7 @@ const CATALOGO = [
       "excluirPendenteNaoEnviada",
       "exportar",
       "marcarPago",
+      "enviarSerasa",
     ],
   },
   {
@@ -213,6 +214,7 @@ const ROTULOS_ACAO = {
   excluirPendenteNaoEnviada: "Excluir cobrança Pendente ainda não enviada ao banco (exige senha + motivo)",
   exportar: "Exportar",
   marcarPago: "Marcar receita/despesa como paga",
+  enviarSerasa: "Enviar/remover cobrança do Serasa -- negativar o inquilino (envio exige senha + motivo)",
   editarValor: "Editar cobrança (exige senha + motivo)",
   classificar: "Classificar solicitações",
   testarConexao: "Testar conexão",

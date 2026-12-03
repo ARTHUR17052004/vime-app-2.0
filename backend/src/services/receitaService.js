@@ -847,6 +847,119 @@ const classificarInadimplencia = async (id, { motivoInadimplencia, observacaoIna
 
 };
 
+// "Negativada agora" -- enviada ao Serasa e nunca mais retirada desde
+// então. removidaSerasaEm fica sempre depois do enviadaSerasaEm mais
+// recente (enviarSerasa limpa esse campo a cada novo envio), então só
+// comparar os dois já diz se está ativa.
+const estaNegativadaSerasa = (receita) =>
+  !!receita.enviadaSerasaEm && !receita.removidaSerasaEm;
+
+// Negativação no Serasa (botão "Enviar ao Serasa" nos 3 pontinhos do
+// Financeiro) -- pedido do usuário em 03/12/2026. Ainda sem contrato/
+// API real com a Serasa: isso só registra a decisão (motivo, quem e
+// quando confirmou), no mesmo formato que a integração de verdade vai
+// usar assim que o contrato existir. Nunca mexe no status da receita
+// nem no boleto -- é só uma anotação à parte, igual
+// classificarInadimplencia.
+const enviarSerasa = async (id, { motivoSerasa }, autor) => {
+
+  const receita = await prisma.receita.findUnique({ where: { id } });
+
+  if (!receita) {
+    throw new Error("Receita não encontrada.");
+  }
+
+  if (estaNegativadaSerasa(receita)) {
+    throw new Error("Essa cobrança já foi enviada ao Serasa.");
+  }
+
+  const atualizada = await prisma.receita.update({
+    where: { id },
+    data: {
+      enviadaSerasaEm: new Date(),
+      enviadaSerasaPor: autor?.nome || "Sistema",
+      motivoSerasa,
+      removidaSerasaEm: null,
+      removidaSerasaPor: null,
+    },
+  });
+
+  await auditoriaService.registrar({
+    usuarioId: autor?.id || null,
+    usuarioNome: autor?.nome || "Sistema",
+    modulo: "RECEITAS",
+    registroId: receita.id,
+    acao: "ATUALIZAR",
+    valorAnterior: receita,
+    valorNovo: atualizada,
+  });
+
+  await logService.registrar({
+    usuarioId: autor?.id || null,
+    usuarioNome: autor?.nome || "Sistema",
+    modulo: "RECEITAS",
+    acao: "ATUALIZAR",
+    descricao: `Receita "${receita.descricao || receita.id}" enviada ao Serasa por ${autor?.nome || "Sistema"} -- motivo: ${motivoSerasa}.`,
+  });
+
+  const inquilino = receita.inquilinoId
+    ? await prisma.inquilino.findUnique({ where: { id: receita.inquilinoId } })
+    : null;
+  const nomePagador = receita.pagadorNome || inquilino?.nome;
+
+  notificacaoService.criar({
+    origem: 'SISTEMA',
+    titulo: 'NEGATIVAÇÃO NO SERASA',
+    mensagem: `${autor?.nome || 'Alguém'} marcou "${receita.descricao}" (R$ ${Number(receita.valor).toFixed(2)})${nomePagador ? ` de ${nomePagador}` : ""} para negativação no Serasa -- motivo: ${motivoSerasa}.`,
+    link: '/financeiro',
+    locadorId: await locadorIdDaReceita(receita.id),
+  }).catch((erro) => console.error('[notificacao] Falha ao avisar envio ao Serasa:', erro.message));
+
+  emitirAtualizacao("receita");
+
+  return atualizada;
+
+};
+
+// Desfazer a negativação (ex.: inquilino pagou) -- nunca exige senha,
+// mesmo critério de "ligar disjuntor" não exigir (reverter um dano já
+// feito é sempre seguro). Mantém o histórico do envio original
+// (enviadaSerasaEm/Por/motivoSerasa) intacto, só marca quando/quem
+// retirou.
+const removerSerasa = async (id, autor) => {
+
+  const receita = await prisma.receita.findUnique({ where: { id } });
+
+  if (!receita) {
+    throw new Error("Receita não encontrada.");
+  }
+
+  if (!estaNegativadaSerasa(receita)) {
+    throw new Error("Essa cobrança não está negativada no Serasa.");
+  }
+
+  const atualizada = await prisma.receita.update({
+    where: { id },
+    data: {
+      removidaSerasaEm: new Date(),
+      removidaSerasaPor: autor?.nome || "Sistema",
+    },
+  });
+
+  await logService.registrar({
+    usuarioId: autor?.id || null,
+    usuarioNome: autor?.nome || "Sistema",
+    modulo: "RECEITAS",
+    acao: "ATUALIZAR",
+    descricao: `Receita "${receita.descricao || receita.id}" removida do Serasa por ${autor?.nome || "Sistema"}.`,
+  });
+
+  emitirAtualizacao("receita");
+
+  return atualizada;
+
+};
+
 // Pro front mostrar a conta/taxa que vai valer ANTES de salvar --
 // mesma resolução usada de verdade na criação (locadorDaReceita +
 // contaPagamentoService), só que sem gravar nada.
@@ -871,6 +984,9 @@ module.exports = {
   atualizar,
   remover,
   classificarInadimplencia,
+  enviarSerasa,
+  removerSerasa,
+  estaNegativadaSerasa,
   previsaoTaxaBoleto,
   kitnetDaReceita,
   multaJurosPadrao,

@@ -6,7 +6,7 @@ const receitaController = require('../controllers/receitaController');
 
 const authMiddleware = require('../middlewares/authMiddleware');
 const permissaoMiddleware = require('../middlewares/permissaoMiddleware');
-const { exigirPermissaoParaMarcarPago, exigirConfirmacaoEdicaoValor, exigirConfirmacaoExclusao, exigirConfirmacaoInadimplencia } = require('../middlewares/permissaoMiddleware');
+const { exigirPermissaoParaMarcarPago, exigirConfirmacaoEdicaoValor, exigirConfirmacaoExclusao, exigirConfirmacaoInadimplencia, exigirConfirmacaoSerasa } = require('../middlewares/permissaoMiddleware');
 
 router.use(authMiddleware);
 
@@ -29,6 +29,18 @@ router.post(
   permissaoMiddleware('financeiro.editar'),
   exigirConfirmacaoInadimplencia,
   receitaController.classificarInadimplencia
+);
+
+router.post(
+  '/:id/enviar-serasa',
+  exigirConfirmacaoSerasa,
+  receitaController.enviarSerasa
+);
+
+router.post(
+  '/:id/remover-serasa',
+  permissaoMiddleware('financeiro.enviarSerasa'),
+  receitaController.removerSerasa
 );
 
 module.exports = router;

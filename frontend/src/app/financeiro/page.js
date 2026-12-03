@@ -484,6 +484,38 @@ function FinanceiroPageConteudo() {
 
   };
 
+  const enviarSerasa = async (id, dados) => {
+
+    try {
+
+      await ReceitaService.enviarSerasa(id, dados);
+
+      await carregar();
+
+    } catch (err) {
+
+      throw err;
+
+    }
+
+  };
+
+  const removerSerasa = async (id) => {
+
+    try {
+
+      await ReceitaService.removerSerasa(id);
+
+      await carregar();
+
+    } catch (err) {
+
+      alert(err.message || "Erro ao remover do Serasa.");
+
+    }
+
+  };
+
   const marcarReceitaComoPaga = async (id) => {
 
     try {
@@ -1057,6 +1089,8 @@ function FinanceiroPageConteudo() {
           onFixar={fixarReceita}
           onToggleRecorrente={toggleRecorrenteReceita}
           onArquivar={arquivarReceita}
+          onEnviarSerasa={enviarSerasa}
+          onRemoverSerasa={removerSerasa}
           onNovo={() => {
             setTipoModal("receita");
             setModalOpen(true);
@@ -1111,6 +1145,8 @@ function FinanceiroPageConteudo() {
         onFixar={fixarReceita}
         onToggleRecorrente={toggleRecorrenteReceita}
         onArquivar={arquivarReceita}
+        onEnviarSerasa={enviarSerasa}
+        onRemoverSerasa={removerSerasa}
         onNovo={() => {
           setTipoModal("receita");
           setModalOpen(true);
@@ -1135,6 +1171,8 @@ function FinanceiroPageConteudo() {
         onFixar={fixarReceita}
         onToggleRecorrente={toggleRecorrenteReceita}
         onArquivar={arquivarReceita}
+        onEnviarSerasa={enviarSerasa}
+        onRemoverSerasa={removerSerasa}
         onNovo={() => {
           setTipoModal("receita");
           setModalOpen(true);
@@ -1159,6 +1197,8 @@ function FinanceiroPageConteudo() {
         onFixar={fixarReceita}
         onToggleRecorrente={toggleRecorrenteReceita}
         onArquivar={arquivarReceita}
+        onEnviarSerasa={enviarSerasa}
+        onRemoverSerasa={removerSerasa}
         onNovo={() => {
           setTipoModal("receita");
           setModalOpen(true);

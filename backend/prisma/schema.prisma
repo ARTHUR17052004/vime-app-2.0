@@ -645,6 +645,21 @@ model Receita {
   classificadaInadimplenciaEm    DateTime?
   classificadaInadimplenciaPor   String?
 
+  // Negativação no Serasa (botão "Enviar ao Serasa" nos 3 pontinhos do
+  // Financeiro, pedido do usuário em 03/12/2026). Ainda não existe
+  // contrato/API real com a Serasa (ou com um parceiro revendedor dela)
+  // até essa data -- isso só registra aqui dentro a decisão de
+  // negativar, com motivo e quem confirmou, no mesmo formato que a
+  // integração de verdade vai usar quando o contrato existir.
+  // "Negativada agora" = enviadaSerasaEm preenchido e removidaSerasaEm
+  // vazio (ver receitaService.estaNegativadaSerasa) -- remover não
+  // apaga o histórico do envio, só marca quando foi retirado.
+  enviadaSerasaEm                DateTime?
+  enviadaSerasaPor               String?
+  motivoSerasa                   String?
+  removidaSerasaEm               DateTime?
+  removidaSerasaPor              String?
+
   // Quando (e quem) cancelou de verdade -- sem isso, a tela usava
   // updatedAt como aproximação do "quando foi cancelada", mas
   // updatedAt muda com QUALQUER edição do registro depois (ex.: um

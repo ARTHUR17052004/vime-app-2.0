@@ -185,6 +185,70 @@ const classificarInadimplencia = async (req, res) => {
 
 };
 
+const enviarSerasa = async (req, res) => {
+
+  if (await foraDoEscopo(req)) {
+    return res.status(404).json({
+      success: false,
+      message: 'Receita não encontrada.'
+    });
+  }
+
+  try {
+
+    const atualizada = await receitaService.enviarSerasa(
+      req.params.id,
+      { motivoSerasa: req.body.motivoSerasa },
+      req.usuario
+    );
+
+    return res.json({
+      success: true,
+      message: 'Receita enviada ao Serasa.',
+      data: atualizada,
+    });
+
+  } catch (error) {
+
+    return res.status(400).json({
+      success: false,
+      message: error.message || 'Erro ao enviar ao Serasa.',
+    });
+
+  }
+
+};
+
+const removerSerasa = async (req, res) => {
+
+  if (await foraDoEscopo(req)) {
+    return res.status(404).json({
+      success: false,
+      message: 'Receita não encontrada.'
+    });
+  }
+
+  try {
+
+    const atualizada = await receitaService.removerSerasa(req.params.id, req.usuario);
+
+    return res.json({
+      success: true,
+      message: 'Receita removida do Serasa.',
+      data: atualizada,
+    });
+
+  } catch (error) {
+
+    return res.status(400).json({
+      success: false,
+      message: error.message || 'Erro ao remover do Serasa.',
+    });
+
+  }
+
+};
+
 module.exports = {
   listar,
   buscarPorId,
@@ -193,5 +257,7 @@ module.exports = {
   criar,
   atualizar,
   remover,
-  classificarInadimplencia
+  classificarInadimplencia,
+  enviarSerasa,
+  removerSerasa
 };

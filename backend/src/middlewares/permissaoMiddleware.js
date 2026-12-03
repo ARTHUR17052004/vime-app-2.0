@@ -438,6 +438,70 @@ const exigirConfirmacaoInadimplencia = async (req, res, next) => {
 
 };
 
+// Negativar o inquilino no Serasa (botão "Enviar ao Serasa" nos 3
+// pontinhos do Financeiro) -- ação sensível de verdade (afeta o nome
+// da pessoa num birô de crédito), mesma trava de motivo + senha
+// (re-autenticação) de exigirConfirmacaoExclusao/Inadimplencia. Pedido
+// do usuário em 03/12/2026. Remover do Serasa (desfazer) não passa por
+// aqui, de propósito -- reverter um dano já feito é sempre seguro,
+// mesmo critério de "ligar disjuntor" não exigir senha enquanto
+// "desligar" exige.
+const exigirConfirmacaoSerasa = async (req, res, next) => {
+
+  try {
+
+    const permitido = await temPermissao(req.usuario, "financeiro.enviarSerasa");
+
+    if (!permitido) {
+      return res.status(403).json({
+        success: false,
+        message: "Você não tem permissão para enviar cobranças ao Serasa.",
+      });
+    }
+
+    if (!String(req.body?.motivoSerasa || "").trim()) {
+      return res.status(400).json({
+        success: false,
+        message: "Digite o motivo da negativação.",
+      });
+    }
+
+    if (!req.body?.senhaConfirmacao) {
+      return res.status(400).json({
+        success: false,
+        message: "Digite sua senha para confirmar o envio ao Serasa.",
+      });
+    }
+
+    const usuario = await prisma.usuario.findUnique({
+      where: { id: req.usuario.id },
+    });
+
+    const senhaValida =
+      usuario && (await bcrypt.compare(req.body.senhaConfirmacao, usuario.senha));
+
+    if (!senhaValida) {
+      return res.status(403).json({
+        success: false,
+        message: "Senha incorreta.",
+      });
+    }
+
+    return next();
+
+  } catch (error) {
+
+    console.error(error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Erro ao verificar o envio ao Serasa.",
+    });
+
+  }
+
+};
+
 // Esvaziar a kitnet (excluir inquilino), excluir o contrato, excluir a
 // kitnet, ou encerrar manualmente -- ANTES do dataFim do contrato (o
 // ciclo que o sistema já respeita pra fechar sozinho, ver
@@ -658,6 +722,7 @@ module.exports.exigirConfirmacaoEdicaoVencimentoContrato = exigirConfirmacaoEdic
 module.exports.exigirConfirmacaoExclusao = exigirConfirmacaoExclusao;
 module.exports.exigirConfirmacaoTerminoAntecipado = exigirConfirmacaoTerminoAntecipado;
 module.exports.exigirConfirmacaoInadimplencia = exigirConfirmacaoInadimplencia;
+module.exports.exigirConfirmacaoSerasa = exigirConfirmacaoSerasa;
 module.exports.exigirConfirmacaoDesligarDisjuntor = exigirConfirmacaoDesligarDisjuntor;
 module.exports.MOTIVOS_TERMINO_ANTECIPADO = MOTIVOS_TERMINO_ANTECIPADO;
 module.exports.MOTIVO_FIM_NORMAL = MOTIVO_FIM_NORMAL;

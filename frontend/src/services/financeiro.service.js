@@ -68,6 +68,19 @@ export const ReceitaService = {
     });
   },
 
+  enviarSerasa(id, dados) {
+    return api(`/receitas/${id}/enviar-serasa`, {
+      method: "POST",
+      body: JSON.stringify(dados),
+    });
+  },
+
+  removerSerasa(id) {
+    return api(`/receitas/${id}/remover-serasa`, {
+      method: "POST",
+    });
+  },
+
 };
 
 export const DespesaService = {

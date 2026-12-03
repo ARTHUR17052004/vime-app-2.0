@@ -23,6 +23,7 @@ import ReceitaEditarModal from "./ReceitaEditarModal";
 import ReceitaMapaModal from "./ReceitaMapaModal";
 import ReceitaBoletoModal from "./ReceitaBoletoModal";
 import ReceitaExcluirModal from "./ReceitaExcluirModal";
+import ReceitaSerasaModal from "./ReceitaSerasaModal";
 
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { usePermissao } from "../../../hooks/usePermissao";
@@ -275,6 +276,12 @@ function precisaEnviar(item) {
   );
 }
 
+// "Negativada agora" -- enviada ao Serasa e nunca mais retirada desde
+// então (mesmo critério de backend/receitaService.estaNegativadaSerasa).
+function negativadaSerasa(item) {
+  return !!item.enviadaSerasaEm && !item.removidaSerasaEm;
+}
+
 export default function FinanceiroReceitas({
   receitas,
   contas,
@@ -285,6 +292,8 @@ export default function FinanceiroReceitas({
   onMarcarPago,
   onEnviarCobranca,
   onEnviarSelecionadas,
+  onEnviarSerasa,
+  onRemoverSerasa,
   enviandoLote = false,
   onFixar,
   onToggleRecorrente,
@@ -295,6 +304,7 @@ export default function FinanceiroReceitas({
 }) {
   const podeEditar = usePermissao("financeiro.editar");
   const podeMarcarPago = usePermissao("financeiro.marcarPago");
+  const podeEnviarSerasa = usePermissao("financeiro.enviarSerasa");
 
   // Exclusão separada por status da receita (pedido do usuário em
   // 02/12/2026) -- espelha backend/permissaoMiddleware.js
@@ -358,6 +368,9 @@ export default function FinanceiroReceitas({
     useState(false);
 
   const [excluirOpen, setExcluirOpen] =
+    useState(false);
+
+  const [serasaOpen, setSerasaOpen] =
     useState(false);
 
   const [menuAberto, setMenuAberto] = useState(null);
@@ -473,6 +486,28 @@ export default function FinanceiroReceitas({
               setMenuAberto(null);
             }}
           />
+        )}
+
+        {podeEnviarSerasa && (
+          negativadaSerasa(item) ? (
+            <MenuButton
+              label="Remover do Serasa"
+              onClick={() => {
+                onRemoverSerasa?.(item.id);
+                setMenuAberto(null);
+              }}
+            />
+          ) : (
+            <MenuButton
+              label="Enviar ao Serasa"
+              purple
+              onClick={() => {
+                setReceitaSelecionada(item);
+                setSerasaOpen(true);
+                setMenuAberto(null);
+              }}
+            />
+          )
         )}
 
         {podeExcluirReceita(item) && (
@@ -803,6 +838,10 @@ export default function FinanceiroReceitas({
                       <Badge variant="gray" size="sm">Contrato encerrado</Badge>
                     )}
 
+                    {negativadaSerasa(item) && (
+                      <Badge variant="purple" size="sm">Negativado no Serasa</Badge>
+                    )}
+
                     {item.status === "ATRASADA" && (
                       <>
                         <BadgeDiasAtraso receita={item} />
@@ -1030,6 +1069,10 @@ export default function FinanceiroReceitas({
                         <Badge variant="gray" size="sm">Contrato encerrado</Badge>
                       )}
 
+                      {negativadaSerasa(item) && (
+                        <Badge variant="purple" size="sm">Negativado no Serasa</Badge>
+                      )}
+
                       {item.status === "ATRASADA" && (
                         <>
                           <BadgeDiasAtraso receita={item} />
@@ -1173,6 +1216,13 @@ export default function FinanceiroReceitas({
       onClose={() => setExcluirOpen(false)}
       receita={receitaSelecionada}
       onConfirmar={onDelete}
+    />
+
+    <ReceitaSerasaModal
+      isOpen={serasaOpen}
+      onClose={() => setSerasaOpen(false)}
+      receita={receitaSelecionada}
+      onConfirmar={onEnviarSerasa}
     />
 
   </>
