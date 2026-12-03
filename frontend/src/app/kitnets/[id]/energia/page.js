@@ -259,17 +259,22 @@ export default function KitnetEnergiaPage() {
                     </span>
                   </div>
 
-                  <div className="h-3 rounded-full bg-[var(--surface-2)] overflow-hidden">
-                    <div
-                      className={`h-full rounded-full transition-all duration-500 ${
-                        status.status === "vermelho"
-                          ? "bg-red-500 animate-pulse"
-                          : status.status === "amarelo"
-                          ? "bg-amber-400"
-                          : "bg-emerald-500"
-                      }`}
-                      style={{ width: `${Math.min(100, Math.round((status.percentual || 0) * 100))}%` }}
-                    />
+                  <div
+                    className="relative h-3 rounded-full overflow-hidden"
+                    style={
+                      status.status === "vermelho"
+                        ? undefined
+                        : { background: "linear-gradient(to right, #10b981 0%, #10b981 70%, #f59e0b 70%, #f59e0b 100%)" }
+                    }
+                  >
+                    {status.status === "vermelho" ? (
+                      <div className="absolute inset-0 bg-red-500 animate-pulse" />
+                    ) : (
+                      <div
+                        className="absolute top-1/2 -translate-y-1/2 w-1 h-4 rounded-full bg-white shadow-[0_0_4px_rgba(0,0,0,.6)]"
+                        style={{ left: `calc(${Math.min(100, Math.max(0, Math.round((status.percentual || 0) * 100)))}% - 2px)` }}
+                      />
+                    )}
                   </div>
 
                 </div>

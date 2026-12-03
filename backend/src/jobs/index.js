@@ -27,6 +27,7 @@ const dispararReceitasBanco = require("./dispararReceitasBancoJob");
 const avisoDisparoReceitas = require("./avisoDisparoReceitasJob");
 const enviarRelatoriosAgendados = require("./enviarRelatoriosAgendadosJob");
 const verificarVistoriasOrfas = require("./verificarVistoriasOrfasJob");
+const verificarExcedenteEnergia = require("./verificarExcedenteEnergiaJob");
 
 // Todo cron.schedule abaixo passa isso como 3º argumento -- processo
 // inteiro roda em TZ=UTC agora (ver server.js, bug do Prisma com
@@ -197,6 +198,12 @@ const iniciarJobs = () => {
     await executarEtapa("lembrarVistoriasPendentes", lembrarVistoriasPendentes);
 
     await executarEtapa("verificarVistoriasAtrasadas", verificarVistoriasAtrasadas);
+
+    // Rede de Energia -- gera sozinha a receita "Excedente" de quem já
+    // passou do limite de kWh combinado (pedido do usuário em
+    // 03/12/2026). Nunca corta energia sozinho, isso continua com a
+    // vistoria de corte (verificarAtrasoCorte e cia, de hora em hora).
+    await executarEtapa("verificarExcedenteEnergia", verificarExcedenteEnergia);
 
     await executarEtapa("snapshotOcupacao", snapshotOcupacao);
 

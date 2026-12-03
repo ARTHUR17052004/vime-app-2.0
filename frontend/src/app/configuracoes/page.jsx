@@ -19,6 +19,7 @@ import TemaCard from "../components/configuracoes/TemaCard";
 import PersonalizacaoCard from "../components/configuracoes/PersonalizacaoCard";
 
 import SistemaCard from "../components/configuracoes/SistemaCard";
+import EnergiaCard from "../components/configuracoes/EnergiaCard";
 import IntegracoesCard from "../components/configuracoes/IntegracoesCard";
 import SMTPCard from "../components/configuracoes/SMTPCard";
 import BancoDadosCard from "../components/configuracoes/BancoDadosCard";
@@ -59,6 +60,7 @@ const PADRAO = {
   whatsappNumero: "",
   manutencaoAtiva: false,
   manutencaoMensagem: "",
+  precoKwhExcedente: "",
 };
 
 // Campos de segredo (mesma lista do backend, ver configuracaoController.js
@@ -128,6 +130,7 @@ export default function ConfiguracoesPage() {
       const payload = {
         ...dados,
         smtpPorta: dados.smtpPorta ? Number(dados.smtpPorta) : null,
+        precoKwhExcedente: dados.precoKwhExcedente === "" ? 0 : Number(dados.precoKwhExcedente),
       };
 
       delete payload.id;
@@ -233,6 +236,14 @@ export default function ConfiguracoesPage() {
               />
 
               <SistemaCard />
+
+              <EnergiaCard
+                dados={dados}
+                onChange={alterar}
+                onSalvar={salvar}
+                salvando={salvando}
+                podeEditar={podeEditar}
+              />
 
               <IntegracoesCard
                 dados={dados}

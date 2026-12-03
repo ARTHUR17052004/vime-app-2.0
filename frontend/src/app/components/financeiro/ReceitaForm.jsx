@@ -388,6 +388,7 @@ export default function ReceitaForm({
             <option>Aluguel</option>
             <option>Multa</option>
             <option>Taxa</option>
+            <option>Excedente</option>
             <option>Outros</option>
           </select>
         </div>

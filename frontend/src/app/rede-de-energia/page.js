@@ -20,6 +20,8 @@ import PageContainer from "../components/ui/PageContainer";
 import PageHeader from "../components/ui/PageHeader";
 import Button from "../components/ui/Button";
 import SemPermissao from "../components/ui/SemPermissao";
+import SearchInput from "../components/common/SearchInput";
+import ResidenciaFiltro from "../components/common/ResidenciaFiltro";
 
 import DesligarDisjuntorModal from "../components/disjuntores/DesligarDisjuntorModal";
 
@@ -46,6 +48,14 @@ export default function RedeDeEnergiaPage() {
   const [expandidas, setExpandidas] = useState(new Set());
   const [acionando, setAcionando] = useState(null);
   const [kitnetParaDesligar, setKitnetParaDesligar] = useState(null);
+
+  // Filtros -- pedido do usuário em 03/12/2026, pra achar uma kitnet
+  // específica rápido em vez de rolar as 117. Sem filtro de período:
+  // essa tela mostra o status AO VIVO de cada uma, não uma lista
+  // histórica com data pra filtrar, como Financeiro/Contratos.
+  const [search, setSearch] = useState("");
+  const [residenciaSelecionada, setResidenciaSelecionada] = useState("");
+  const [statusFiltro, setStatusFiltro] = useState("");
 
   const carregar = useCallback(async () => {
 
@@ -143,6 +153,23 @@ export default function RedeDeEnergiaPage() {
     { verde: 0, amarelo: 0, vermelho: 0, semDisjuntor: 0 }
   );
 
+  const kitnetsFiltradas = kitnets.filter((k) => {
+
+    if (residenciaSelecionada && k.unidadeId !== residenciaSelecionada) return false;
+
+    if (statusFiltro === "SEM_DISJUNTOR" && k.disjuntorDeviceId) return false;
+    if (statusFiltro && statusFiltro !== "SEM_DISJUNTOR" && k.status !== statusFiltro.toLowerCase()) return false;
+
+    if (search) {
+      const termo = search.toLowerCase();
+      const texto = `${k.nome || ""} ${k.numero || ""} ${k.unidadeNome || ""}`.toLowerCase();
+      if (!texto.includes(termo)) return false;
+    }
+
+    return true;
+
+  });
+
   return (
 
     <MainLayout>
@@ -176,6 +203,57 @@ export default function RedeDeEnergiaPage() {
 
           </div>
 
+          {/* Mesmo cartão "Filtros" padrão do resto do sistema (Kitnets,
+              Financeiro, Contratos) -- pedido do usuário em 03/12/2026
+              pra achar uma kitnet rápido em vez de rolar as 117. Sem
+              filtro de período: aqui é status AO VIVO, não uma lista
+              histórica com data. */}
+          <div className="bg-[var(--surface)] backdrop-blur-[24px] rounded-2xl border border-[var(--border-token)] p-6 mb-6">
+
+            <div className="mb-6">
+              <h2 className="text-xl font-bold text-[var(--text)]">Filtros</h2>
+              <p className="text-[var(--text-subtle)] mt-1">Localize rapidamente qualquer kitnet.</p>
+            </div>
+
+            <div className="mb-5">
+              <label className="block text-xs text-[var(--text-faint)] mb-1.5">Pesquisar</label>
+              <SearchInput
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Nome, número ou residência..."
+              />
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+
+              <div>
+                <label className="block text-xs text-[var(--text-faint)] mb-1.5">Residência</label>
+                <ResidenciaFiltro
+                  compact
+                  value={residenciaSelecionada}
+                  onChange={setResidenciaSelecionada}
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs text-[var(--text-faint)] mb-1.5">Status</label>
+                <select
+                  value={statusFiltro}
+                  onChange={(e) => setStatusFiltro(e.target.value)}
+                  className="w-full h-11 border border-[var(--border-token)] bg-[var(--surface-2)] text-[var(--text)] rounded-xl px-3 text-sm"
+                >
+                  <option value="" className="bg-[#1b2430]">Todos os status</option>
+                  <option value="VERDE" className="bg-[#1b2430]">Normal</option>
+                  <option value="AMARELO" className="bg-[#1b2430]">Perto do limite</option>
+                  <option value="VERMELHO" className="bg-[#1b2430]">No limite/excedido</option>
+                  <option value="SEM_DISJUNTOR" className="bg-[#1b2430]">Sem disjuntor</option>
+                </select>
+              </div>
+
+            </div>
+
+          </div>
+
           {erro && (
             <div className="mb-6 rounded-2xl border border-red-500/30 bg-red-500/10 px-5 py-4 text-sm text-red-400">
               {erro}
@@ -188,11 +266,17 @@ export default function RedeDeEnergiaPage() {
               <p className="text-[var(--text-subtle)] text-lg">Carregando...</p>
             </div>
 
+          ) : kitnetsFiltradas.length === 0 ? (
+
+            <div className="py-16 text-center text-[var(--text-faint)]">
+              Nenhuma kitnet encontrada com esses filtros.
+            </div>
+
           ) : (
 
             <div className="space-y-3">
 
-              {kitnets.map((kitnet) => {
+              {kitnetsFiltradas.map((kitnet) => {
 
                 const expandida = expandidas.has(kitnet.id);
                 const cores = CORES_STATUS[kitnet.status] || null;
@@ -227,14 +311,10 @@ export default function RedeDeEnergiaPage() {
 
                         <>
                           <div className="flex-1 min-w-0">
-
-                            <div className="h-3 rounded-full bg-[var(--surface-2)] overflow-hidden">
-                              <div
-                                className={`h-full rounded-full transition-all duration-700 ${cores?.barra || "bg-[var(--text-faint)]"}`}
-                                style={{ width: `${kitnet.limiteEnergiaKwh ? percentual : 0}%` }}
-                              />
-                            </div>
-
+                            <MedidorEnergia
+                              percentual={kitnet.limiteEnergiaKwh ? percentual : null}
+                              status={kitnet.status}
+                            />
                           </div>
 
                           <span className={`text-xs font-semibold shrink-0 ${cores?.texto || "text-[var(--text-faint)]"}`}>
@@ -344,6 +424,48 @@ export default function RedeDeEnergiaPage() {
     </MainLayout>
 
   );
+}
+
+// Medidor tipo painel elétrico -- a faixa inteira já nasce colorida
+// (verde até 70%, amarelo até 100%), com um marcador mostrando onde
+// está o consumo atual. Antes era só um preenchimento proporcional ao
+// %, que em consumo baixo (ex.: 0%) ficava com largura zero -- parecia
+// quebrado/vazio em vez de mostrar "tudo bem, tá no verde" (bug
+// relatado pelo usuário em 03/12/2026). Sem limite definido = faixa
+// cinza neutra, sem marcador.
+function MedidorEnergia({ percentual, status }) {
+
+  if (percentual === null) {
+    return <div className="h-3 rounded-full bg-[var(--surface-2)]" />;
+  }
+
+  const excedido = status === "vermelho";
+  const posicao = Math.min(100, Math.max(0, percentual));
+
+  return (
+    <div
+      className="relative h-3 rounded-full overflow-hidden"
+      style={
+        excedido
+          ? undefined
+          : { background: "linear-gradient(to right, #10b981 0%, #10b981 70%, #f59e0b 70%, #f59e0b 100%)" }
+      }
+    >
+
+      {excedido && (
+        <div className="absolute inset-0 bg-red-500 animate-pulse" />
+      )}
+
+      {!excedido && (
+        <div
+          className="absolute top-1/2 -translate-y-1/2 w-1 h-4 rounded-full bg-white shadow-[0_0_4px_rgba(0,0,0,.6)]"
+          style={{ left: `calc(${posicao}% - 2px)` }}
+        />
+      )}
+
+    </div>
+  );
+
 }
 
 // Classes completas, nunca interpoladas -- o Tailwind precisa ver a

@@ -1,5 +1,8 @@
 const prisma = require('../config/prisma');
 const tuyaService = require('./tuyaService');
+const contaPagamentoService = require('./contaPagamentoService');
+const { multaJurosPadrao } = require('./receitaService');
+const { emitirAtualizacao } = require('../socket');
 
 // Rede de Energia -- disjuntor Tuya por kitnet (pedido do usuário em
 // 02/12/2026). O medidor da Tuya só sabe o total ACUMULADO desde
@@ -17,6 +20,11 @@ const corDoStatus = (percentual) => {
   return 'verde';
 };
 
+const obterPrecoKwhExcedente = async () => {
+  const config = await prisma.configuracao.findFirst({ orderBy: { id: 'asc' } });
+  return config?.precoKwhExcedente || 0;
+};
+
 const montarBase = (kitnet) => ({
   id: kitnet.id,
   nome: kitnet.nome || `Kitnet ${kitnet.numero}`,
@@ -31,7 +39,9 @@ const montarBase = (kitnet) => ({
 // Energia) quanto na tela individual da kitnet. Nunca derruba a
 // chamada inteira por causa de uma kitnet com disjuntor offline/sem
 // resposta -- devolve o erro só daquela, as outras continuam normais.
-const statusDaKitnet = async (kitnet) => {
+// precoKwhExcedente vem de fora (buscado 1x só, nunca por kitnet) pra
+// não bater na Configuracao 117 vezes numa listagem só.
+const statusDaKitnet = async (kitnet, precoKwhExcedente) => {
 
   const base = montarBase(kitnet);
 
@@ -70,6 +80,17 @@ const statusDaKitnet = async (kitnet) => {
         ? consumoCicloKwh / kitnet.limiteEnergiaKwh
         : null;
 
+    // "Quanto vai pagar de excedente" -- pedido do usuário em
+    // 03/12/2026: clicar na kitnet no vermelho mostra esse cálculo
+    // (consumo acima do limite x preço por kWh), mesmo cálculo que o
+    // job diário usa pra gerar a receita de verdade sozinho.
+    const excedenteKwh =
+      consumoCicloKwh != null && kitnet.limiteEnergiaKwh && consumoCicloKwh > kitnet.limiteEnergiaKwh
+        ? consumoCicloKwh - kitnet.limiteEnergiaKwh
+        : 0;
+
+    const valorExcedenteCalculado = excedenteKwh * (precoKwhExcedente || 0);
+
     return {
       ...base,
       conectado: true,
@@ -82,6 +103,8 @@ const statusDaKitnet = async (kitnet) => {
       consumoCicloKwh,
       percentual,
       status: corDoStatus(percentual),
+      excedenteKwh,
+      valorExcedenteCalculado,
     };
 
   } catch (erro) {
@@ -98,31 +121,140 @@ const statusDaKitnet = async (kitnet) => {
 // esperando só ser conectada).
 const listarRede = async () => {
 
-  const kitnets = await prisma.kitnet.findMany({
-    include: { unidade: true },
-    orderBy: [{ unidade: { nome: 'asc' } }, { numero: 'asc' }],
-  });
+  const [kitnets, precoKwhExcedente] = await Promise.all([
+    prisma.kitnet.findMany({
+      include: { unidade: true },
+      orderBy: [{ unidade: { nome: 'asc' } }, { numero: 'asc' }],
+    }),
+    obterPrecoKwhExcedente(),
+  ]);
 
-  return Promise.all(kitnets.map(statusDaKitnet));
+  return Promise.all(kitnets.map((k) => statusDaKitnet(k, precoKwhExcedente)));
 
 };
 
 const statusPorKitnetId = async (kitnetId) => {
 
-  const kitnet = await prisma.kitnet.findUnique({
-    where: { id: kitnetId },
-    include: { unidade: true },
-  });
+  const [kitnet, precoKwhExcedente] = await Promise.all([
+    prisma.kitnet.findUnique({
+      where: { id: kitnetId },
+      include: { unidade: true },
+    }),
+    obterPrecoKwhExcedente(),
+  ]);
 
   if (!kitnet) {
     throw new Error('Kitnet não encontrada.');
   }
 
-  return statusDaKitnet(kitnet);
+  return statusDaKitnet(kitnet, precoKwhExcedente);
+
+};
+
+// Gera sozinha a receita "Excedente" de cada kitnet que passou do
+// limite -- pedido do usuário em 03/12/2026: automático (não espera
+// ninguém clicar em nada), mas o valor pode ser conferido a qualquer
+// momento em statusDaKitnet (valorExcedenteCalculado), antes ou depois
+// de gerada. Fecha o ciclo (reseta a leitura-base) só DEPOIS de criar
+// a cobrança -- nunca cobra a mesma ultrapassagem duas vezes, e o
+// consumo volta a contar do zero pro próximo período. Sem conta
+// (preço do kWh zerado) ou sem contrato ATIVO pra cobrar, não gera
+// nada e não fecha o ciclo -- tenta de novo no dia seguinte.
+const gerarCobrancasExcedente = async () => {
+
+  const precoKwhExcedente = await obterPrecoKwhExcedente();
+
+  if (!precoKwhExcedente) {
+    return { geradas: 0, motivo: 'precoNaoConfigurado' };
+  }
+
+  const kitnets = await prisma.kitnet.findMany({
+    where: { disjuntorDeviceId: { not: null }, limiteEnergiaKwh: { not: null } },
+    include: { unidade: true },
+  });
+
+  let geradas = 0;
+  const erros = [];
+
+  for (const kitnet of kitnets) {
+
+    try {
+
+      const leitura = await tuyaService.obterStatus(kitnet.disjuntorDeviceId);
+
+      if (leitura.consumoAcumuladoKwh == null) continue;
+
+      // Ainda sem baseline (disjuntor conectado agora mesmo) -- só
+      // inicia o ciclo, nada a cobrar ainda (não tem "antes" pra
+      // comparar).
+      if (kitnet.leituraBaseEnergiaKwh === null || kitnet.leituraBaseEnergiaKwh === undefined) {
+        await prisma.kitnet.update({
+          where: { id: kitnet.id },
+          data: { leituraBaseEnergiaKwh: leitura.consumoAcumuladoKwh, energiaCicloDesde: new Date() },
+        });
+        continue;
+      }
+
+      const consumoCicloKwh = Math.max(0, leitura.consumoAcumuladoKwh - kitnet.leituraBaseEnergiaKwh);
+
+      if (consumoCicloKwh <= kitnet.limiteEnergiaKwh) continue;
+
+      const excedenteKwh = consumoCicloKwh - kitnet.limiteEnergiaKwh;
+      const valor = Math.round(excedenteKwh * precoKwhExcedente * 100) / 100;
+
+      const contrato = await prisma.contrato.findFirst({
+        where: { kitnetId: kitnet.id, status: 'ATIVO' },
+      });
+
+      if (!contrato) {
+        console.warn(`[energia] Kitnet ${kitnet.id} (${kitnet.unidade?.nome} ${kitnet.numero}) excedeu o limite mas não tem contrato ATIVO pra cobrar -- aguardando.`);
+        continue;
+      }
+
+      const contaDoContrato = await contaPagamentoService.resolverParaKitnet(kitnet.id, contrato.locadorId);
+      const { multaValor, jurosValor } = multaJurosPadrao(contaDoContrato);
+
+      const vencimento = new Date();
+      vencimento.setDate(vencimento.getDate() + 10);
+
+      await prisma.receita.create({
+        data: {
+          contratoId: contrato.id,
+          categoria: 'Excedente',
+          descricao: `Excedente de energia -- ${excedenteKwh.toFixed(1)} kWh acima do limite (${kitnet.unidade?.nome || ''} ${kitnet.numero})`,
+          valor,
+          vencimento,
+          status: 'PENDENTE',
+          multaValor,
+          jurosValor,
+        },
+      });
+
+      // Fecha o ciclo DEPOIS de cobrar -- o próximo período já começa
+      // do zero, nunca soma com o que acabou de ser faturado.
+      await prisma.kitnet.update({
+        where: { id: kitnet.id },
+        data: { leituraBaseEnergiaKwh: leitura.consumoAcumuladoKwh, energiaCicloDesde: new Date() },
+      });
+
+      geradas++;
+
+    } catch (erro) {
+
+      erros.push({ kitnetId: kitnet.id, erro: erro.message });
+
+    }
+
+  }
+
+  if (geradas > 0) emitirAtualizacao('receita');
+
+  return { geradas, total: kitnets.length, erros };
 
 };
 
 module.exports = {
   listarRede,
   statusPorKitnetId,
+  gerarCobrancasExcedente,
 };
