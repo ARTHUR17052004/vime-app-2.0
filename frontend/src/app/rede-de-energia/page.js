@@ -194,7 +194,7 @@ export default function RedeDeEnergiaPage() {
           />
 
           {/* Resumo rápido */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-8">
+          <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 md:gap-6 mb-8">
 
             <ResumoCard cor="emerald" label="Normal" valor={resumo.verde} />
             <ResumoCard cor="amber" label="Perto do limite" valor={resumo.amarelo} />
@@ -472,19 +472,32 @@ function MedidorEnergia({ percentual, status }) {
 // string inteira no código pra gerar o CSS; "border-emerald-500/20"
 // escrito como `border-${cor}-500/20` nunca vira classe nenhuma no
 // build de produção (fica sem estilo, silenciosamente).
+// Mesmo padrão visual dos cartões de resumo das Vistorias
+// (VistoriaResumo.jsx) -- pedido do usuário em 03/12/2026. Classes
+// completas, nunca interpoladas (ver comentário de antes sobre o
+// Tailwind JIT não gerar `bg-${cor}-500/10` em produção).
 const CORES_RESUMO = {
-  emerald: { caixa: "border-emerald-500/20 bg-emerald-500/5", texto: "text-emerald-400" },
-  amber: { caixa: "border-amber-500/20 bg-amber-500/5", texto: "text-amber-400" },
-  red: { caixa: "border-red-500/20 bg-red-500/5", texto: "text-red-400" },
-  slate: { caixa: "border-slate-500/20 bg-slate-500/5", texto: "text-slate-400" },
+  emerald: { fundo: "bg-emerald-500/10", texto: "text-emerald-400" },
+  amber: { fundo: "bg-amber-500/10", texto: "text-amber-400" },
+  red: { fundo: "bg-red-500/10", texto: "text-red-400" },
+  slate: { fundo: "bg-slate-500/10", texto: "text-slate-400" },
 };
 
 function ResumoCard({ cor, label, valor }) {
   const cores = CORES_RESUMO[cor];
   return (
-    <div className={`rounded-2xl border ${cores.caixa} px-5 py-4`}>
-      <p className="text-xs text-[var(--text-subtle)]">{label}</p>
-      <p className={`mt-1 text-2xl font-black ${cores.texto}`}>{valor}</p>
+    <div className="rounded-2xl border bg-[var(--surface)] border-[var(--border-token)] text-left p-4 md:p-6">
+      <div className="flex items-center gap-3">
+
+        <div
+          className={`w-10 h-10 md:w-12 md:h-12 shrink-0 rounded-xl flex items-center justify-center text-base md:text-lg font-black ${cores.fundo} ${cores.texto}`}
+        >
+          {valor}
+        </div>
+
+        <p className="text-sm truncate text-[var(--text-subtle)]">{label}</p>
+
+      </div>
     </div>
   );
 }
