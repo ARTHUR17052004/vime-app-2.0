@@ -215,6 +215,32 @@ class ClicksignApiV3 {
 
   }
 
+  // "Observador" (signature_watchers) é a única forma documentada de
+  // alguém receber o contrato/cópia final SEM nenhum requirement --
+  // nunca precisa abrir, assinar ou validar nada, só é notificado e
+  // pode receber o PDF assinado no fim (ver signatário "só recebe
+  // cópia" em enviarParaClicksign, pedido do usuário em 04/12/2026).
+  // Diferente de um "signatário testemunha" (role "witness"), que
+  // continua sendo um signer de verdade e precisa de autenticação --
+  // a Clicksign exige pelo menos 1 requirement de auth por signatário
+  // pra poder ativar o envelope.
+  async adicionarObservador(envelopeId, { email }) {
+
+    const resposta = await this.request("POST", `/envelopes/${envelopeId}/signature_watchers`, {
+      data: {
+        type: "signature_watchers",
+        attributes: {
+          email,
+          kind: "all_steps",
+          attach_documents_enabled: true,
+        },
+      },
+    });
+
+    return resposta?.data?.id || null;
+
+  }
+
   // Cada signatário precisa de pelo menos 2 "requirements" pra poder
   // assinar: um de qualificação (papel = assinar) e um de autenticação
   // (como confirma identidade -- usamos e-mail, mesmo padrão já usado

@@ -28,6 +28,7 @@ export default function ContratoDemonstrativoModal({
 
     if (!open || !contratoId) return;
 
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setEnviado(false);
     setErroEnvio("");
     setSignatariosExtras([]);
@@ -67,7 +68,7 @@ export default function ContratoDemonstrativoModal({
   }, [open, contratoId]);
 
   function adicionarSignatario() {
-    setSignatariosExtras((old) => [...old, { nome: "", email: "" }]);
+    setSignatariosExtras((old) => [...old, { nome: "", email: "", papel: "sign" }]);
   }
 
   function alterarSignatario(indice, campo, valor) {
@@ -195,7 +196,7 @@ export default function ContratoDemonstrativoModal({
 
                   {signatariosExtras.map((signatario, indice) => (
 
-                    <div key={indice} className="grid gap-3 md:grid-cols-[1fr_1fr_auto] items-center">
+                    <div key={indice} className="grid gap-3 md:grid-cols-[1fr_1fr_1fr_auto] items-center">
 
                       <input
                         className="w-full rounded-xl border border-[var(--border-token)] bg-[var(--surface)] px-4 py-3 text-[var(--text)] outline-none focus:border-emerald-500"
@@ -211,6 +212,16 @@ export default function ContratoDemonstrativoModal({
                         value={signatario.email}
                         onChange={(e) => alterarSignatario(indice, "email", e.target.value)}
                       />
+
+                      <select
+                        className="w-full rounded-xl border border-[var(--border-token)] bg-[var(--surface)] px-4 py-3 text-[var(--text)] outline-none focus:border-emerald-500"
+                        value={signatario.papel || "sign"}
+                        onChange={(e) => alterarSignatario(indice, "papel", e.target.value)}
+                      >
+                        <option value="sign">Assina o contrato</option>
+                        <option value="witness">Assina como testemunha</option>
+                        <option value="observador">Só recebe cópia (não assina)</option>
+                      </select>
 
                       <button
                         type="button"

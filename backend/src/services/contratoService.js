@@ -1022,7 +1022,7 @@ const enviarParaClicksign = async (contratoId, signatariosExtras = [], autor) =>
   // modelo, continua recebendo só por e-mail, como sempre.
   const listaSignatarios = [
     { nome: contrato.inquilino.nome, email: contrato.inquilino.email, telefone: contrato.inquilino.telefone, ehInquilino: true },
-    ...signatariosFixos.map((s) => ({ nome: s.nome, email: s.email })),
+    ...signatariosFixos.map((s) => ({ nome: s.nome, email: s.email, papel: s.signAs })),
     ...signatariosExtras.filter((s) => s?.nome && s?.email),
   ];
 
@@ -1041,6 +1041,15 @@ const enviarParaClicksign = async (contratoId, signatariosExtras = [], autor) =>
 
     try {
 
+      // "observador" não é um signatário de verdade -- é só alguém que
+      // recebe cópia/notificação do envelope, sem nenhum requirement
+      // (nunca precisa abrir nem assinar nada). Diferente de "witness"
+      // (testemunha), que continua sendo signer e precisa autenticar.
+      if (signatario.papel === "observador") {
+        await ClicksignApiV3.adicionarObservador(envelopeId, signatario);
+        continue;
+      }
+
       const signerId = await ClicksignApiV3.adicionarSignatario(envelopeId, signatario);
 
       if (signerId) {
@@ -1049,7 +1058,7 @@ const enviarParaClicksign = async (contratoId, signatariosExtras = [], autor) =>
           ? (AUTHS_EXTRAS_POR_NIVEL[verificacaoInquilino] || [])
           : [];
 
-        await ClicksignApiV3.criarRequisitosAssinatura(envelopeId, documentId, signerId, "sign", authsExtras);
+        await ClicksignApiV3.criarRequisitosAssinatura(envelopeId, documentId, signerId, signatario.papel || "sign", authsExtras);
 
       }
 
