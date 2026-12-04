@@ -164,12 +164,16 @@ export default function KanbanBoard() {
   }
 
   if (carregando) {
-    return <div className="py-16 text-center text-[var(--text-faint)]">Carregando quadro...</div>;
+    return (
+      <div className="rounded-3xl border border-[var(--border-token)] bg-[var(--surface)] shadow-xl py-16 text-center text-[var(--text-faint)]">
+        Carregando quadro...
+      </div>
+    );
   }
 
   return (
 
-    <div>
+    <div className="rounded-3xl border border-[var(--border-token)] bg-[var(--surface)] shadow-xl p-6">
 
       {erro && (
         <div className="mb-4 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-2.5 text-sm text-red-400">
