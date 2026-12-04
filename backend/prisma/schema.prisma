@@ -1522,3 +1522,97 @@ model AgendaNota {
 
   @@index([data])
 }
+
+// Kanban (pedido do usuário em 04/12/2026): reconstrução do BY (BI
+// Soluções Rápidas) como quadro livre estilo Trello -- cada
+// gerência/operação com permissão cria lista/cartão/etiqueta/checklist
+// à vontade, sem ligação nenhuma com dados do sistema (diferente da
+// Agenda). Um quadro só por enquanto (sem tela de "escolher quadro").
+// Sem locadorId -- mesmo critério do AgendaNota, é ferramenta
+// compartilhada da equipe.
+model KanbanLista {
+  id        String        @id @default(uuid())
+  titulo    String
+  cor       String?
+  posicao   Int           @default(0)
+  fixada    Boolean       @default(false)
+  arquivada Boolean       @default(false)
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+  cartoes   KanbanCartao[]
+
+  @@index([posicao])
+}
+
+model KanbanCartao {
+  id             String                @id @default(uuid())
+  listaId        String
+  lista          KanbanLista           @relation(fields: [listaId], references: [id], onDelete: Cascade)
+  titulo         String
+  descricao      String?
+  posicao        Int                   @default(0)
+  concluido      Boolean               @default(false)
+  dataInicio     DateTime?
+  dataEntrega    DateTime?
+  arquivado      Boolean               @default(false)
+  criadoPorNome  String?
+  createdAt      DateTime              @default(now())
+  updatedAt      DateTime              @updatedAt
+  etiquetas      KanbanCartaoEtiqueta[]
+  checklists     KanbanChecklist[]
+  atividades     KanbanAtividade[]
+
+  @@index([listaId])
+  @@index([posicao])
+}
+
+model KanbanEtiqueta {
+  id        String                 @id @default(uuid())
+  nome      String
+  cor       String
+  createdAt DateTime               @default(now())
+  cartoes   KanbanCartaoEtiqueta[]
+}
+
+model KanbanCartaoEtiqueta {
+  cartaoId   String
+  cartao     KanbanCartao   @relation(fields: [cartaoId], references: [id], onDelete: Cascade)
+  etiquetaId String
+  etiqueta   KanbanEtiqueta @relation(fields: [etiquetaId], references: [id], onDelete: Cascade)
+
+  @@id([cartaoId, etiquetaId])
+}
+
+model KanbanChecklist {
+  id        String                @id @default(uuid())
+  cartaoId  String
+  cartao    KanbanCartao          @relation(fields: [cartaoId], references: [id], onDelete: Cascade)
+  titulo    String
+  posicao   Int                   @default(0)
+  createdAt DateTime              @default(now())
+  itens     KanbanChecklistItem[]
+
+  @@index([cartaoId])
+}
+
+model KanbanChecklistItem {
+  id          String          @id @default(uuid())
+  checklistId String
+  checklist   KanbanChecklist @relation(fields: [checklistId], references: [id], onDelete: Cascade)
+  texto       String
+  concluido   Boolean         @default(false)
+  posicao     Int             @default(0)
+
+  @@index([checklistId])
+}
+
+model KanbanAtividade {
+  id        String       @id @default(uuid())
+  cartaoId  String
+  cartao    KanbanCartao @relation(fields: [cartaoId], references: [id], onDelete: Cascade)
+  texto     String
+  autorNome String?
+  createdAt DateTime     @default(now())
+
+  @@index([cartaoId])
+}

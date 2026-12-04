@@ -40,6 +40,7 @@ import SemPermissao from "../components/ui/SemPermissao";
 import { InsightsService } from "@/services/insights.service";
 import { usePermissao } from "../../hooks/usePermissao";
 import { formatCurrency } from "@/utils/formatCurrency";
+import KanbanBoard from "../components/kanban/KanbanBoard";
 
 const ICONES = {
   recebido_periodo: TrendingUp,
@@ -260,6 +261,12 @@ export default function VisaoGeralPage() {
   // só mudou de "aba dentro de Assistente" pra item próprio do menu
   // (pedido do usuário em 16/11/2026).
   const podeVisualizar = usePermissao("insights.visualizar");
+  const podeVerQuadro = usePermissao("kanban.visualizar");
+
+  // Pedido do usuário em 04/12/2026: BY virou o quadro Kanban (estilo
+  // Trello) por padrão; os indicadores que já existiam aqui continuam
+  // na aba "Indicadores", só deixaram de ser a tela de abertura.
+  const [aba, setAba] = useState(podeVerQuadro ? "quadro" : "indicadores");
 
   const router = useRouter();
 
@@ -375,6 +382,7 @@ export default function VisaoGeralPage() {
 
   useEffect(() => {
 
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     carregar();
 
   }, [carregar]);
@@ -489,6 +497,36 @@ export default function VisaoGeralPage() {
             </div>
 
           </FadeIn>
+
+          {podeVerQuadro && (
+            <FadeIn delay={0.08}>
+              <div className="flex items-center gap-2 mt-6">
+                <button
+                  onClick={() => setAba("quadro")}
+                  className={`px-4 py-2 rounded-xl text-sm font-semibold transition ${aba === "quadro" ? "bg-emerald-700/40 border border-emerald-500/30 text-white" : "text-[var(--text-faint)] hover:bg-[var(--surface-2)]"}`}
+                >
+                  Quadro
+                </button>
+                <button
+                  onClick={() => setAba("indicadores")}
+                  className={`px-4 py-2 rounded-xl text-sm font-semibold transition ${aba === "indicadores" ? "bg-emerald-700/40 border border-emerald-500/30 text-white" : "text-[var(--text-faint)] hover:bg-[var(--surface-2)]"}`}
+                >
+                  Indicadores
+                </button>
+              </div>
+            </FadeIn>
+          )}
+
+          {aba === "quadro" && podeVerQuadro && (
+            <FadeIn delay={0.14}>
+              <div className="mt-6">
+                <KanbanBoard />
+              </div>
+            </FadeIn>
+          )}
+
+          {aba === "indicadores" && (
+          <>
 
           {erro && (
             <FadeIn delay={0.05}>
@@ -762,6 +800,9 @@ export default function VisaoGeralPage() {
                 Última atualização: {new Date(resumo.geradoEm).toLocaleString("pt-BR")}
               </p>
             </FadeIn>
+          )}
+
+          </>
           )}
 
         </PageContainer>

@@ -105,6 +105,13 @@ const CATALOGO = [
     acoes: ["visualizar", "editar"],
   },
   {
+    // Quadro Kanban (reconstrução do BY) -- livre estilo Trello,
+    // qualquer um com "editar" cria lista/cartão/etiqueta/checklist.
+    modulo: "Kanban",
+    chave: "kanban",
+    acoes: ["visualizar", "editar"],
+  },
+  {
     modulo: "Inquilinos",
     chave: "inquilinos",
     acoes: ["visualizar", "criar", "editar", "excluir"],
