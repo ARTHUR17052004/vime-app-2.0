@@ -16,6 +16,7 @@ import {
 
 import Modal from "../ui/Modal";
 import Button from "../ui/Button";
+import ActionMenu from "../ui/ActionMenu";
 import { KanbanService } from "../../../services/kanban.service";
 import { usePermissao } from "../../../hooks/usePermissao";
 
@@ -39,7 +40,8 @@ export default function CartaoModal({ cartaoId, onClose, onAlterado }) {
   const [titulo, setTitulo] = useState("");
   const [descricao, setDescricao] = useState("");
 
-  const [painelAberto, setPainelAberto] = useState(null); // "adicionar" | "etiquetas" | "datas" | null
+  const [painelAberto, setPainelAberto] = useState(null); // "etiquetas" | "datas" | "checklist" | null
+  const [posicaoPainel, setPosicaoPainel] = useState({ top: 0, left: 0 });
   const [novaEtiquetaNome, setNovaEtiquetaNome] = useState("");
   const [novaEtiquetaCor, setNovaEtiquetaCor] = useState(PALETA[0]);
   const [editandoEtiquetaId, setEditandoEtiquetaId] = useState(null);
@@ -91,6 +93,16 @@ export default function CartaoModal({ cartaoId, onClose, onAlterado }) {
     carregar();
 
   }, [carregar]);
+
+  function abrirPainel(e, nome) {
+    if (painelAberto === nome) {
+      setPainelAberto(null);
+      return;
+    }
+    const rect = e.currentTarget.getBoundingClientRect();
+    setPosicaoPainel({ top: rect.bottom + 8, left: rect.left });
+    setPainelAberto(nome);
+  }
 
   async function atualizar(dados) {
     await KanbanService.atualizarCartao(cartaoId, dados);
@@ -252,31 +264,31 @@ export default function CartaoModal({ cartaoId, onClose, onAlterado }) {
             )}
 
             {podeEditar && (
-              <div className="relative flex items-center gap-2 flex-wrap mb-6 ml-9">
+              <div className="flex items-center gap-2 flex-wrap mb-6 ml-9">
 
                 <button
-                  onClick={() => setPainelAberto(painelAberto === "etiquetas" ? null : "etiquetas")}
+                  onClick={(e) => abrirPainel(e, "etiquetas")}
                   className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--surface-2)] hover:bg-[var(--surface-3)] text-xs font-semibold text-[var(--text-muted)] transition"
                 >
                   <Tag size={13} /> Etiquetas
                 </button>
 
                 <button
-                  onClick={() => setPainelAberto(painelAberto === "datas" ? null : "datas")}
+                  onClick={(e) => abrirPainel(e, "datas")}
                   className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--surface-2)] hover:bg-[var(--surface-3)] text-xs font-semibold text-[var(--text-muted)] transition"
                 >
                   <Clock size={13} /> Datas
                 </button>
 
                 <button
-                  onClick={() => setPainelAberto(painelAberto === "checklist" ? null : "checklist")}
+                  onClick={(e) => abrirPainel(e, "checklist")}
                   className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--surface-2)] hover:bg-[var(--surface-3)] text-xs font-semibold text-[var(--text-muted)] transition"
                 >
                   <ListChecks size={13} /> Checklist
                 </button>
 
-                {painelAberto === "etiquetas" && (
-                  <div className="absolute z-10 top-full mt-2 left-0 w-72 rounded-2xl border border-[var(--border-token)] bg-[var(--surface)] shadow-2xl p-4">
+                <ActionMenu open={painelAberto === "etiquetas"} position={posicaoPainel} onClose={() => setPainelAberto(null)} width={288}>
+                  <div className="p-4">
 
                     <div className="flex items-center justify-between mb-3">
                       <p className="text-sm font-bold text-[var(--text)]">Etiquetas</p>
@@ -338,10 +350,10 @@ export default function CartaoModal({ cartaoId, onClose, onAlterado }) {
                     </div>
 
                   </div>
-                )}
+                </ActionMenu>
 
-                {painelAberto === "datas" && (
-                  <div className="absolute z-10 top-full mt-2 left-0 w-72 rounded-2xl border border-[var(--border-token)] bg-[var(--surface)] shadow-2xl p-4 space-y-3">
+                <ActionMenu open={painelAberto === "datas"} position={posicaoPainel} onClose={() => setPainelAberto(null)} width={288}>
+                  <div className="p-4 space-y-3">
 
                     <div className="flex items-center justify-between">
                       <p className="text-sm font-bold text-[var(--text)]">Datas</p>
@@ -371,10 +383,10 @@ export default function CartaoModal({ cartaoId, onClose, onAlterado }) {
                     <Button size="sm" onClick={salvarDatas} className="w-full justify-center">Salvar</Button>
 
                   </div>
-                )}
+                </ActionMenu>
 
-                {painelAberto === "checklist" && (
-                  <div className="absolute z-10 top-full mt-2 left-0 w-72 rounded-2xl border border-[var(--border-token)] bg-[var(--surface)] shadow-2xl p-4 space-y-2">
+                <ActionMenu open={painelAberto === "checklist"} position={posicaoPainel} onClose={() => setPainelAberto(null)} width={288}>
+                  <div className="p-4 space-y-2">
 
                     <div className="flex items-center justify-between">
                       <p className="text-sm font-bold text-[var(--text)]">Novo checklist</p>
@@ -390,7 +402,7 @@ export default function CartaoModal({ cartaoId, onClose, onAlterado }) {
                     <Button size="sm" onClick={adicionarChecklist} className="w-full justify-center">Adicionar</Button>
 
                   </div>
-                )}
+                </ActionMenu>
 
               </div>
             )}

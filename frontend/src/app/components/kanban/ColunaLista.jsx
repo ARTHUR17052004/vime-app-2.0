@@ -8,6 +8,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { MoreHorizontal, Plus, X } from "lucide-react";
 
 import CartaoMini from "./CartaoMini";
+import ActionMenu from "../ui/ActionMenu";
 import { KanbanService } from "../../../services/kanban.service";
 import { usePermissao } from "../../../hooks/usePermissao";
 
@@ -18,6 +19,7 @@ export default function ColunaLista({ lista, onAbrirCartao, onAlterado }) {
   const podeEditar = usePermissao("kanban.editar");
 
   const [menuAberto, setMenuAberto] = useState(false);
+  const [posicaoMenu, setPosicaoMenu] = useState({ top: 0, left: 0 });
   const [editandoTitulo, setEditandoTitulo] = useState(false);
   const [titulo, setTitulo] = useState(lista.titulo);
   const [adicionandoCartao, setAdicionandoCartao] = useState(false);
@@ -114,20 +116,25 @@ export default function ColunaLista({ lista, onAbrirCartao, onAlterado }) {
         <span className="text-xs text-[var(--text-faint)] shrink-0">{lista.cartoes.length}</span>
 
         {podeEditar && (
-          <div className="relative shrink-0">
+          <div className="shrink-0">
             <button
               onPointerDown={(e) => e.stopPropagation()}
-              onClick={(e) => { e.stopPropagation(); setMenuAberto((v) => !v); }}
+              onClick={(e) => {
+                e.stopPropagation();
+                const rect = e.currentTarget.getBoundingClientRect();
+                let left = rect.right - 224;
+                if (left < 16) left = 16;
+                setPosicaoMenu({ top: rect.bottom + 8, left });
+                setMenuAberto((v) => !v);
+              }}
               className="p-1 rounded-lg hover:bg-[var(--surface-3)]"
             >
               <MoreHorizontal size={16} className="text-[var(--text-faint)]" />
             </button>
 
-            {menuAberto && (
-              <div
-                onPointerDown={(e) => e.stopPropagation()}
-                className="absolute right-0 top-full mt-1 z-20 w-56 rounded-2xl border border-[var(--border-token)] bg-[var(--surface)] shadow-2xl p-3"
-              >
+            <ActionMenu open={menuAberto} position={posicaoMenu} onClose={() => setMenuAberto(false)}>
+
+              <div className="p-3">
 
                 <div className="flex items-center justify-between mb-2">
                   <p className="text-xs font-bold text-[var(--text)]">Ações da lista</p>
@@ -157,7 +164,8 @@ export default function ColunaLista({ lista, onAbrirCartao, onAlterado }) {
                 </button>
 
               </div>
-            )}
+
+            </ActionMenu>
           </div>
         )}
 

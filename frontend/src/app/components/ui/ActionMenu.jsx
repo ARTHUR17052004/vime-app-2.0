@@ -16,6 +16,7 @@ export default function ActionMenu({
   position,
   onClose,
   children,
+  width = 224,
 }) {
   const menuRef = useRef(null);
 
@@ -30,6 +31,7 @@ export default function ActionMenu({
 
     if (!open) return;
 
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setPosAjustada(position);
 
     const frame = requestAnimationFrame(() => {
@@ -130,13 +132,12 @@ export default function ActionMenu({
         position: "fixed",
         top: `${posAjustada.top}px`,
         left: `${posAjustada.left}px`,
+        width: `${width}px`,
         maxHeight: `calc(100vh - 24px)`,
         overflowY: "auto",
         zIndex: 9999999,
         }}
       className="
-        w-56
-
         rounded-2xl
 
         border
