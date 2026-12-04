@@ -13,6 +13,7 @@ import {
   AlertTriangle,
   ShieldCheck,
   StickyNote,
+  PartyPopper,
   Trash2,
   Pencil,
 } from "lucide-react";
@@ -27,6 +28,7 @@ const DIAS_SEMANA = ["DOM", "SEG", "TER", "QUA", "QUI", "SEX", "SÁB"];
 // vem de Contratos/Financeiro/Vistorias). "nota" é a única coisa que
 // o próprio usuário escreve na Agenda.
 const TIPO_INFO = {
+  feriado: { cor: "bg-pink-400", label: "Feriado", Icone: PartyPopper },
   contrato_vencendo: { cor: "bg-orange-400", label: "Contrato vencendo", Icone: FileClock },
   cobranca_a_vencer: { cor: "bg-yellow-400", label: "Cobrança a vencer", Icone: Clock },
   cobranca_atrasada: { cor: "bg-red-400", label: "Cobrança atrasada", Icone: AlertTriangle },
@@ -158,7 +160,10 @@ export default function AgendaCard() {
 
       const mapaNotas = {};
       for (const nota of respostaNotas.data || []) {
-        const chave = dataISO(new Date(nota.data));
+        // nota.data já vem como "AAAA-MM-DD" pronto do backend -- nunca
+        // reconstruir um Date a partir disso aqui (o fuso do navegador
+        // pode não bater com o do servidor e trocar o dia errado).
+        const chave = nota.data;
         if (!mapaNotas[chave]) mapaNotas[chave] = [];
         mapaNotas[chave].push(nota);
       }

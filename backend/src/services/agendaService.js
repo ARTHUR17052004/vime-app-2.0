@@ -1,5 +1,6 @@
 const prisma = require("../config/prisma");
 const { filtroReceita, filtroContrato, filtroVistoria } = require("../utils/escopoLocador");
+const diaUtil = require("../utils/diaUtil");
 
 /*
   Agenda (pedido do usuário em 04/12/2026): calendário pra gerência e
@@ -43,6 +44,18 @@ function periodoDaQuery({ inicio, fim }) {
 const eventosDoPeriodo = async (usuario, query) => {
 
   const { dataInicio, dataFim } = periodoDaQuery(query);
+
+  // Feriado nunca é por locador nem precisa de permissão extra -- mesma
+  // definição de sempre (Administração > Feriados): nacionais
+  // calculados (diaUtil) + adicionais cadastrados (tabela Feriado).
+  const feriadosAdicionais = await prisma.feriado.findMany({
+    where: { data: { gte: dataInicio, lte: dataFim } },
+  });
+
+  const feriadosDoPeriodo = [
+    ...diaUtil.feriadosNacionais(dataInicio.getFullYear()),
+    ...feriadosAdicionais,
+  ].filter((f) => f.data >= dataInicio && f.data <= dataFim);
 
   const [contratosVencendo, cobrancas, progressos, vistoriasAvulsas] = await Promise.all([
 
@@ -119,6 +132,15 @@ const eventosDoPeriodo = async (usuario, query) => {
     mapa[chave].push(evento);
   }
 
+  for (const f of feriadosDoPeriodo) {
+    adicionar(f.data, {
+      tipo: "feriado",
+      titulo: f.nome,
+      subtitulo: "Feriado",
+      navegacao: { href: "/administracao/feriados", query: {} },
+    });
+  }
+
   for (const c of contratosVencendo) {
     const kitnetNome = c.kitnet?.nome || c.kitnet?.numero;
     adicionar(c.dataFim, {
@@ -166,10 +188,16 @@ const listarNotas = async (query) => {
 
   const { dataInicio, dataFim } = periodoDaQuery(query);
 
-  return prisma.agendaNota.findMany({
+  const notas = await prisma.agendaNota.findMany({
     where: { data: { gte: dataInicio, lte: dataFim } },
     orderBy: { createdAt: "asc" },
   });
+
+  // Manda "AAAA-MM-DD" pronto em vez do DateTime cru -- um timestamp
+  // some-e-volta pelo fuso do NAVEGADOR (que pode não bater com o do
+  // servidor) e troca o dia errado (bug relatado em 04/12/2026: nota
+  // do dia 4 ficava presa no dia 3). String pura não tem esse problema.
+  return notas.map((n) => ({ ...n, data: dataISO(new Date(n.data)) }));
 
 };
 
