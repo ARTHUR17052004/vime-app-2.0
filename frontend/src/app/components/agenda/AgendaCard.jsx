@@ -97,16 +97,16 @@ function MiniMes({ mesRef, onEscolherDia }) {
   return (
     <button
       onClick={() => onEscolherDia(new Date(mesRef.getFullYear(), mesRef.getMonth(), 1))}
-      className="rounded-2xl border border-[var(--border-token)] bg-[var(--surface-2)] p-3 text-left hover:border-emerald-500/40 hover:bg-[var(--surface-3)] transition"
+      className="rounded-2xl border border-[var(--border-token)] bg-[var(--surface-2)] p-4 text-left hover:border-emerald-500/40 hover:bg-[var(--surface-3)] transition"
     >
-      <p className="text-xs font-bold text-emerald-400 uppercase tracking-wide mb-2 capitalize">
+      <p className="text-sm font-bold text-emerald-400 uppercase tracking-wide mb-3 capitalize">
         {mesRef.toLocaleDateString("pt-BR", { month: "long" })}
       </p>
-      <div className="grid grid-cols-7 gap-0.5">
+      <div className="grid grid-cols-7 gap-1">
         {semanas.flat().map((dia, i) => (
           <span
             key={i}
-            className={`text-[9px] text-center ${dia.getMonth() === mes ? "text-[var(--text-faint)]" : "text-transparent"}`}
+            className={`text-[11px] text-center ${dia.getMonth() === mes ? "text-[var(--text-faint)]" : "text-transparent"}`}
           >
             {dia.getDate()}
           </span>
@@ -290,24 +290,24 @@ export default function AgendaCard() {
 
     <div className="rounded-3xl border border-[var(--border-token)] bg-[var(--surface)] shadow-xl overflow-hidden">
 
-      <div className="grid lg:grid-cols-[1fr_360px]">
+      <div className="grid lg:grid-cols-[1fr_440px]">
 
         {/* ========= CALENDÁRIO ========= */}
-        <div onWheel={aoRolar} className="p-6 border-b lg:border-b-0 lg:border-r border-[var(--border-token)]">
+        <div onWheel={aoRolar} className="p-8 border-b lg:border-b-0 lg:border-r border-[var(--border-token)]">
 
-          <div className="flex items-center justify-between gap-3 flex-wrap mb-4">
+          <div className="flex items-center justify-between gap-3 flex-wrap mb-6">
 
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-4">
 
-              <div className="w-11 h-11 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center">
-                <CalendarDays size={20} className="text-emerald-400" />
+              <div className="w-14 h-14 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center">
+                <CalendarDays size={26} className="text-emerald-400" />
               </div>
 
               <div>
-                <h2 className="text-xl font-bold text-[var(--text)] capitalize">
+                <h2 className="text-3xl font-bold text-[var(--text)] capitalize">
                   {mesAtual.toLocaleDateString("pt-BR", { month: "long", year: "numeric" })}
                 </h2>
-                <button onClick={irParaHoje} className="text-xs text-emerald-400 hover:underline">
+                <button onClick={irParaHoje} className="text-sm text-emerald-400 hover:underline">
                   Ir para hoje
                 </button>
               </div>
@@ -318,27 +318,27 @@ export default function AgendaCard() {
 
               <button
                 onClick={() => navegarMes(-1)}
-                className="w-9 h-9 rounded-xl bg-[var(--surface-2)] hover:bg-[var(--surface-3)] flex items-center justify-center transition"
+                className="w-11 h-11 rounded-xl bg-[var(--surface-2)] hover:bg-[var(--surface-3)] flex items-center justify-center transition"
               >
-                <ChevronLeft size={16} className="text-[var(--text-muted)]" />
+                <ChevronLeft size={20} className="text-[var(--text-muted)]" />
               </button>
 
               <button
                 onClick={() => navegarMes(1)}
-                className="w-9 h-9 rounded-xl bg-[var(--surface-2)] hover:bg-[var(--surface-3)] flex items-center justify-center transition"
+                className="w-11 h-11 rounded-xl bg-[var(--surface-2)] hover:bg-[var(--surface-3)] flex items-center justify-center transition"
               >
-                <ChevronRight size={16} className="text-[var(--text-muted)]" />
+                <ChevronRight size={20} className="text-[var(--text-muted)]" />
               </button>
 
               <button
                 onClick={() => setVisao((v) => (v === "mes" ? "ano" : "mes"))}
                 title={visao === "mes" ? "Ver o ano todo" : "Ver o mês"}
-                className="w-9 h-9 rounded-xl bg-[var(--surface-2)] hover:bg-[var(--surface-3)] flex items-center justify-center transition"
+                className="w-11 h-11 rounded-xl bg-[var(--surface-2)] hover:bg-[var(--surface-3)] flex items-center justify-center transition"
               >
                 {visao === "mes" ? (
-                  <ChevronDown size={16} className="text-[var(--text-muted)]" />
+                  <ChevronDown size={20} className="text-[var(--text-muted)]" />
                 ) : (
-                  <ChevronUp size={16} className="text-[var(--text-muted)]" />
+                  <ChevronUp size={20} className="text-[var(--text-muted)]" />
                 )}
               </button>
 
@@ -347,11 +347,11 @@ export default function AgendaCard() {
           </div>
 
           {/* Legenda */}
-          <div className="flex items-center gap-4 flex-wrap mb-4">
+          <div className="flex items-center gap-5 flex-wrap mb-6">
             {Object.entries(TIPO_INFO).map(([chave, info]) => (
-              <div key={chave} className="flex items-center gap-1.5">
-                <span className={`w-2 h-2 rounded-full ${info.cor}`} />
-                <span className="text-[11px] text-[var(--text-faint)]">{info.label}</span>
+              <div key={chave} className="flex items-center gap-2">
+                <span className={`w-3 h-3 rounded-full ${info.cor}`} />
+                <span className="text-sm text-[var(--text-faint)]">{info.label}</span>
               </div>
             ))}
           </div>
@@ -364,7 +364,7 @@ export default function AgendaCard() {
 
           {visao === "ano" ? (
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
               {Array.from({ length: 12 }).map((_, i) => (
                 <MiniMes
                   key={i}
@@ -378,19 +378,19 @@ export default function AgendaCard() {
 
             <div className={`transition-opacity ${carregando ? "opacity-50" : ""}`}>
 
-              <div className="grid grid-cols-[28px_repeat(7,1fr)] gap-1 mb-1">
+              <div className="grid grid-cols-[40px_repeat(7,1fr)] gap-2 mb-2">
                 <span />
                 {DIAS_SEMANA.map((d) => (
-                  <span key={d} className="text-center text-[10px] font-bold text-[var(--text-faint)] py-1">
+                  <span key={d} className="text-center text-sm font-bold text-[var(--text-faint)] py-2">
                     {d}
                   </span>
                 ))}
               </div>
 
               {semanas.map((semana, i) => (
-                <div key={i} className="grid grid-cols-[28px_repeat(7,1fr)] gap-1 mb-1">
+                <div key={i} className="grid grid-cols-[40px_repeat(7,1fr)] gap-2 mb-2">
 
-                  <span className="text-[10px] text-[var(--text-faint)] flex items-center justify-center">
+                  <span className="text-sm text-[var(--text-faint)] flex items-center justify-center">
                     {numeroSemanaISO(semana[0])}
                   </span>
 
@@ -408,17 +408,17 @@ export default function AgendaCard() {
                         key={chave}
                         onClick={() => escolherDia(dia)}
                         className={`
-                          aspect-square rounded-xl flex flex-col items-center justify-center gap-0.5
+                          h-20 rounded-2xl flex flex-col items-center justify-center gap-1.5
                           transition
                           ${!doMes ? "text-[var(--text-faint)]/40" : "text-[var(--text)]"}
                           ${mesmodia(dia, selecionado) ? "bg-emerald-700/40 border border-emerald-500/30" : "hover:bg-[var(--surface-2)]"}
                           ${mesmodia(dia, hoje) && !mesmodia(dia, selecionado) ? "border border-emerald-500/30" : ""}
                         `}
                       >
-                        <span className="text-xs font-semibold">{dia.getDate()}</span>
-                        <span className="flex items-center gap-0.5 h-1.5">
+                        <span className="text-lg font-semibold">{dia.getDate()}</span>
+                        <span className="flex items-center gap-1 h-2">
                           {tiposPresentes.slice(0, 4).map((tipo) => (
-                            <span key={tipo} className={`w-1 h-1 rounded-full ${TIPO_INFO[tipo]?.cor || "bg-gray-400"}`} />
+                            <span key={tipo} className={`w-1.5 h-1.5 rounded-full ${TIPO_INFO[tipo]?.cor || "bg-gray-400"}`} />
                           ))}
                         </span>
                       </button>
@@ -436,17 +436,17 @@ export default function AgendaCard() {
         </div>
 
         {/* ========= PAINEL DO DIA ========= */}
-        <div className="p-6">
+        <div className="p-8">
 
           {!selecionado ? (
 
-            <p className="text-sm text-[var(--text-faint)]">Selecione um dia no calendário.</p>
+            <p className="text-base text-[var(--text-faint)]">Selecione um dia no calendário.</p>
 
           ) : (
 
             <>
 
-              <h3 className="text-lg font-bold text-[var(--text)] capitalize mb-4">
+              <h3 className="text-2xl font-bold text-[var(--text)] capitalize mb-5">
                 {selecionado.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" })}
               </h3>
 
@@ -455,7 +455,7 @@ export default function AgendaCard() {
               )}
 
               {eventosDoDia.length > 0 && (
-                <div className="space-y-2 mb-5">
+                <div className="space-y-2.5 mb-6">
                   {eventosDoDia.map((ev, i) => {
                     const info = TIPO_INFO[ev.tipo] || {};
                     const Icone = info.Icone || CalendarDays;
@@ -463,10 +463,10 @@ export default function AgendaCard() {
                       <button
                         key={i}
                         onClick={() => router.push(ev.navegacao?.href || "#")}
-                        className="w-full flex items-start gap-3 rounded-xl border border-[var(--border-token)] bg-[var(--surface-2)] px-3 py-2.5 text-left hover:border-emerald-500/30 transition"
+                        className="w-full flex items-start gap-3 rounded-xl border border-[var(--border-token)] bg-[var(--surface-2)] px-4 py-3 text-left hover:border-emerald-500/30 transition"
                       >
-                        <span className={`w-7 h-7 shrink-0 rounded-lg flex items-center justify-center ${info.cor || "bg-gray-400"}/20`}>
-                          <Icone size={14} className="text-[var(--text)]" />
+                        <span className={`w-9 h-9 shrink-0 rounded-lg flex items-center justify-center ${info.cor || "bg-gray-400"}/20`}>
+                          <Icone size={17} className="text-[var(--text)]" />
                         </span>
                         <span className="min-w-0">
                           <span className="block text-sm font-semibold text-[var(--text)] truncate">{ev.titulo}</span>
@@ -481,9 +481,9 @@ export default function AgendaCard() {
               )}
 
               {notasDoDia.length > 0 && (
-                <div className="space-y-2 mb-5">
+                <div className="space-y-2.5 mb-6">
                   {notasDoDia.map((nota) => (
-                    <div key={nota.id} className="rounded-xl border border-purple-500/20 bg-purple-500/5 px-3 py-2.5">
+                    <div key={nota.id} className="rounded-xl border border-purple-500/20 bg-purple-500/5 px-4 py-3">
 
                       {editandoId === nota.id ? (
                         <div className="space-y-2">
