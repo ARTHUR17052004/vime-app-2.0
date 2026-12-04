@@ -23,7 +23,7 @@ const listarNotas = async (req, res) => {
     const notas = await agendaService.listarNotas({
       inicio: req.query.inicio,
       fim: req.query.fim,
-    });
+    }, req.usuario);
 
     return res.status(200).json({ success: true, data: notas });
 
@@ -59,7 +59,7 @@ const atualizarNota = async (req, res) => {
       return res.status(400).json({ success: false, message: "Informe o texto da anotação." });
     }
 
-    const nota = await agendaService.atualizarNota(req.params.id, req.body);
+    const nota = await agendaService.atualizarNota(req.params.id, req.body, req.usuario);
 
     return res.status(200).json({ success: true, data: nota });
 
@@ -73,7 +73,7 @@ const atualizarNota = async (req, res) => {
 const excluirNota = async (req, res) => {
   try {
 
-    await agendaService.excluirNota(req.params.id);
+    await agendaService.excluirNota(req.params.id, req.usuario);
 
     return res.status(200).json({ success: true });
 

@@ -184,12 +184,16 @@ const eventosDoPeriodo = async (usuario, query) => {
 
 };
 
-const listarNotas = async (query) => {
+const listarNotas = async (query, usuario) => {
 
   const { dataInicio, dataFim } = periodoDaQuery(query);
 
+  // Anotação é pessoal -- pedido do usuário em 04/12/2026: "a minha
+  // agenda é diferente da do Hebert, do Helder, da Mariana etc". Os
+  // eventos automáticos continuam iguais pra quem tem acesso ao mesmo
+  // escopo (já respeitam locador); só a anotação livre é por usuário.
   const notas = await prisma.agendaNota.findMany({
-    where: { data: { gte: dataInicio, lte: dataFim } },
+    where: { data: { gte: dataInicio, lte: dataFim }, autorId: usuario.id },
     orderBy: { createdAt: "asc" },
   });
 
@@ -214,7 +218,19 @@ const criarNota = async ({ data, texto }, autor) => {
 
 };
 
-const atualizarNota = async (id, { texto }) => {
+async function garantirDona(id, usuario) {
+
+  const nota = await prisma.agendaNota.findUnique({ where: { id } });
+
+  if (!nota || nota.autorId !== usuario.id) {
+    throw new Error("Anotação não encontrada.");
+  }
+
+}
+
+const atualizarNota = async (id, { texto }, usuario) => {
+
+  await garantirDona(id, usuario);
 
   return prisma.agendaNota.update({
     where: { id },
@@ -223,7 +239,9 @@ const atualizarNota = async (id, { texto }) => {
 
 };
 
-const excluirNota = async (id) => {
+const excluirNota = async (id, usuario) => {
+
+  await garantirDona(id, usuario);
 
   return prisma.agendaNota.delete({ where: { id } });
 
