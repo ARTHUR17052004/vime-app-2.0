@@ -24,10 +24,11 @@ class ClicksignApiV3 {
     const apiKey = configuracao?.clicksignToken || process.env.CLICKSIGN_API_KEY || "";
     const ambiente = configuracao?.clicksignAmbiente || process.env.CLICKSIGN_ENV || "sandbox";
     const templateKey = configuracao?.clicksignTemplateKey || null;
+    const verificacaoInquilino = configuracao?.clicksignVerificacaoInquilino || null;
 
     const baseURL = process.env.CLICKSIGN_API_V3_URL || BASE_URLS[ambiente] || BASE_URLS.sandbox;
 
-    return { apiKey, ambiente, baseURL, templateKey };
+    return { apiKey, ambiente, baseURL, templateKey, verificacaoInquilino };
 
   }
 
@@ -214,15 +215,22 @@ class ClicksignApiV3 {
 
   }
 
-  // Cada signatário precisa de 2 "requirements" pra poder assinar: um de
-  // qualificação (papel = assinar) e um de autenticação (como confirma
-  // identidade -- usamos e-mail, mesmo padrão já usado na v1).
-  async criarRequisitosAssinatura(envelopeId, documentId, signerId, papel = "sign") {
+  // Cada signatário precisa de pelo menos 2 "requirements" pra poder
+  // assinar: um de qualificação (papel = assinar) e um de autenticação
+  // (como confirma identidade -- usamos e-mail, mesmo padrão já usado
+  // na v1). `authsExtras` adiciona mais requirements de autenticação
+  // além do e-mail (ex.: "official_document", "selfie") -- usado pro
+  // inquilino validar com documento (ver clicksignVerificacaoInquilino
+  // em Configuração), pedido do usuário em 04/12/2026. A API da
+  // Clicksign não tem um único valor pra "selfie com documento" --
+  // cada `auth` é seu próprio requirement (confirmado contra a
+  // documentação oficial: developers.clicksign.com/docs/tipos-de-requisitos-de-autenticacao).
+  async criarRequisitosAssinatura(envelopeId, documentId, signerId, papel = "sign", authsExtras = []) {
 
-    await this.request("POST", `/envelopes/${envelopeId}/requirements`, {
+    const criarRequisito = (attributes) => this.request("POST", `/envelopes/${envelopeId}/requirements`, {
       data: {
         type: "requirements",
-        attributes: { action: "agree", role: papel },
+        attributes,
         relationships: {
           document: { data: { type: "documents", id: documentId } },
           signer: { data: { type: "signers", id: signerId } },
@@ -230,16 +238,12 @@ class ClicksignApiV3 {
       },
     });
 
-    await this.request("POST", `/envelopes/${envelopeId}/requirements`, {
-      data: {
-        type: "requirements",
-        attributes: { action: "provide_evidence", auth: "email" },
-        relationships: {
-          document: { data: { type: "documents", id: documentId } },
-          signer: { data: { type: "signers", id: signerId } },
-        },
-      },
-    });
+    await criarRequisito({ action: "agree", role: papel });
+    await criarRequisito({ action: "provide_evidence", auth: "email" });
+
+    for (const auth of authsExtras) {
+      await criarRequisito({ action: "provide_evidence", auth });
+    }
 
   }
 

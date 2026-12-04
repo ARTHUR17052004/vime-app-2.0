@@ -1021,10 +1021,21 @@ const enviarParaClicksign = async (contratoId, signatariosExtras = [], autor) =>
   // (representante da empresa) não tem telefone cadastrado nesse
   // modelo, continua recebendo só por e-mail, como sempre.
   const listaSignatarios = [
-    { nome: contrato.inquilino.nome, email: contrato.inquilino.email, telefone: contrato.inquilino.telefone },
+    { nome: contrato.inquilino.nome, email: contrato.inquilino.email, telefone: contrato.inquilino.telefone, ehInquilino: true },
     ...signatariosFixos.map((s) => ({ nome: s.nome, email: s.email })),
     ...signatariosExtras.filter((s) => s?.nome && s?.email),
   ];
+
+  // Validação extra do INQUILINO na hora de assinar (foto do documento
+  // oficial e/ou selfie) -- configurável em Clicksign > Token, pedido
+  // do usuário em 04/12/2026 ("inquilino só recebia o contrato sem
+  // validar documento"). Nunca aplica pro signatário fixo (empresa).
+  const { verificacaoInquilino } = await ClicksignApiV3.obterConfig();
+
+  const AUTHS_EXTRAS_POR_NIVEL = {
+    official_document: ["official_document"],
+    selfie_document: ["official_document", "selfie"],
+  };
 
   for (const signatario of listaSignatarios) {
 
@@ -1033,7 +1044,13 @@ const enviarParaClicksign = async (contratoId, signatariosExtras = [], autor) =>
       const signerId = await ClicksignApiV3.adicionarSignatario(envelopeId, signatario);
 
       if (signerId) {
-        await ClicksignApiV3.criarRequisitosAssinatura(envelopeId, documentId, signerId);
+
+        const authsExtras = signatario.ehInquilino
+          ? (AUTHS_EXTRAS_POR_NIVEL[verificacaoInquilino] || [])
+          : [];
+
+        await ClicksignApiV3.criarRequisitosAssinatura(envelopeId, documentId, signerId, "sign", authsExtras);
+
       }
 
     } catch (erroSignatario) {

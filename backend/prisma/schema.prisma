@@ -1282,6 +1282,13 @@ model Configuracao {
   clicksignAmbiente      String? @default("sandbox")
   clicksignTemplateKey   String?
   clicksignWebhookSecret String?
+  // Exige validação de identidade do INQUILINO na hora de assinar --
+  // null/"nenhum" (só token por e-mail, como sempre foi), "official_document"
+  // (foto do documento oficial) ou "selfie_document" (documento + selfie).
+  // Pedido do usuário em 04/12/2026: inquilino só recebia o contrato sem
+  // validar documento nenhum. Só o inquilino -- signatário fixo (empresa)
+  // continua só com token por e-mail.
+  clicksignVerificacaoInquilino String?
 
   whatsappToken  String?
   whatsappNumero String?

@@ -28,6 +28,7 @@ export default function TokenCard() {
     ambiente: "sandbox",
     apiKey: "",
     templateKey: "",
+    verificacaoInquilino: "",
   });
 
   const [statusApi, setStatusApi] = useState({ configurado: false, online: false });
@@ -55,6 +56,7 @@ export default function TokenCard() {
           ambiente: configuracao.clicksignAmbiente || "sandbox",
           apiKey: configuracao.clicksignToken || "",
           templateKey: configuracao.clicksignTemplateKey || "",
+          verificacaoInquilino: configuracao.clicksignVerificacaoInquilino || "",
         });
       }
 
@@ -67,6 +69,7 @@ export default function TokenCard() {
   }
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     carregar();
   }, []);
 
@@ -91,6 +94,7 @@ export default function TokenCard() {
       const payload = {
         clicksignAmbiente: dados.ambiente,
         clicksignTemplateKey: dados.templateKey || null,
+        clicksignVerificacaoInquilino: dados.verificacaoInquilino || null,
       };
 
       if (dados.apiKey) {
@@ -297,6 +301,29 @@ export default function TokenCard() {
 
           <p className="mt-2 text-xs text-slate-400">
             Código do modelo cadastrado em Modelos na Clicksign, usado para gerar o contrato automaticamente com os dados de cada locação.
+          </p>
+
+        </div>
+
+        <div>
+
+          <label className="mb-2 block text-sm text-slate-300">
+            Validação de identidade do inquilino
+          </label>
+
+          <select
+            value={dados.verificacaoInquilino}
+            onChange={(e) => alterar("verificacaoInquilino", e.target.value)}
+            disabled={carregando}
+            className="w-full rounded-2xl border border-[var(--border-token)] bg-[var(--surface-2)] p-3 text-[var(--text)] outline-none"
+          >
+            <option value="">Nenhuma (só token por e-mail)</option>
+            <option value="official_document">Documento oficial (foto frente e verso)</option>
+            <option value="selfie_document">Documento oficial + selfie</option>
+          </select>
+
+          <p className="mt-2 text-xs text-slate-400">
+            Exige que o inquilino fotografe o documento (e opcionalmente tire uma selfie) antes de concluir a assinatura do contrato -- não se aplica ao signatário da empresa.
           </p>
 
         </div>
