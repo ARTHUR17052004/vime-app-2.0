@@ -1504,3 +1504,21 @@ model RelatorioAgendado {
   @@index([status])
   @@index([dataAgendada])
 }
+
+// Agenda (pedido do usuário em 04/12/2026): calendário pra gerência e
+// operação, com datas automáticas (contrato vencendo, cobrança a
+// vencer, vistoria agendada -- montadas na hora pelo agendaService, não
+// gravadas aqui) + anotação livre por dia, escrita pelo próprio
+// usuário. Sem locadorId -- é um quadro compartilhado da equipe, não
+// um dado de um locador específico.
+model AgendaNota {
+  id        String   @id @default(uuid())
+  data      DateTime
+  texto     String
+  autorId   String?
+  autorNome String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([data])
+}

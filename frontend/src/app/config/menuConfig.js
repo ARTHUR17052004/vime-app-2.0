@@ -20,6 +20,7 @@ import {
   LayoutGrid,
   Zap,
   ShieldAlert,
+  CalendarDays,
 } from "lucide-react";
 
 // `permissao` é a chave conferida contra usuario.permissoes (ver
@@ -56,6 +57,15 @@ const menuConfig = [
         href: "/visao-geral",
         icon: LayoutGrid,
         permissao: "insights.visualizar",
+      },
+      {
+        // Pedido do usuário em 04/12/2026: calendário pra gerência e
+        // operação se atentarem às datas (contrato vencendo, cobrança a
+        // vencer, vistoria agendada) + anotação livre por dia.
+        label: "Agenda",
+        href: "/agenda",
+        icon: CalendarDays,
+        permissao: "agenda.visualizar",
       },
     ],
   },

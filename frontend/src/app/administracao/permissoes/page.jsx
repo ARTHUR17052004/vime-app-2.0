@@ -96,6 +96,15 @@ const CATALOGO = [
     acoes: ["visualizar", "editar"],
   },
   {
+    // Calendário de gerência/operação -- eventos automáticos (contrato
+    // vencendo, cobrança a vencer, vistoria agendada) + anotação livre
+    // por dia. "editar" cobre criar/editar/excluir anotação; os
+    // eventos automáticos nunca são editáveis (vêm de outro módulo).
+    modulo: "Agenda",
+    chave: "agenda",
+    acoes: ["visualizar", "editar"],
+  },
+  {
     modulo: "Inquilinos",
     chave: "inquilinos",
     acoes: ["visualizar", "criar", "editar", "excluir"],
