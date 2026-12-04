@@ -438,7 +438,7 @@ export default function Sidebar() {
 
         )}
 
-        <div className="flex items-center gap-10">
+        <div className="flex items-center gap-3">
 
           <Icon
             size={item.iconSize || 20}

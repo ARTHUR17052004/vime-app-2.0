@@ -5,28 +5,65 @@ import { History } from "lucide-react";
 
 import Table from "../ui/Table";
 import Badge from "../ui/Badge";
+import Button from "../ui/Button";
 
 import { SerasaService } from "../../../services/serasa.service";
+import { ReceitaService } from "../../../services/financeiro.service";
+import { usePermissao } from "../../../hooks/usePermissao";
 
 // Histórico de negativação -- data/hora do envio, valor da dívida e
 // quanto o provedor cobrou pelo SERVIÇO de negativar, pedido do
 // usuário em 03/12/2026. Mesmo layout em mobile e desktop (lista de
 // cards, sem tabela separada) -- regra do usuário de nunca deixar o
 // desktop diferente/mais "feio" que o mobile.
+//
+// Remover do Serasa direto por aqui (pedido do usuário em 04/12/2026)
+// -- mesma ação/permissão do menu de 3 pontinhos da Receita
+// (financeiro.enviarSerasa), sem senha: reverter a negativação desfaz
+// o dano, mesma lógica de "ligar disjuntor" não pedir senha.
 export default function SerasaHistoricoCard() {
+
+  const podeEnviarSerasa = usePermissao("financeiro.enviarSerasa");
 
   const [historico, setHistorico] = useState([]);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState("");
+  const [removendoId, setRemovendoId] = useState(null);
 
-  useEffect(() => {
-
-    SerasaService.historico()
+  function carregar() {
+    return SerasaService.historico()
       .then((resposta) => setHistorico(resposta.data || []))
       .catch((err) => setErro(err.message || "Erro ao carregar o histórico."))
       .finally(() => setCarregando(false));
+  }
+
+  useEffect(() => {
+
+    carregar();
 
   }, []);
+
+  async function removerDoSerasa(id) {
+
+    try {
+
+      setRemovendoId(id);
+
+      await ReceitaService.removerSerasa(id);
+
+      await carregar();
+
+    } catch (err) {
+
+      alert(err.message || "Erro ao remover do Serasa.");
+
+    } finally {
+
+      setRemovendoId(null);
+
+    }
+
+  }
 
   return (
 
@@ -151,6 +188,19 @@ export default function SerasaHistoricoCard() {
                     <p className="text-xs text-[var(--text-faint)] mt-2">
                       Removido em {new Date(item.removidaSerasaEm).toLocaleDateString("pt-BR")} por {item.removidaSerasaPor || "-"}.
                     </p>
+                  )}
+
+                  {ativa && podeEnviarSerasa && (
+                    <div className="mt-4 flex justify-end">
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        loading={removendoId === item.id}
+                        onClick={() => removerDoSerasa(item.id)}
+                      >
+                        Remover do Serasa
+                      </Button>
+                    </div>
                   )}
 
                 </div>
