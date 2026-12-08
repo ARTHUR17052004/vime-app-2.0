@@ -54,6 +54,7 @@ export default function KitnetForm({
     contaPagamentoId: "",
     disjuntorDeviceId: "",
     limiteEnergiaKwh: "",
+    fechaduraDeviceId: "",
   });
 
   /* ======================================
@@ -169,6 +170,9 @@ export default function KitnetForm({
         limiteEnergiaKwh:
           kitnet.limiteEnergiaKwh ?? "",
 
+        fechaduraDeviceId:
+          kitnet.fechaduraDeviceId || "",
+
       });
 
     } else {
@@ -186,6 +190,7 @@ export default function KitnetForm({
         contaPagamentoId: "",
         disjuntorDeviceId: "",
         limiteEnergiaKwh: "",
+        fechaduraDeviceId: "",
 
       });
 
@@ -291,6 +296,8 @@ export default function KitnetForm({
       disjuntorDeviceId: formData.disjuntorDeviceId.trim() || null,
 
       limiteEnergiaKwh: formData.limiteEnergiaKwh === "" ? null : Number(formData.limiteEnergiaKwh),
+
+      fechaduraDeviceId: formData.fechaduraDeviceId.trim() || null,
 
       gerarVistoriaEntrega,
 
@@ -480,6 +487,22 @@ export default function KitnetForm({
 
         <p className="text-xs text-[var(--text-faint)]">
           Só preencha o Device ID depois de conectar o disjuntor físico dessa kitnet na Tuya -- o resto (leitura, cobrança do excedente) funciona sozinho a partir daí. Acompanhe em <strong>Rede de Energia</strong>.
+        </p>
+
+        <p className="text-sm font-semibold text-[var(--text-muted)] mt-2">
+          Fechadura digital (Tuya)
+        </p>
+
+        <Input
+          label="Device ID da Tuya (fechadura)"
+          name="fechaduraDeviceId"
+          value={formData.fechaduraDeviceId}
+          onChange={handleChange}
+          placeholder="Deixe em branco se ainda não conectou a fechadura"
+        />
+
+        <p className="text-xs text-[var(--text-faint)]">
+          Só preencha depois de conectar a fechadura física dessa kitnet na Tuya -- controle em <strong>Fechaduras</strong>.
         </p>
 
       </div>

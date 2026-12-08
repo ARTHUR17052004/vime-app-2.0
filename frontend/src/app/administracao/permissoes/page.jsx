@@ -86,6 +86,16 @@ const CATALOGO = [
     acoes: ["visualizar", "controlar"],
   },
   {
+    // Fechadura digital (Tuya) de cada kitnet -- pedido do usuário em
+    // 08/12/2026, mesma ideia do disjuntor. "controlar" cobre
+    // trancar/destrancar; destrancar ainda pede senha por cima (ver
+    // exigirConfirmacaoDestrancarFechadura no backend), igual toda
+    // ação sensível do sistema.
+    modulo: "Fechaduras",
+    chave: "fechaduras",
+    acoes: ["visualizar", "controlar"],
+  },
+  {
     // Página de configuração + histórico de negativação (pedido do
     // usuário em 03/12/2026) -- "editar" é só a configuração (provedor/
     // portal/observações, trocada via apenasIrrestrito no backend);

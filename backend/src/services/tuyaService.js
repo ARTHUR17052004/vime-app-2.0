@@ -1,4 +1,4 @@
-const { TuyaContext } = require("@tuya/tuya-connector-nodejs");
+const { chamar } = require("./tuyaClient");
 
 /*
   Integração com disjuntor(es)/tomada(s) WiFi controlados via Tuya Cloud
@@ -20,50 +20,11 @@ const { TuyaContext } = require("@tuya/tuya-connector-nodejs");
   Tuya App Account, usando a mesma conta do app Smart Life/Tuya Smart
   que já controla o aparelho) -- sem isso a API devolve dispositivo não
   encontrado mesmo com as credenciais certas.
+
+  Autenticação/chamada de baixo nível (TuyaContext + tratamento de
+  "success: false") ficou em tuyaClient.js -- compartilhado com a
+  fechadura (tuyaFechaduraService.js), extraído em 08/12/2026.
 */
-
-let contexto = null;
-
-function obterContexto() {
-
-  if (contexto) return contexto;
-
-  const baseUrl = process.env.TUYA_BASE_URL;
-  const accessKey = process.env.TUYA_ACCESS_ID;
-  const secretKey = process.env.TUYA_ACCESS_SECRET;
-
-  if (!baseUrl || !accessKey || !secretKey) {
-    throw new Error(
-      "Tuya não configurado -- faltam TUYA_BASE_URL/TUYA_ACCESS_ID/TUYA_ACCESS_SECRET no .env."
-    );
-  }
-
-  contexto = new TuyaContext({ baseUrl, accessKey, secretKey });
-
-  return contexto;
-
-}
-
-// `.request()` já devolve o envelope de verdade da Tuya (success/
-// result/msg/code) direto na raiz -- os tipos (.d.ts) do pacote sugerem
-// uma resposta de axios com isso dentro de `.data`, mas na prática (
-// testado contra a API de verdade em 01/12/2026) não é assim; esse
-// helper já trata "success: false" (a Tuya devolve HTTP 200 mesmo
-// quando o comando falhou, ex.: dispositivo offline -- só o campo
-// "success" avisa).
-async function chamar(opcoes) {
-
-  const tuya = obterContexto();
-
-  const data = await tuya.request(opcoes);
-
-  if (!data.success) {
-    throw new Error(data.msg || `A Tuya recusou a chamada (código ${data.code}).`);
-  }
-
-  return data.result;
-
-}
 
 // DPs (data points) do disjuntor cadastrado (categoria "dlq" -- modelo
 // zz-reclosingV1.1 "Breaker"), conferidos em 01/12/2026 direto contra a

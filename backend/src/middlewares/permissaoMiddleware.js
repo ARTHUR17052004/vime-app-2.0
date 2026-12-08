@@ -738,6 +738,60 @@ module.exports.exigirConfirmacaoExclusao = exigirConfirmacaoExclusao;
 module.exports.exigirConfirmacaoTerminoAntecipado = exigirConfirmacaoTerminoAntecipado;
 module.exports.exigirConfirmacaoInadimplencia = exigirConfirmacaoInadimplencia;
 module.exports.exigirConfirmacaoSerasa = exigirConfirmacaoSerasa;
+// Destrancar a fechadura dá acesso físico de verdade a quem está do
+// outro lado da porta -- mesma categoria de "ação sensível" que
+// desligar o disjuntor (regra do usuário: toda ação sensível pede
+// senha). Trancar de volta não exige (reverter é sempre seguro).
+const exigirConfirmacaoDestrancarFechadura = async (req, res, next) => {
+
+  try {
+
+    const permitido = await temPermissao(req.usuario, "fechaduras.controlar");
+
+    if (!permitido) {
+      return res.status(403).json({
+        success: false,
+        message: "Você não tem permissão para controlar fechaduras.",
+      });
+    }
+
+    if (!req.body?.senhaConfirmacao) {
+      return res.status(400).json({
+        success: false,
+        message: "Digite sua senha para confirmar o destravamento.",
+      });
+    }
+
+    const usuario = await prisma.usuario.findUnique({
+      where: { id: req.usuario.id },
+    });
+
+    const senhaValida =
+      usuario && (await bcrypt.compare(req.body.senhaConfirmacao, usuario.senha));
+
+    if (!senhaValida) {
+      return res.status(403).json({
+        success: false,
+        message: "Senha incorreta.",
+      });
+    }
+
+    return next();
+
+  } catch (error) {
+
+    console.error(error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Erro ao verificar o destravamento.",
+    });
+
+  }
+
+};
+
 module.exports.exigirConfirmacaoDesligarDisjuntor = exigirConfirmacaoDesligarDisjuntor;
+module.exports.exigirConfirmacaoDestrancarFechadura = exigirConfirmacaoDestrancarFechadura;
 module.exports.MOTIVOS_TERMINO_ANTECIPADO = MOTIVOS_TERMINO_ANTECIPADO;
 module.exports.MOTIVO_FIM_NORMAL = MOTIVO_FIM_NORMAL;

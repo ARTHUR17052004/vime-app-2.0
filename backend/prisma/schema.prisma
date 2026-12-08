@@ -114,6 +114,11 @@ model Kitnet {
   leituraBaseEnergiaKwh  Float?
   energiaCicloDesde      DateTime?
 
+  // Fechadura digital Tuya por kitnet (mesma ideia do disjuntor acima) --
+  // pedido do usuário em 08/12/2026. Null = ainda sem fechadura física
+  // conectada nessa kitnet.
+  fechaduraDeviceId      String?
+
   @@index([status])
   @@index([unidadeId])
 }
