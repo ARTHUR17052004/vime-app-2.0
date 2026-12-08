@@ -19,7 +19,7 @@ const listar = async (req, res) => {
 };
 
 const criar = async (req, res) => {
-  const unidade = await unidadeService.criar(req.body);
+  const unidade = await unidadeService.criar(req.body, req.usuario);
   res.status(201).json(unidade);
 };
 
@@ -39,7 +39,8 @@ const atualizar = async (req, res) => {
 
   const unidade = await unidadeService.atualizar(
     req.params.id,
-    req.body
+    req.body,
+    req.usuario
   );
 
   res.json(unidade);
@@ -59,7 +60,7 @@ const remover = async (req, res) => {
     });
   }
 
-  await unidadeService.remover(req.params.id);
+  await unidadeService.remover(req.params.id, req.usuario);
 
   res.json({
     mensagem: 'Unidade removida com sucesso'

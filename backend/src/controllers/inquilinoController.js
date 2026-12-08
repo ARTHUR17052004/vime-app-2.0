@@ -19,14 +19,15 @@ const buscarPorId = async (req, res) => {
 };
 
 const criar = async (req, res) => {
-  const inquilino = await inquilinoService.criar(req.body);
+  const inquilino = await inquilinoService.criar(req.body, req.usuario);
   res.status(201).json(inquilino);
 };
 
 const atualizar = async (req, res) => {
   const inquilino = await inquilinoService.atualizar(
     req.params.id,
-    req.body
+    req.body,
+    req.usuario
   );
 
   res.json(inquilino);

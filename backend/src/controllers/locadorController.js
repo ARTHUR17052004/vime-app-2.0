@@ -11,21 +11,22 @@ const listarOpcoes = async (req, res) => {
 };
 
 const criar = async (req, res) => {
-  const locador = await locadorService.criar(req.body);
+  const locador = await locadorService.criar(req.body, req.usuario);
   res.status(201).json(locador);
 };
 
 const atualizar = async (req, res) => {
   const locador = await locadorService.atualizar(
     req.params.id,
-    req.body
+    req.body,
+    req.usuario
   );
 
   res.json(locador);
 };
 
 const remover = async (req, res) => {
-  await locadorService.remover(req.params.id);
+  await locadorService.remover(req.params.id, req.usuario);
 
   res.json({
     mensagem: 'Locador removido com sucesso'

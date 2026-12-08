@@ -5,6 +5,8 @@ const { filtroUnidade } = require('../utils/escopoLocador');
 const { gerarVistoriaDeEntrega } = require('../utils/kitnetOcupacao');
 const notificacaoService = require('./notificacaoService');
 const kitnetService = require('./kitnetService');
+const auditoriaService = require('./auditoriaService');
+const logService = require('./logService');
 
 const sanitizar = (dados) => {
 
@@ -123,7 +125,7 @@ const buscarPorId = (id) => {
   });
 };
 
-const criar = async (dados) => {
+const criar = async (dados, autor = null) => {
 
   dados = sanitizar(dados);
 
@@ -131,6 +133,24 @@ const criar = async (dados) => {
 
   const unidade = await prisma.unidade.create({
     data: dados
+  });
+
+  await auditoriaService.registrar({
+    usuarioId: autor?.id || null,
+    usuarioNome: autor?.nome || "Sistema",
+    modulo: "RESIDENCIAS",
+    registroId: unidade.id,
+    acao: "CRIAR",
+    valorAnterior: null,
+    valorNovo: unidade
+  });
+
+  await logService.registrar({
+    usuarioId: autor?.id || null,
+    usuarioNome: autor?.nome || "Sistema",
+    modulo: "RESIDENCIAS",
+    acao: "CRIAR",
+    descricao: `Residência "${unidade.nome}" cadastrada por ${autor?.nome || "Sistema"}.`
   });
 
   // Gera as kitnets automaticamente na quantidade informada no
@@ -262,7 +282,7 @@ const sincronizarKitnets = async (antes, depois) => {
 
 };
 
-const atualizar = async (id, dados) => {
+const atualizar = async (id, dados, autor = null) => {
 
   dados = sanitizar(dados);
 
@@ -282,6 +302,24 @@ const atualizar = async (id, dados) => {
     data: dados
   });
 
+  await auditoriaService.registrar({
+    usuarioId: autor?.id || null,
+    usuarioNome: autor?.nome || "Sistema",
+    modulo: "RESIDENCIAS",
+    registroId: unidade.id,
+    acao: "ATUALIZAR",
+    valorAnterior: antes,
+    valorNovo: unidade
+  });
+
+  await logService.registrar({
+    usuarioId: autor?.id || null,
+    usuarioNome: autor?.nome || "Sistema",
+    modulo: "RESIDENCIAS",
+    acao: "ATUALIZAR",
+    descricao: `Residência "${unidade.nome}" atualizada por ${autor?.nome || "Sistema"}.`
+  });
+
   const avisoKitnets = await sincronizarKitnets(antes, unidade);
 
   return avisoKitnets ? { ...unidade, avisoKitnets } : unidade;
@@ -292,15 +330,35 @@ const atualizar = async (id, dados) => {
 // pendente"/"urgente") fica apontando pra um link que não existe mais,
 // pra sempre (ver vistoriaController.buscarPorId pra auto-cura das que
 // já ficaram órfãs antes dessa correção).
-const remover = async (id) => {
+const remover = async (id, autor = null) => {
 
   const vistorias = await prisma.vistoria.findMany({
     where: { OR: [{ unidadeId: id }, { kitnet: { unidadeId: id } }] },
     select: { id: true },
   });
 
+  const alvo = await prisma.unidade.findUnique({ where: { id } });
+
   const removido = await prisma.unidade.delete({
     where: { id }
+  });
+
+  await auditoriaService.registrar({
+    usuarioId: autor?.id || null,
+    usuarioNome: autor?.nome || "Sistema",
+    modulo: "RESIDENCIAS",
+    registroId: id,
+    acao: "EXCLUIR",
+    valorAnterior: alvo,
+    valorNovo: null
+  });
+
+  await logService.registrar({
+    usuarioId: autor?.id || null,
+    usuarioNome: autor?.nome || "Sistema",
+    modulo: "RESIDENCIAS",
+    acao: "EXCLUIR",
+    descricao: `Residência "${alvo?.nome || id}" excluída por ${autor?.nome || "Sistema"}.`
   });
 
   await Promise.all(

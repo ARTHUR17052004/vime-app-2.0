@@ -209,7 +209,7 @@ class AsaasApi {
 
   }
 
-  async atualizarCliente(id, cliente) {
+  async atualizarCliente(id, cliente, override = null) {
 
     return this.request(
 
@@ -217,7 +217,9 @@ class AsaasApi {
 
       `/customers/${id}`,
 
-      cliente
+      cliente,
+
+      override
 
     );
 

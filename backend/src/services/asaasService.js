@@ -11,13 +11,7 @@ const { daReceita: locadorDaReceita } = require('../utils/locadorDeRegistro');
 // e devolve o "override" pra usar a conta Asaas própria dele, se tiver
 // uma configurada -- senão devolve null e a conta padrão do sistema é
 // usada, como sempre foi.
-const obterOverrideDoLocador = async (receita) => {
-
-  const locadorId =
-    receita.contrato?.locadorId ||
-    receita.inquilino?.kitnet?.unidade?.locadorId ||
-    receita.contrato?.inquilino?.kitnet?.unidade?.locadorId ||
-    null;
+const obterOverridePorLocadorId = async (locadorId) => {
 
   if (!locadorId) return null;
 
@@ -51,6 +45,52 @@ const obterOverrideDoLocador = async (receita) => {
     apiKey: locador.asaasToken,
     walletId: locador.asaasWalletId || undefined,
   };
+
+};
+
+const obterOverrideDoLocador = async (receita) => {
+
+  const locadorId =
+    receita.contrato?.locadorId ||
+    receita.inquilino?.kitnet?.unidade?.locadorId ||
+    receita.contrato?.inquilino?.kitnet?.unidade?.locadorId ||
+    null;
+
+  return obterOverridePorLocadorId(locadorId);
+
+};
+
+// Chamado pelo inquilinoService sempre que nome/email/telefone/CPF de um
+// inquilino que JÁ tem cliente na Asaas é editado -- sem isso, uma
+// correção feita aqui no cadastro nunca chega no cliente remoto, e o
+// boleto continua saindo com o dado antigo pra sempre (foi exatamente
+// isso que causou o boleto do DIHAN sair com o CPF do RENATO em
+// 11-12/2026: o CPF foi corrigido só no banco local).
+const sincronizarClienteAsaas = async (inquilino) => {
+
+  if (!inquilino?.asaasCustomerId) {
+    return { success: false, mensagem: 'Inquilino sem cliente Asaas.' };
+  }
+
+  const kitnet = await prisma.kitnet.findUnique({
+    where: { id: inquilino.kitnetId },
+    include: { unidade: true },
+  });
+
+  const override = await obterOverridePorLocadorId(kitnet?.unidade?.locadorId || null);
+
+  await AsaasApi.atualizarCliente(
+    inquilino.asaasCustomerId,
+    {
+      name: inquilino.nome,
+      email: inquilino.email,
+      mobilePhone: (inquilino.telefone || '').replace(/\D/g, ''),
+      cpfCnpj: (inquilino.cpf || '').replace(/\D/g, ''),
+    },
+    override
+  );
+
+  return { success: true };
 
 };
 
@@ -950,5 +990,6 @@ module.exports = {
   enviarCobranca,
   resumo,
   sincronizar,
-  sincronizarVencimentoNaAsaas
+  sincronizarVencimentoNaAsaas,
+  sincronizarClienteAsaas
 };

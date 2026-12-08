@@ -32,7 +32,8 @@ const atualizar = async (req, res) => {
 
   const kitnet = await kitnetService.atualizar(
     req.params.id,
-    req.body
+    req.body,
+    req.usuario
   );
 
   res.json(kitnet);
@@ -46,7 +47,7 @@ const remover = async (req, res) => {
     });
   }
 
-  await kitnetService.remover(req.params.id);
+  await kitnetService.remover(req.params.id, req.usuario);
 
   res.json({
     mensagem: 'Kitnet removida com sucesso'

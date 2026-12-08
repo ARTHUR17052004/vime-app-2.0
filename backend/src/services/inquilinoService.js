@@ -8,6 +8,16 @@ const campoObrigatorioService = require('./campoObrigatorioService');
 const auditoriaService = require('./auditoriaService');
 const logService = require('./logService');
 const { kitnetAindaOcupada, gerarVistoriaDeEntrega } = require('../utils/kitnetOcupacao');
+const { diffCampos } = require('../utils/diffCampos');
+
+const CAMPOS_INQUILINO = {
+  nome: 'nome',
+  cpf: 'CPF',
+  email: 'email',
+  telefone: 'telefone',
+  kitnetId: 'kitnet',
+  ativo: 'ativo',
+};
 
 const sanitizar = (dados) => {
 
@@ -132,26 +142,22 @@ const validarKitnetLivre = async (kitnetId, { ignorarInquilinoId } = {}) => {
 };
 
 // Mesma pessoa (mesmo CPF) cadastrada duas vezes como inquilino ativo --
-// escopado por locador, porque dois locadores diferentes nesse sistema
-// podem legitimamente ter cada um o seu próprio inquilino com o mesmo
-// CPF (não é duplicidade, são clientes diferentes).
+// trava GLOBAL no sistema inteiro (não só dentro do mesmo locador).
+// Antes disso era escopado por locador (achava que dois locadores podiam
+// legitimamente ter cada um seu próprio inquilino com o mesmo CPF), mas
+// o incidente de 11-12/2026 (boleto do DIHAN com CPF do RENATO gravado
+// errado direto na Asaas) mostrou que vale mais travar geral e, se um dia
+// aparecer um caso legítimo de CPF repetido entre locadores, resolver
+// na mão -- do que deixar passar um erro de cadastro como esse de novo.
 const validarCpfUnico = async (cpf, kitnetId, { ignorarInquilinoId } = {}) => {
 
   if (!cpf) return;
-
-  const kitnet = await prisma.kitnet.findUnique({
-    where: { id: kitnetId },
-    include: { unidade: true },
-  });
-
-  const locadorId = kitnet?.unidade?.locadorId ?? null;
 
   const duplicado = await prisma.inquilino.findFirst({
     where: {
       cpf,
       ativo: true,
       ...(ignorarInquilinoId ? { id: { not: ignorarInquilinoId } } : {}),
-      kitnet: { unidade: { locadorId } },
     },
   });
 
@@ -163,7 +169,7 @@ const validarCpfUnico = async (cpf, kitnetId, { ignorarInquilinoId } = {}) => {
 
 };
 
-const criar = async (dados) => {
+const criar = async (dados, autor = null) => {
 
   const gerarContratoAutomatico = dados.gerarContratoAutomatico === true;
   delete dados.gerarContratoAutomatico;
@@ -179,6 +185,24 @@ const criar = async (dados) => {
 
   const inquilino = await prisma.inquilino.create({
     data: dados
+  });
+
+  await auditoriaService.registrar({
+    usuarioId: autor?.id || null,
+    usuarioNome: autor?.nome || "Sistema",
+    modulo: "INQUILINOS",
+    registroId: inquilino.id,
+    acao: "CRIAR",
+    valorAnterior: null,
+    valorNovo: inquilino
+  });
+
+  await logService.registrar({
+    usuarioId: autor?.id || null,
+    usuarioNome: autor?.nome || "Sistema",
+    modulo: "INQUILINOS",
+    acao: "CRIAR",
+    descricao: `Inquilino "${inquilino.nome}" cadastrado por ${autor?.nome || "Sistema"}.`
   });
 
   await prisma.kitnet.update({
@@ -268,7 +292,7 @@ const criar = async (dados) => {
   return { ...inquilino, avisoContrato, contratoId };
 };
 
-const atualizar = async (id, dados) => {
+const atualizar = async (id, dados, autor = null) => {
 
   // Default true pra não quebrar chamada antiga que não manda esse
   // campo -- só vira "não" quando o popup "Enviar vistoria de
@@ -318,6 +342,49 @@ const atualizar = async (id, dados) => {
     where: { id },
     data: dados
   });
+
+  await auditoriaService.registrar({
+    usuarioId: autor?.id || null,
+    usuarioNome: autor?.nome || "Sistema",
+    modulo: "INQUILINOS",
+    registroId: inquilino.id,
+    acao: "ATUALIZAR",
+    valorAnterior: anterior,
+    valorNovo: inquilino
+  });
+
+  const alteracoes = diffCampos(anterior, inquilino, CAMPOS_INQUILINO);
+
+  await logService.registrar({
+    usuarioId: autor?.id || null,
+    usuarioNome: autor?.nome || "Sistema",
+    modulo: "INQUILINOS",
+    acao: "ATUALIZAR",
+    descricao: alteracoes
+      ? `Inquilino "${inquilino.nome}" atualizado por ${autor?.nome || "Sistema"}: ${alteracoes}.`
+      : `Inquilino "${inquilino.nome}" atualizado por ${autor?.nome || "Sistema"}.`
+  });
+
+  // Correção de CPF/nome/email/telefone depois que o cliente já existe
+  // na Asaas precisa ser EMPURRADA pra lá na hora -- sem isso, o boleto
+  // continua saindo com o dado antigo porque o cliente remoto nunca é
+  // atualizado sozinho (foi exatamente isso que causou o boleto do
+  // DIHAN sair com o CPF do RENATO em 11-12/2026: o CPF foi corrigido
+  // aqui no banco, mas ninguém avisou a Asaas).
+  if (
+    inquilino.asaasCustomerId &&
+    (cpfMudou || dados.nome !== undefined || dados.email !== undefined || dados.telefone !== undefined)
+  ) {
+    try {
+      const asaasService = require('./asaasService');
+      await asaasService.sincronizarClienteAsaas(inquilino);
+    } catch (erroSync) {
+      console.error(
+        `[inquilinoService] Falha ao sincronizar inquilino ${inquilino.id} com a Asaas:`,
+        erroSync.message
+      );
+    }
+  }
 
   if (mudandoKitnet) {
 

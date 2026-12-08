@@ -4,6 +4,8 @@ const { filtroKitnet } = require('../utils/escopoLocador');
 const { gerarVistoriaDeEntrega } = require('../utils/kitnetOcupacao');
 const notificacaoService = require('./notificacaoService');
 const { emitirAtualizacao } = require('../socket');
+const auditoriaService = require('./auditoriaService');
+const logService = require('./logService');
 
 // Kitnet -> Contrato -> Receita: fonte única de verdade pro valor do
 // aluguel passa a ser a Kitnet (pedido do usuário em 01/12/2026).
@@ -161,6 +163,24 @@ const criar = async (dados, usuario) => {
     data: { ...dados, aluguelManual: true }
   });
 
+  await auditoriaService.registrar({
+    usuarioId: usuario?.id || null,
+    usuarioNome: usuario?.nome || "Sistema",
+    modulo: "KITNETS",
+    registroId: kitnet.id,
+    acao: "CRIAR",
+    valorAnterior: null,
+    valorNovo: kitnet
+  });
+
+  await logService.registrar({
+    usuarioId: usuario?.id || null,
+    usuarioNome: usuario?.nome || "Sistema",
+    modulo: "KITNETS",
+    acao: "CRIAR",
+    descricao: `Kitnet "${kitnet.numero}" cadastrada por ${usuario?.nome || "Sistema"}.`
+  });
+
   // Já nasce vazia (status padrão é DISPONIVEL) -- mesmo gatilho de
   // vistoria automática das que ficaram vazias depois de ocupadas.
   if (kitnet.status === 'DISPONIVEL') {
@@ -171,7 +191,7 @@ const criar = async (dados, usuario) => {
 
 };
 
-const atualizar = async (id, dados) => {
+const atualizar = async (id, dados, autor = null) => {
 
   // Só pergunta/gera quando a kitnet está de fato esvaziando aqui
   // (status virando DISPONIVEL) -- ver mais abaixo. Default true pra
@@ -220,6 +240,24 @@ const atualizar = async (id, dados) => {
     data: dados
   });
 
+  await auditoriaService.registrar({
+    usuarioId: autor?.id || null,
+    usuarioNome: autor?.nome || "Sistema",
+    modulo: "KITNETS",
+    registroId: resultado.id,
+    acao: "ATUALIZAR",
+    valorAnterior: atual,
+    valorNovo: resultado
+  });
+
+  await logService.registrar({
+    usuarioId: autor?.id || null,
+    usuarioNome: autor?.nome || "Sistema",
+    modulo: "KITNETS",
+    acao: "ATUALIZAR",
+    descricao: `Kitnet "${resultado.numero}" atualizada por ${autor?.nome || "Sistema"}.`
+  });
+
   if (aluguelMudou) {
     await propagarAluguelParaContratoEReceitas(id, resultado.aluguel);
   }
@@ -247,7 +285,7 @@ const atualizar = async (id, dados) => {
 // relatado em 23/11/2026). Bloqueia aqui, incondicional -- pra excluir
 // a kitnet tem que encerrar/excluir o contrato e o inquilino primeiro,
 // pelos fluxos certos.
-const remover = async (id) => {
+const remover = async (id, autor = null) => {
 
   const contratoAberto = await prisma.contrato.findFirst({
     where: { kitnetId: id, status: { in: ['ATIVO', 'PENDENTE'] } },
@@ -280,8 +318,28 @@ const remover = async (id) => {
     select: { id: true },
   });
 
+  const alvo = await prisma.kitnet.findUnique({ where: { id } });
+
   const removido = await prisma.kitnet.delete({
     where: { id }
+  });
+
+  await auditoriaService.registrar({
+    usuarioId: autor?.id || null,
+    usuarioNome: autor?.nome || "Sistema",
+    modulo: "KITNETS",
+    registroId: id,
+    acao: "EXCLUIR",
+    valorAnterior: alvo,
+    valorNovo: null
+  });
+
+  await logService.registrar({
+    usuarioId: autor?.id || null,
+    usuarioNome: autor?.nome || "Sistema",
+    modulo: "KITNETS",
+    acao: "EXCLUIR",
+    descricao: `Kitnet "${alvo?.numero || id}" excluída por ${autor?.nome || "Sistema"}.`
   });
 
   await Promise.all(

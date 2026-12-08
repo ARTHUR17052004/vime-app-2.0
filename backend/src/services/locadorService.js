@@ -1,6 +1,17 @@
 const prisma = require("../config/prisma");
 const campoObrigatorioService = require("./campoObrigatorioService");
 const { validarTelefone, validarDocumento } = require("../utils/validadores");
+const auditoriaService = require("./auditoriaService");
+const logService = require("./logService");
+
+// asaasToken é uma credencial de API de verdade -- não pode ficar
+// gravado em texto puro dentro do log de auditoria (mesmo padrão do
+// contratoService.semArquivo, que tira o PDF/foto antes de logar).
+function semToken(locador) {
+  if (!locador) return locador;
+  const { asaasToken, ...resto } = locador;
+  return resto;
+}
 
 const validar = (dados) => {
 
@@ -58,12 +69,12 @@ const listar = (usuario) => {
   });
 };
 
-const criar = async (dados) => {
+const criar = async (dados, autor = null) => {
 
   validar(dados);
   await campoObrigatorioService.validar('locador', dados);
 
-  return prisma.locador.create({
+  const locador = await prisma.locador.create({
     data: {
       tipoPessoa: dados.tipoPessoa,
       nome: dados.nome,
@@ -94,9 +105,29 @@ const criar = async (dados) => {
       }),
     },
   });
+
+  await auditoriaService.registrar({
+    usuarioId: autor?.id || null,
+    usuarioNome: autor?.nome || "Sistema",
+    modulo: "LOCADORES",
+    registroId: locador.id,
+    acao: "CRIAR",
+    valorAnterior: null,
+    valorNovo: semToken(locador)
+  });
+
+  await logService.registrar({
+    usuarioId: autor?.id || null,
+    usuarioNome: autor?.nome || "Sistema",
+    modulo: "LOCADORES",
+    acao: "CRIAR",
+    descricao: `Locador "${locador.nome}" cadastrado por ${autor?.nome || "Sistema"}.`
+  });
+
+  return locador;
 };
 
-const atualizar = async (id, dados) => {
+const atualizar = async (id, dados, autor = null) => {
 
   validar(dados);
 
@@ -106,7 +137,7 @@ const atualizar = async (id, dados) => {
   const atual = await prisma.locador.findUnique({ where: { id } });
   await campoObrigatorioService.validar('locador', { ...atual, ...dados });
 
-  return prisma.locador.update({
+  const locador = await prisma.locador.update({
     where: {
       id,
     },
@@ -137,14 +168,58 @@ const atualizar = async (id, dados) => {
       }),
     },
   });
+
+  await auditoriaService.registrar({
+    usuarioId: autor?.id || null,
+    usuarioNome: autor?.nome || "Sistema",
+    modulo: "LOCADORES",
+    registroId: locador.id,
+    acao: "ATUALIZAR",
+    valorAnterior: semToken(atual),
+    valorNovo: semToken(locador)
+  });
+
+  await logService.registrar({
+    usuarioId: autor?.id || null,
+    usuarioNome: autor?.nome || "Sistema",
+    modulo: "LOCADORES",
+    acao: "ATUALIZAR",
+    descricao: `Locador "${locador.nome}" atualizado por ${autor?.nome || "Sistema"}.`
+  });
+
+  return locador;
 };
 
-const remover = (id) => {
-  return prisma.locador.delete({
+const remover = async (id, autor = null) => {
+
+  const alvo = await prisma.locador.findUnique({ where: { id } });
+
+  const removido = await prisma.locador.delete({
     where: {
       id,
     },
   });
+
+  await auditoriaService.registrar({
+    usuarioId: autor?.id || null,
+    usuarioNome: autor?.nome || "Sistema",
+    modulo: "LOCADORES",
+    registroId: id,
+    acao: "EXCLUIR",
+    valorAnterior: semToken(alvo),
+    valorNovo: null
+  });
+
+  await logService.registrar({
+    usuarioId: autor?.id || null,
+    usuarioNome: autor?.nome || "Sistema",
+    modulo: "LOCADORES",
+    acao: "EXCLUIR",
+    descricao: `Locador "${alvo?.nome || id}" excluído por ${autor?.nome || "Sistema"}.`
+  });
+
+  return removido;
+
 };
 
 module.exports = {
