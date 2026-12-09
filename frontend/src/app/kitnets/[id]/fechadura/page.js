@@ -275,7 +275,7 @@ export default function KitnetFechaduraPage() {
                 )}
 
                 <p className="text-xs text-[var(--text-faint)] max-w-md text-center">
-                  &quot;Trancada&quot; é uma leitura best-effort (os nomes dos DPs variam por modelo de fechadura) -- confira o bloco &quot;bruto&quot; na tela de teste (/fechaduras) contra o app Tuya Smart antes de confiar nesse rótulo.
+                  &quot;Trancada&quot; é uma leitura best-effort (os nomes dos DPs variam por modelo de fechadura) -- confira os DPs brutos abaixo contra o app Tuya Smart antes de confiar nesse rótulo.
                 </p>
 
               </div>
@@ -289,6 +289,13 @@ export default function KitnetFechaduraPage() {
                 <Leitura icon={<ShieldAlert size={18} />} label="Coação (hijack)" valor={status.sequestro ? "Sim" : "Não"} unidade="" />
 
               </div>
+
+              <details className="px-6 py-4 border-t border-[var(--border-token)]">
+                <summary className="cursor-pointer text-sm text-[var(--text-subtle)]">DPs brutos (pra conferir os nomes reais desse modelo)</summary>
+                <pre className="mt-3 text-xs text-[var(--text-faint)] overflow-x-auto">
+                  {JSON.stringify(status.bruto, null, 2)}
+                </pre>
+              </details>
 
             </div>
 

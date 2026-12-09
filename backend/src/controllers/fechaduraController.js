@@ -48,6 +48,54 @@ const statusDaKitnet = async (req, res) => {
 
 };
 
+// Lista só as kitnets que JÁ TÊM fechadura conectada (device ID
+// preenchido) -- diferente da Rede de Energia (que lista TODAS as
+// kitnets, inclusive sem disjuntor): aqui é um inventário de
+// fechaduras mesmo, pedido do usuário em 09/12/2026 ("área de
+// fechaduras" com cards de Total/Online/Offline/Bateria baixa --
+// contagens que só fazem sentido pra quem já tem o aparelho).
+const listarRede = async (req, res) => {
+
+  const kitnets = await prisma.kitnet.findMany({
+    where: { fechaduraDeviceId: { not: null } },
+    include: {
+      unidade: true,
+      inquilinos: { where: { ativo: true }, orderBy: { createdAt: "desc" }, take: 1 },
+    },
+    orderBy: [{ unidade: { nome: "asc" } }, { numero: "asc" }],
+  });
+
+  const dados = await Promise.all(
+    kitnets.map(async (kitnet) => {
+
+      const base = {
+        id: kitnet.id,
+        nome: kitnet.nome || `Kitnet ${kitnet.numero}`,
+        numero: kitnet.numero,
+        unidadeId: kitnet.unidadeId,
+        unidadeNome: kitnet.unidade?.nome || null,
+        inquilinoNome: kitnet.inquilinos?.[0]?.nome || null,
+        fechaduraDeviceId: kitnet.fechaduraDeviceId,
+      };
+
+      try {
+
+        const leitura = await tuyaFechaduraService.obterStatus(kitnet.fechaduraDeviceId);
+        return { ...base, online: true, ...leitura };
+
+      } catch (erro) {
+
+        return { ...base, online: false, erro: erro.message };
+
+      }
+
+    })
+  );
+
+  return res.status(200).json({ success: true, data: dados });
+
+};
+
 const info = async (req, res) => {
 
   const dados = await tuyaFechaduraService.obterInfo(req.params.deviceId);
@@ -102,6 +150,7 @@ const excluirCredencial = async (req, res) => {
 };
 
 module.exports = {
+  listarRede,
   statusDaKitnet,
   info,
   status,

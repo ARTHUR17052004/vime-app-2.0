@@ -1,6 +1,10 @@
 import { api } from "./api";
 
 export const FechaduraService = {
+  listarRede() {
+    return api(`/fechaduras/rede`);
+  },
+
   statusKitnet(kitnetId) {
     return api(`/fechaduras/kitnets/${kitnetId}`);
   },

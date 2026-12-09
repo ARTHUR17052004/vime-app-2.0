@@ -9,6 +9,10 @@ const permissaoMiddleware = require("../middlewares/permissaoMiddleware");
 
 router.use(authMiddleware);
 
+// Lista as kitnets com fechadura conectada -- usado pela tela
+// /fechaduras (cards Total/Online/Offline/Bateria baixa + lista).
+router.get("/rede", permissaoMiddleware("fechaduras.visualizar"), fechaduraController.listarRede);
+
 // Status da fechadura de UMA kitnet específica (acha o Device ID
 // sozinho) -- usado pelo atalho "Fechadura" no menu da kitnet, mesmo
 // padrão de /energia/kitnets/:kitnetId.
