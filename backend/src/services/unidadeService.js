@@ -129,7 +129,11 @@ const criar = async (dados, autor = null) => {
 
   dados = sanitizar(dados);
 
-  await campoObrigatorioService.validar('residencia', dados);
+  // 'vencimento' não existe mais no cadastro de Residência (sanitizar
+  // sempre remove o campo acima) -- ignora aqui pra não depender de
+  // limpar manualmente uma config antiga de campo obrigatório que ainda
+  // reste salva no banco pra este módulo.
+  await campoObrigatorioService.validar('residencia', dados, { ignorar: ['vencimento'] });
 
   const unidade = await prisma.unidade.create({
     data: dados
@@ -295,7 +299,7 @@ const atualizar = async (id, dados, autor = null) => {
   // Atualização parcial não pode reprovar por "faltar" um campo que já
   // está preenchido desde a criação -- valida o resultado final
   // (antes + alterações), não só o pedaço enviado nesta chamada.
-  await campoObrigatorioService.validar('residencia', { ...antes, ...dados });
+  await campoObrigatorioService.validar('residencia', { ...antes, ...dados }, { ignorar: ['vencimento'] });
 
   const unidade = await prisma.unidade.update({
     where: { id },

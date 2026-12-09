@@ -44,6 +44,12 @@ export default function Badge({
       text-purple-400
       border border-purple-500/20
     `,
+
+    orange: `
+      bg-orange-500/10
+      text-orange-400
+      border border-orange-500/20
+    `,
   };
 
   const sizes = {

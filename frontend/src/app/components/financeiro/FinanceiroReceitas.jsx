@@ -839,7 +839,7 @@ export default function FinanceiroReceitas({
                     )}
 
                     {negativadaSerasa(item) && (
-                      <Badge variant="purple" size="sm">Negativado no Serasa</Badge>
+                      <Badge variant="orange" size="sm">Negativado no Serasa</Badge>
                     )}
 
                     {item.status === "ATRASADA" && (
@@ -1070,7 +1070,7 @@ export default function FinanceiroReceitas({
                       )}
 
                       {negativadaSerasa(item) && (
-                        <Badge variant="purple" size="sm">Negativado no Serasa</Badge>
+                        <Badge variant="orange" size="sm">Negativado no Serasa</Badge>
                       )}
 
                       {item.status === "ATRASADA" && (
