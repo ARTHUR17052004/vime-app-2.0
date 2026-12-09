@@ -8,6 +8,7 @@ import {
   Pencil,
   Trash2,
   Zap,
+  Lock,
 } from "lucide-react";
 
 import { useRouter } from "next/navigation";
@@ -26,6 +27,7 @@ export default function KitnetActionsMenu({
   const podeEditar = usePermissao("kitnets.editar");
   const podeExcluir = usePermissao("kitnets.excluir");
   const podeVerEnergia = usePermissao("disjuntores.visualizar");
+  const podeVerFechadura = usePermissao("fechaduras.visualizar");
 
   const [open, setOpen] = useState(false);
 
@@ -149,6 +151,22 @@ export default function KitnetActionsMenu({
 
               router.push(
                 `/kitnets/${kitnet.id}/energia`
+              );
+
+              setOpen(false);
+
+            }}
+          />
+        )}
+
+        {podeVerFechadura && (
+          <MenuButton
+            icon={<Lock size={17} />}
+            label="Fechadura"
+            onClick={() => {
+
+              router.push(
+                `/kitnets/${kitnet.id}/fechadura`
               );
 
               setOpen(false);

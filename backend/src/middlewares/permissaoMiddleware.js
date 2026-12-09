@@ -791,7 +791,61 @@ const exigirConfirmacaoDestrancarFechadura = async (req, res, next) => {
 
 };
 
+// Excluir uma digital/senha/cartão cadastrado na fechadura é
+// irreversível pelo sistema (cadastrar de novo exige ir até o teclado/
+// leitor físico) -- mesma categoria de "ação sensível" das outras
+// exclusões (regra do usuário: toda ação sensível pede senha).
+const exigirConfirmacaoExcluirCredencialFechadura = async (req, res, next) => {
+
+  try {
+
+    const permitido = await temPermissao(req.usuario, "fechaduras.controlar");
+
+    if (!permitido) {
+      return res.status(403).json({
+        success: false,
+        message: "Você não tem permissão para controlar fechaduras.",
+      });
+    }
+
+    if (!req.body?.senhaConfirmacao) {
+      return res.status(400).json({
+        success: false,
+        message: "Digite sua senha para confirmar a exclusão.",
+      });
+    }
+
+    const usuario = await prisma.usuario.findUnique({
+      where: { id: req.usuario.id },
+    });
+
+    const senhaValida =
+      usuario && (await bcrypt.compare(req.body.senhaConfirmacao, usuario.senha));
+
+    if (!senhaValida) {
+      return res.status(403).json({
+        success: false,
+        message: "Senha incorreta.",
+      });
+    }
+
+    return next();
+
+  } catch (error) {
+
+    console.error(error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Erro ao verificar a exclusão.",
+    });
+
+  }
+
+};
+
 module.exports.exigirConfirmacaoDesligarDisjuntor = exigirConfirmacaoDesligarDisjuntor;
 module.exports.exigirConfirmacaoDestrancarFechadura = exigirConfirmacaoDestrancarFechadura;
+module.exports.exigirConfirmacaoExcluirCredencialFechadura = exigirConfirmacaoExcluirCredencialFechadura;
 module.exports.MOTIVOS_TERMINO_ANTECIPADO = MOTIVOS_TERMINO_ANTECIPADO;
 module.exports.MOTIVO_FIM_NORMAL = MOTIVO_FIM_NORMAL;

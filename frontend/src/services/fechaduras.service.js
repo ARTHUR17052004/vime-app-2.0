@@ -1,6 +1,10 @@
 import { api } from "./api";
 
 export const FechaduraService = {
+  statusKitnet(kitnetId) {
+    return api(`/fechaduras/kitnets/${kitnetId}`);
+  },
+
   status(deviceId) {
     return api(`/fechaduras/${deviceId}/status`);
   },
@@ -15,6 +19,17 @@ export const FechaduraService = {
     return api(`/fechaduras/${deviceId}/destrancar`, {
       method: "POST",
       body: JSON.stringify({ senhaConfirmacao }),
+    });
+  },
+
+  credenciais(deviceId) {
+    return api(`/fechaduras/${deviceId}/credenciais`);
+  },
+
+  excluirCredencial(deviceId, { userId, tipo, unlockSn, senhaConfirmacao }) {
+    return api(`/fechaduras/${deviceId}/credenciais`, {
+      method: "DELETE",
+      body: JSON.stringify({ userId, tipo, unlockSn, senhaConfirmacao }),
     });
   },
 };

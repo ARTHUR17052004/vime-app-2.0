@@ -9,6 +9,11 @@ const permissaoMiddleware = require("../middlewares/permissaoMiddleware");
 
 router.use(authMiddleware);
 
+// Status da fechadura de UMA kitnet específica (acha o Device ID
+// sozinho) -- usado pelo atalho "Fechadura" no menu da kitnet, mesmo
+// padrão de /energia/kitnets/:kitnetId.
+router.get("/kitnets/:kitnetId", permissaoMiddleware("fechaduras.visualizar"), fechaduraController.statusDaKitnet);
+
 router.get("/:deviceId/info", permissaoMiddleware("fechaduras.visualizar"), fechaduraController.info);
 
 router.get("/:deviceId/status", permissaoMiddleware("fechaduras.visualizar"), fechaduraController.status);
@@ -21,5 +26,16 @@ router.post("/:deviceId/trancar", permissaoMiddleware("fechaduras.controlar"), f
 // verdade a quem não mora lá -- mesma categoria do "desligar" do
 // disjuntor, ver exigirConfirmacaoDestrancarFechadura no middleware).
 router.post("/:deviceId/destrancar", permissaoMiddleware.exigirConfirmacaoDestrancarFechadura, fechaduraController.destrancar);
+
+// Gerenciador de digitais/senhas/cartões cadastrados na fechadura --
+// listar só pede permissão de visualizar, excluir pede senha (ver
+// exigirConfirmacaoExcluirCredencialFechadura no middleware).
+router.get("/:deviceId/credenciais", permissaoMiddleware("fechaduras.visualizar"), fechaduraController.credenciais);
+
+router.delete(
+  "/:deviceId/credenciais",
+  permissaoMiddleware.exigirConfirmacaoExcluirCredencialFechadura,
+  fechaduraController.excluirCredencial
+);
 
 module.exports = router;

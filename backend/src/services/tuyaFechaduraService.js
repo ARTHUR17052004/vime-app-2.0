@@ -119,9 +119,103 @@ const trancar = async (deviceId) => {
 
 };
 
+// Gerenciador de credenciais (digitais/senhas/cartões) -- pedido do
+// usuário em 09/12/2026. Testado ao vivo contra o device real:
+//   - CRIAR senha temporária pela API (POST .../door-lock/temp-password)
+//     NÃO funciona nesse modelo de fechadura -- a Tuya recusa com
+//     "param is illegal" mesmo com a criptografia (AES-128-ECB via
+//     ticket_key) feita certinho, e até com corpo propositalmente
+//     quebrado dá a MESMA mensagem genérica, o que descarta erro de
+//     parâmetro -- é limitação do modelo/firmware (recurso só existe
+//     nas fechaduras linha "aluguel" da Tuya). Cadastro de digital/
+//     senha continua precisando ser feito no teclado/leitor físico.
+//   - LISTAR (GET .../smart-lock/devices/{id}/users) funciona.
+//   - EXCLUIR funciona, mas não pelo endpoint "oficial" documentado
+//     (.../door-lock/user-types/.../keys/... sempre devolveu "param is
+//     illegal", testado com vários formatos) -- o que funcionou de
+//     verdade foi POST .../opmodes/actions/cancel-allocate com
+//     { user_id, unlock_list: [{ code, unlock_sn }] } (campo é "code",
+//     não "dp_code" -- testado com um unlock_sn inexistente, que
+//     devolveu "door lock record does not exist", confirmando o
+//     formato certo).
+const TIPO_PARA_CODIGO = {
+  fingerprint: "unlock_fingerprint",
+  password: "unlock_password",
+  card: "unlock_card",
+};
+
+const CODIGO_PARA_TIPO = {
+  unlock_fingerprint: "fingerprint",
+  unlock_password: "password",
+  unlock_card: "card",
+};
+
+// Achata a resposta da Tuya (por usuário, com unlock_detail por tipo)
+// numa lista simples de credenciais -- um item por digital/senha/cartão
+// cadastrado, já com o que a tela precisa pra exibir e pra excluir.
+const listarCredenciais = async (deviceId) => {
+
+  const result = await chamar({
+    method: "GET",
+    path: `/v1.0/smart-lock/devices/${deviceId}/users`,
+    query: {
+      codes: "unlock_fingerprint,unlock_password,unlock_card",
+      page_no: 1,
+      page_size: 50,
+    },
+  });
+
+  const credenciais = [];
+
+  for (const usuario of result?.records || result?.list || result || []) {
+    for (const detalhe of usuario.unlock_detail || []) {
+      const tipo = CODIGO_PARA_TIPO[detalhe.dp_code];
+      if (!tipo) continue;
+      for (const item of detalhe.unlock_list || []) {
+        credenciais.push({
+          tipo,
+          nome: item.unlock_name || null,
+          unlockSn: item.unlock_sn,
+          userId: usuario.user_id,
+          userType: usuario.user_type,
+          nomeUsuario: usuario.nick_name || null,
+          admin: !!item.admin,
+        });
+      }
+    }
+  }
+
+  return credenciais;
+
+};
+
+// Exclui UMA credencial (digital/senha/cartão) específica. `tipo` é
+// "fingerprint" | "password" | "card" -- mesmos valores que
+// listarCredenciais devolve, pra tela só repassar o que recebeu.
+const excluirCredencial = async (deviceId, { userId, tipo, unlockSn }) => {
+
+  const codigo = TIPO_PARA_CODIGO[tipo];
+
+  if (!codigo) {
+    throw new Error(`Tipo de credencial desconhecido: ${tipo}.`);
+  }
+
+  return chamar({
+    method: "POST",
+    path: `/v1.0/smart-lock/devices/${deviceId}/opmodes/actions/cancel-allocate`,
+    body: {
+      user_id: userId,
+      unlock_list: [{ code: codigo, unlock_sn: unlockSn }],
+    },
+  });
+
+};
+
 module.exports = {
   obterInfo,
   obterStatus,
   destrancar,
   trancar,
+  listarCredenciais,
+  excluirCredencial,
 };
