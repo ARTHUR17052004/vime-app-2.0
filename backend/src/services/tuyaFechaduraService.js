@@ -154,18 +154,57 @@ const CODIGO_PARA_TIPO = {
 // numa lista simples de credenciais -- um item por digital/senha/cartão
 // cadastrado, já com o que a tela precisa pra exibir e pra excluir.
 //
-// Descoberta em 09/12/2026: GET .../smart-lock/devices/{id}/users só
-// devolve o usuário "dono" da conta Tuya linkada (user_type 50, "home
-// member") -- uma senha cadastrada direto no teclado pra OUTRA pessoa
-// (ex.: "Jeferson", testado ao vivo) ganha um user_id de verdade
-// (não "0", esse aqui é só pros casos sem NENHUM id) mas com
-// user_type 30 ("temporário"), que esse endpoint simplesmente não
-// lista -- embora seja perfeitamente gerenciável (excluir, bloquear)
-// pelos outros endpoints. Por isso completamos aqui com quem aparece
-// no histórico de acessos mas não veio nessa lista: o próprio evento
-// já traz tipo/nome/userId, e o `status.value` do open-log É o
-// unlock_sn (confirmado comparando com o unlock_sn real de "Dedo10"/
-// "Senha1" que SÓ esse endpoint devolve).
+// Descoberta em 09/12/2026, PARTE 1: GET .../smart-lock/devices/{id}/users
+// só devolve o usuário "dono" da conta Tuya linkada (user_type 50,
+// "home member") -- uma senha cadastrada direto no teclado pra OUTRA
+// pessoa (ex.: "Jeferson", testado ao vivo) ganha um user_id de
+// verdade (não "0", esse aqui é só pros casos sem NENHUM id) mas com
+// user_type 30 ("temporário"), que esse endpoint não lista. Por isso
+// completamos aqui com quem aparece no histórico de acessos mas não
+// veio nessa lista: o próprio evento já traz tipo/nome/userId, e o
+// `status.value` do open-log É o unlock_sn.
+//
+// Descoberta em 09/12/2026, PARTE 2 (depois de testar excluir/bloquear
+// ao vivo contra a senha do Jeferson): ter um user_id "de verdade" no
+// histórico NÃO significa que dá pra gerenciar essa credencial --
+// cancel-allocate (excluir) devolveu "door lock record does not
+// exist" pra ela, e olhando com calma, nem toda credencial do PRÓPRIO
+// admin está nesse estado "vivo" na nuvem (ex.: "Senha1" também não
+// aparece em unlock_detail nem em opmodes/{user_id}, só "Dedo10"
+// aparece) -- ou seja, a Tuya só rastreia de verdade ALGUMAS
+// credenciais por fechadura (parece ser só a mais recente por tipo),
+// o resto existe fisicamente no teclado mas é invisível/não-gerenciável
+// pra API, mesmo tendo um user_id válido. O único jeito confiável de
+// saber se dá pra excluir/bloquear é perguntar pra
+// GET .../opmodes/{user_id} se aquele dp_code+unlock_sn específico
+// ainda aparece lá -- só então marca gerenciavel:true.
+const opmodeEstaAtivo = async (deviceId, userId, tipo, unlockSn) => {
+
+  try {
+
+    const detalhe = await chamar({
+      method: "GET",
+      path: `/v1.0/smart-lock/devices/${deviceId}/opmodes/${userId}`,
+      query: {
+        codes: "unlock_fingerprint,unlock_password,unlock_card",
+        unlock_name: "",
+        page_no: 1,
+        page_size: 50,
+      },
+    });
+
+    return (detalhe?.records || []).some(
+      (registro) => CODIGO_PARA_TIPO[registro.dp_code] === tipo && Number(registro.unlock_sn) === Number(unlockSn)
+    );
+
+  } catch {
+
+    return false;
+
+  }
+
+};
+
 const listarCredenciais = async (deviceId) => {
 
   const result = await chamar({
@@ -193,6 +232,7 @@ const listarCredenciais = async (deviceId) => {
           userType: usuario.user_type,
           nomeUsuario: usuario.nick_name || null,
           admin: !!item.admin,
+          gerenciavel: true, // veio direto do /users -- Tuya rastreia de verdade.
         });
       }
     }
@@ -201,6 +241,12 @@ const listarCredenciais = async (deviceId) => {
   const jaListados = new Set(credenciais.map((c) => `${c.userId}:${c.tipo}:${c.unlockSn}`));
 
   const acessos = await listarAcessos(deviceId, { dias: 90 }).catch(() => []);
+
+  // Candidatos vistos no histórico com um user_id de verdade mas que o
+  // /users não devolveu -- confere um por um contra opmodes/{user_id}
+  // antes de prometer que dá pra excluir/bloquear (ver descoberta
+  // PARTE 2 acima).
+  const candidatosPorUsuario = new Map();
 
   for (const evento of acessos) {
 
@@ -213,16 +259,28 @@ const listarCredenciais = async (deviceId) => {
     if (jaListados.has(chave)) continue;
     jaListados.add(chave);
 
-    credenciais.push({
-      tipo,
-      nome: evento.nome,
-      unlockSn: evento.unlockSn,
-      userId: evento.userId,
-      userType: null,
-      nomeUsuario: null,
-      admin: false,
-    });
+    if (!candidatosPorUsuario.has(evento.userId)) candidatosPorUsuario.set(evento.userId, []);
+    candidatosPorUsuario.get(evento.userId).push({ tipo, unlockSn: evento.unlockSn, nome: evento.nome });
 
+  }
+
+  for (const [userId, itens] of candidatosPorUsuario) {
+    for (const item of itens) {
+
+      const gerenciavel = await opmodeEstaAtivo(deviceId, userId, item.tipo, item.unlockSn);
+
+      credenciais.push({
+        tipo: item.tipo,
+        nome: item.nome,
+        unlockSn: item.unlockSn,
+        userId,
+        userType: null,
+        nomeUsuario: null,
+        admin: false,
+        gerenciavel,
+      });
+
+    }
   }
 
   return credenciais;

@@ -173,7 +173,9 @@ const credenciais = async (req, res) => {
     const flag = flags.get(`${credencial.tipo}:${credencial.userId}:${credencial.unlockSn}`);
     return {
       ...credencial,
-      gerenciavel: true,
+      // gerenciavel já vem calculado do service (ver opmodeEstaAtivo em
+      // tuyaFechaduraService) -- um user_id "de verdade" no histórico
+      // NÃO garante que a Tuya ainda rastreia essa credencial específica.
       ehAdmin: flag?.ehAdmin || false,
       bloqueado: flag?.bloqueado || false,
     };
@@ -211,12 +213,35 @@ const credenciais = async (req, res) => {
 
 };
 
+// A Tuya só rastreia "ao vivo" algumas credenciais por fechadura (ver
+// comentário em tuyaFechaduraService.listarCredenciais) -- a tela já
+// esconde excluir/bloquear pra quem não tá nesse estado, mas isso é
+// defesa de verdade pra corrida (ex.: a credencial saiu do radar da
+// Tuya entre a tela carregar e o clique) em vez do erro cru dela.
+const mensagemAmigavelTuya = (erro) => {
+
+  if (/door lock record does not exist/i.test(erro.message)) {
+    return "Essa credencial não está mais rastreada pela nuvem da Tuya (comum em digitais/senhas cadastradas direto no teclado) -- não dá pra excluir/bloquear por aqui, só indo até o teclado/leitor físico.";
+  }
+
+  return erro.message;
+
+};
+
 const excluirCredencial = async (req, res) => {
 
   // Senha/permissão já conferidas pelo exigirConfirmacaoExcluirCredencialFechadura.
   const { userId, tipo, unlockSn } = req.body;
 
-  await tuyaFechaduraService.excluirCredencial(req.params.deviceId, { userId, tipo, unlockSn });
+  try {
+
+    await tuyaFechaduraService.excluirCredencial(req.params.deviceId, { userId, tipo, unlockSn });
+
+  } catch (erro) {
+
+    return res.status(409).json({ success: false, message: mensagemAmigavelTuya(erro) });
+
+  }
 
   await prisma.fechaduraCredencial.deleteMany({
     where: { deviceId: req.params.deviceId, tipo, userId, unlockSn },
@@ -273,7 +298,15 @@ const alterarBloqueioUsuario = async (req, res) => {
   const { userId, tipo, unlockSn, bloqueado } = req.body;
   const deviceId = req.params.deviceId;
 
-  await tuyaFechaduraService.definirBloqueioUsuario(deviceId, userId, !!bloqueado);
+  try {
+
+    await tuyaFechaduraService.definirBloqueioUsuario(deviceId, userId, !!bloqueado);
+
+  } catch (erro) {
+
+    return res.status(409).json({ success: false, message: mensagemAmigavelTuya(erro) });
+
+  }
 
   await prisma.fechaduraCredencial.upsert({
     where: { deviceId_tipo_userId_unlockSn: { deviceId, tipo, userId, unlockSn } },
