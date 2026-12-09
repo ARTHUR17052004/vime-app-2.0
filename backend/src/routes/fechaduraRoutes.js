@@ -56,4 +56,14 @@ router.patch(
 // tela da kitnet.
 router.get("/:deviceId/acessos", permissaoMiddleware("fechaduras.visualizar"), fechaduraController.acessos);
 
+// Bloquear/liberar o acesso de um usuário (digital/senha de inquilino)
+// sem excluir a credencial -- bloquear só pede permissão (reversível,
+// seguro), liberar pede senha (dá acesso físico de volta, ver
+// exigirConfirmacaoLiberarCredencialFechadura no middleware).
+router.patch(
+  "/:deviceId/credenciais/bloqueio",
+  permissaoMiddleware.exigirConfirmacaoLiberarCredencialFechadura,
+  fechaduraController.alterarBloqueioUsuario
+);
+
 module.exports = router;

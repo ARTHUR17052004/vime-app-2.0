@@ -20,6 +20,8 @@ import {
   Users,
   EyeOff,
   Eye,
+  ShieldX,
+  ShieldCheck,
 } from "lucide-react";
 
 import MainLayout from "../../../components/layout/MainLayout";
@@ -31,6 +33,7 @@ import SemPermissao from "../../../components/ui/SemPermissao";
 
 import DestrancarFechaduraModal from "../../../components/fechaduras/DestrancarFechaduraModal";
 import ExcluirCredencialFechaduraModal from "../../../components/fechaduras/ExcluirCredencialFechaduraModal";
+import LiberarCredencialFechaduraModal from "../../../components/fechaduras/LiberarCredencialFechaduraModal";
 
 import { FechaduraService } from "../../../../services/fechaduras.service";
 import { usePermissao } from "../../../../hooks/usePermissao";
@@ -60,6 +63,7 @@ export default function KitnetFechaduraPage() {
   const [carregandoCredenciais, setCarregandoCredenciais] = useState(false);
   const [erroCredenciais, setErroCredenciais] = useState("");
   const [credencialParaExcluir, setCredencialParaExcluir] = useState(null);
+  const [credencialParaLiberar, setCredencialParaLiberar] = useState(null);
   const [mostrarAdmin, setMostrarAdmin] = useState(false);
 
   const [acessos, setAcessos] = useState(null);
@@ -180,6 +184,36 @@ export default function KitnetFechaduraPage() {
       tipo: credencial.tipo,
       unlockSn: credencial.unlockSn,
       ehAdmin: !credencial.ehAdmin,
+    });
+
+    await carregarCredenciais(status.fechaduraDeviceId);
+
+  };
+
+  // Bloquear é a direção segura (só tira o acesso, sem senha -- mesma
+  // lógica do "ligar" do disjuntor). Liberar passa pelo modal de senha
+  // (LiberarCredencialFechaduraModal).
+  const bloquearCredencial = async (credencial) => {
+
+    await FechaduraService.alterarBloqueioCredencial(status.fechaduraDeviceId, {
+      userId: credencial.userId,
+      tipo: credencial.tipo,
+      unlockSn: credencial.unlockSn,
+      bloqueado: true,
+    });
+
+    await carregarCredenciais(status.fechaduraDeviceId);
+
+  };
+
+  const liberarCredencial = async (senhaConfirmacao) => {
+
+    await FechaduraService.alterarBloqueioCredencial(status.fechaduraDeviceId, {
+      userId: credencialParaLiberar.userId,
+      tipo: credencialParaLiberar.tipo,
+      unlockSn: credencialParaLiberar.unlockSn,
+      bloqueado: false,
+      senhaConfirmacao,
     });
 
     await carregarCredenciais(status.fechaduraDeviceId);
@@ -540,6 +574,8 @@ export default function KitnetFechaduraPage() {
                           podeControlar={podeControlar}
                           onExcluir={() => setCredencialParaExcluir(credencial)}
                           onAlternarAdmin={() => alternarAdmin(credencial)}
+                          onBloquear={() => bloquearCredencial(credencial)}
+                          onLiberar={() => setCredencialParaLiberar(credencial)}
                         />
                       ))}
                     </ul>
@@ -565,6 +601,13 @@ export default function KitnetFechaduraPage() {
             credencial={credencialParaExcluir}
             onClose={() => setCredencialParaExcluir(null)}
             onConfirmar={excluirCredencial}
+          />
+
+          <LiberarCredencialFechaduraModal
+            isOpen={!!credencialParaLiberar}
+            credencial={credencialParaLiberar}
+            onClose={() => setCredencialParaLiberar(null)}
+            onConfirmar={liberarCredencial}
           />
 
         </PageContainer>
@@ -612,14 +655,14 @@ const TIPO_INFO = {
   card: { label: "Cartão", icon: <CreditCard size={18} /> },
 };
 
-function LinhaCredencial({ credencial, podeControlar, onExcluir, onAlternarAdmin }) {
+function LinhaCredencial({ credencial, podeControlar, onExcluir, onAlternarAdmin, onBloquear, onLiberar }) {
 
   const info = TIPO_INFO[credencial.tipo] || { label: credencial.tipo, icon: <KeyRound size={18} /> };
 
   return (
     <li className="flex items-center gap-4 px-6 py-4 border-b border-[var(--border-token)] last:border-b-0">
 
-      <div className="text-emerald-400 shrink-0">
+      <div className={`shrink-0 ${credencial.bloqueado ? "text-[var(--text-faint)]" : "text-emerald-400"}`}>
         {info.icon}
       </div>
 
@@ -629,6 +672,11 @@ function LinhaCredencial({ credencial, podeControlar, onExcluir, onAlternarAdmin
           {credencial.ehAdmin && (
             <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 text-emerald-400 px-2 py-0.5 text-[10px] font-semibold">
               Admin
+            </span>
+          )}
+          {credencial.bloqueado && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-red-500/15 text-red-400 px-2 py-0.5 text-[10px] font-semibold">
+              Bloqueado
             </span>
           )}
           {!credencial.gerenciavel && (
@@ -645,6 +693,26 @@ function LinhaCredencial({ credencial, podeControlar, onExcluir, onAlternarAdmin
 
       {podeControlar && credencial.gerenciavel && (
         <>
+          {credencial.bloqueado ? (
+            <button
+              type="button"
+              onClick={onLiberar}
+              className="shrink-0 p-2 rounded-xl text-amber-400 hover:bg-amber-500/10"
+              title="Liberar acesso"
+            >
+              <ShieldCheck size={17} />
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={onBloquear}
+              className="shrink-0 p-2 rounded-xl text-[var(--text-faint)] hover:bg-[var(--surface-2)] hover:text-[var(--text-muted)]"
+              title="Bloquear acesso"
+            >
+              <ShieldX size={17} />
+            </button>
+          )}
+
           <button
             type="button"
             onClick={onAlternarAdmin}

@@ -1642,6 +1642,7 @@ model FechaduraCredencial {
   userId    String // user_id da Tuya (dono da credencial no lado deles)
   unlockSn  Int // unlock_sn da Tuya (identifica a credencial em si)
   ehAdmin   Boolean  @default(false)
+  bloqueado Boolean  @default(false)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

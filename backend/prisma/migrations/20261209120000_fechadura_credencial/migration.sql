@@ -6,6 +6,7 @@ CREATE TABLE "FechaduraCredencial" (
     "userId" TEXT NOT NULL,
     "unlockSn" INTEGER NOT NULL,
     "ehAdmin" BOOLEAN NOT NULL DEFAULT false,
+    "bloqueado" BOOLEAN NOT NULL DEFAULT false,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
 

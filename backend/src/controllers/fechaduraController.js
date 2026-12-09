@@ -146,7 +146,7 @@ const carregarFlagsAdmin = async (deviceId) => {
 
   const mapa = new Map();
   for (const flag of flags) {
-    mapa.set(`${flag.tipo}:${flag.userId}:${flag.unlockSn}`, flag.ehAdmin);
+    mapa.set(`${flag.tipo}:${flag.userId}:${flag.unlockSn}`, flag);
   }
 
   return mapa;
@@ -169,11 +169,15 @@ const credenciais = async (req, res) => {
     carregarFlagsAdmin(deviceId),
   ]);
 
-  const dados = reais.map((credencial) => ({
-    ...credencial,
-    gerenciavel: true,
-    ehAdmin: flags.get(`${credencial.tipo}:${credencial.userId}:${credencial.unlockSn}`) || false,
-  }));
+  const dados = reais.map((credencial) => {
+    const flag = flags.get(`${credencial.tipo}:${credencial.userId}:${credencial.unlockSn}`);
+    return {
+      ...credencial,
+      gerenciavel: true,
+      ehAdmin: flag?.ehAdmin || false,
+      bloqueado: flag?.bloqueado || false,
+    };
+  });
 
   const jaListados = new Set(dados.map((c) => `${c.tipo}:${c.nome}`));
 
@@ -197,6 +201,7 @@ const credenciais = async (req, res) => {
       nomeUsuario: null,
       admin: false,
       ehAdmin: false,
+      bloqueado: false,
       gerenciavel: false,
     });
 
@@ -256,6 +261,33 @@ const acessos = async (req, res) => {
 
 };
 
+// Bloquear = tira o acesso daquele usuário sem excluir a digital/senha
+// (dá pra liberar de volta depois); liberar = exige senha, é a direção
+// sensível. Senha/permissão já conferidas pelo
+// exigirConfirmacaoLiberarCredencialFechadura. O "bloqueado" em si é
+// um schedule por usuário na Tuya (não tem como consultar de volta
+// fácil), por isso guarda o estado também no banco (mesma tabela do
+// ehAdmin) só pra pintar o botão certo na tela.
+const alterarBloqueioUsuario = async (req, res) => {
+
+  const { userId, tipo, unlockSn, bloqueado } = req.body;
+  const deviceId = req.params.deviceId;
+
+  await tuyaFechaduraService.definirBloqueioUsuario(deviceId, userId, !!bloqueado);
+
+  await prisma.fechaduraCredencial.upsert({
+    where: { deviceId_tipo_userId_unlockSn: { deviceId, tipo, userId, unlockSn } },
+    update: { bloqueado: !!bloqueado },
+    create: { deviceId, tipo, userId, unlockSn, bloqueado: !!bloqueado },
+  });
+
+  return res.status(200).json({
+    success: true,
+    message: bloqueado ? "Acesso bloqueado." : "Acesso liberado.",
+  });
+
+};
+
 module.exports = {
   listarRede,
   statusDaKitnet,
@@ -267,4 +299,5 @@ module.exports = {
   excluirCredencial,
   marcarAdmin,
   acessos,
+  alterarBloqueioUsuario,
 };

@@ -844,8 +844,69 @@ const exigirConfirmacaoExcluirCredencialFechadura = async (req, res, next) => {
 
 };
 
+// Bloquear o acesso de um usuário da fechadura é reversível e seguro
+// (tipo "desligar"/"trancar" -- tirar o acesso de alguém nunca é
+// perigoso), só a permissão basta. LIBERAR de volta é que dá acesso
+// físico de verdade pra essa pessoa de novo -- mesma categoria de
+// "destrancar"/"ligar o disjuntor", exige senha (regra do usuário:
+// toda ação sensível pede senha).
+const exigirConfirmacaoLiberarCredencialFechadura = async (req, res, next) => {
+
+  try {
+
+    const permitido = await temPermissao(req.usuario, "fechaduras.controlar");
+
+    if (!permitido) {
+      return res.status(403).json({
+        success: false,
+        message: "Você não tem permissão para controlar fechaduras.",
+      });
+    }
+
+    // Bloquear não precisa de senha -- só liberar (ver comentário acima).
+    if (req.body?.bloqueado === true) {
+      return next();
+    }
+
+    if (!req.body?.senhaConfirmacao) {
+      return res.status(400).json({
+        success: false,
+        message: "Digite sua senha para confirmar a liberação do acesso.",
+      });
+    }
+
+    const usuario = await prisma.usuario.findUnique({
+      where: { id: req.usuario.id },
+    });
+
+    const senhaValida =
+      usuario && (await bcrypt.compare(req.body.senhaConfirmacao, usuario.senha));
+
+    if (!senhaValida) {
+      return res.status(403).json({
+        success: false,
+        message: "Senha incorreta.",
+      });
+    }
+
+    return next();
+
+  } catch (error) {
+
+    console.error(error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Erro ao verificar a liberação de acesso.",
+    });
+
+  }
+
+};
+
 module.exports.exigirConfirmacaoDesligarDisjuntor = exigirConfirmacaoDesligarDisjuntor;
 module.exports.exigirConfirmacaoDestrancarFechadura = exigirConfirmacaoDestrancarFechadura;
 module.exports.exigirConfirmacaoExcluirCredencialFechadura = exigirConfirmacaoExcluirCredencialFechadura;
+module.exports.exigirConfirmacaoLiberarCredencialFechadura = exigirConfirmacaoLiberarCredencialFechadura;
 module.exports.MOTIVOS_TERMINO_ANTECIPADO = MOTIVOS_TERMINO_ANTECIPADO;
 module.exports.MOTIVO_FIM_NORMAL = MOTIVO_FIM_NORMAL;

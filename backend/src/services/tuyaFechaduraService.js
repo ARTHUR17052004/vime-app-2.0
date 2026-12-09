@@ -153,6 +153,19 @@ const CODIGO_PARA_TIPO = {
 // Achata a resposta da Tuya (por usuário, com unlock_detail por tipo)
 // numa lista simples de credenciais -- um item por digital/senha/cartão
 // cadastrado, já com o que a tela precisa pra exibir e pra excluir.
+//
+// Descoberta em 09/12/2026: GET .../smart-lock/devices/{id}/users só
+// devolve o usuário "dono" da conta Tuya linkada (user_type 50, "home
+// member") -- uma senha cadastrada direto no teclado pra OUTRA pessoa
+// (ex.: "Jeferson", testado ao vivo) ganha um user_id de verdade
+// (não "0", esse aqui é só pros casos sem NENHUM id) mas com
+// user_type 30 ("temporário"), que esse endpoint simplesmente não
+// lista -- embora seja perfeitamente gerenciável (excluir, bloquear)
+// pelos outros endpoints. Por isso completamos aqui com quem aparece
+// no histórico de acessos mas não veio nessa lista: o próprio evento
+// já traz tipo/nome/userId, e o `status.value` do open-log É o
+// unlock_sn (confirmado comparando com o unlock_sn real de "Dedo10"/
+// "Senha1" que SÓ esse endpoint devolve).
 const listarCredenciais = async (deviceId) => {
 
   const result = await chamar({
@@ -185,6 +198,33 @@ const listarCredenciais = async (deviceId) => {
     }
   }
 
+  const jaListados = new Set(credenciais.map((c) => `${c.userId}:${c.tipo}:${c.unlockSn}`));
+
+  const acessos = await listarAcessos(deviceId, { dias: 90 }).catch(() => []);
+
+  for (const evento of acessos) {
+
+    if (evento.tipo !== "acesso" || !evento.userId || evento.userId === "0") continue;
+
+    const tipo = CODIGO_PARA_TIPO[evento.metodo];
+    if (!tipo || evento.unlockSn === null || evento.unlockSn === undefined) continue;
+
+    const chave = `${evento.userId}:${tipo}:${evento.unlockSn}`;
+    if (jaListados.has(chave)) continue;
+    jaListados.add(chave);
+
+    credenciais.push({
+      tipo,
+      nome: evento.nome,
+      unlockSn: evento.unlockSn,
+      userId: evento.userId,
+      userType: null,
+      nomeUsuario: null,
+      admin: false,
+    });
+
+  }
+
   return credenciais;
 
 };
@@ -207,6 +247,36 @@ const excluirCredencial = async (deviceId, { userId, tipo, unlockSn }) => {
       user_id: userId,
       unlock_list: [{ code: codigo, unlock_sn: unlockSn }],
     },
+  });
+
+};
+
+// Bloqueia/libera o ACESSO de um usuário (por user_id, não por
+// credencial individual -- mas como cada pessoa cadastrada direto no
+// teclado ganha o próprio user_id, na prática já bloqueia só aquela
+// pessoa, sem mexer no admin nem nos outros). Pedido do usuário em
+// 09/12/2026: "quero bloquear e liberar quando eu quiser". Diferente
+// de excluirCredencial (apaga de vez, exige recadastrar no teclado
+// físico pra voltar): aqui a credencial continua lá, só a janela de
+// validade muda -- testado ao vivo contra um usuário de teste real
+// ("Jeferson"): bloquear manda uma janela já expirada
+// (effective/expired_time no passado, permanent:false), liberar manda
+// de volta permanent:true. A Tuya aceita a chamada (success:true) nos
+// dois sentidos; o efeito físico de verdade (teclado recusar a senha)
+// precisa ser confirmado testando na fechadura, igual já fizemos com
+// trancar/destrancar.
+const definirBloqueioUsuario = async (deviceId, userId, bloqueado) => {
+
+  const agora = Math.floor(Date.now() / 1000);
+
+  const schedule = bloqueado
+    ? { permanent: false, effective_time: agora - 2000, expired_time: agora - 1000 }
+    : { permanent: true, effective_time: 0, expired_time: 0 };
+
+  return chamar({
+    method: "PUT",
+    path: `/v1.0/smart-lock/devices/${deviceId}/users/${userId}/schedule`,
+    body: { schedule },
   });
 
 };
@@ -247,11 +317,17 @@ const listarAcessos = async (deviceId, { dias = DIAS_PADRAO_ACESSOS } = {}) => {
   const eventos = [];
 
   for (const log of aberturas?.logs || []) {
+    // `status.value` nos destravamentos por digital/senha/cartão É o
+    // unlock_sn da credencial usada (confirmado comparando com o
+    // unlock_sn real de "Dedo10"/"Senha1") -- usado por listarCredenciais
+    // pra completar credenciais que não aparecem em GET .../users.
+    const unlockSnNumerico = Number(log.status?.value);
     eventos.push({
       tipo: "acesso",
       metodo: log.status?.code || null,
       nome: log.unlock_name || null,
       userId: log.user_id || null,
+      unlockSn: Number.isFinite(unlockSnNumerico) ? unlockSnNumerico : null,
       gerenciavel: log.user_id && log.user_id !== "0",
       quando: log.update_time ? new Date(log.update_time).toISOString() : null,
     });
@@ -283,5 +359,6 @@ module.exports = {
   trancar,
   listarCredenciais,
   excluirCredencial,
+  definirBloqueioUsuario,
   listarAcessos,
 };
