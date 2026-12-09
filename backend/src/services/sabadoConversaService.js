@@ -1,21 +1,18 @@
 const prisma = require("../config/prisma");
 
 /*
-  Histórico de conversas do "Pergunte ao VIME" -- compartilhado por
-  empresa, igual ao resto do sistema (ver escopoLocador.js): usuário de
-  uma empresa só (SH ou ARA) vê as conversas de todo mundo da própria
-  empresa, não só as que ele mesmo criou -- é um histórico de equipe, não
-  um caderno pessoal. Quem vê o sistema inteiro (Administrador/Gerência/
-  Operador sem locador escolhido) vê de todas as empresas. Excluir
-  continua só pra quem criou (ver excluirConversa) -- ver, todo mundo da
-  empresa; apagar, só o dono, pra ninguém sumir com a pergunta de outro.
+  Histórico de conversas do "Pergunte ao VIME" -- SEMPRE pessoal, nunca
+  compartilhado entre usuários (nem entre quem vê o sistema inteiro,
+  tipo Administrador): cada um só vê, abre e apaga as PRÓPRIAS
+  conversas. Antes era compartilhado por empresa (igual ao resto do
+  sistema, ver escopoLocador.js), mas o usuário reportou em 09/12/2026
+  ver no próprio histórico (como admin) uma conversa de outro usuário
+  (HEBERT) -- vazamento de dado privado entre contas, corrigido pra
+  nunca mais acontecer, não importa o cargo/permissão de quem está
+  logado.
 */
 
-// `usuario.locadorId` aqui já vem pronto do authMiddleware (locador fixo
-// do cadastro OU o "locador de trabalho" escolhido na tela, quando dá) --
-// mesma regra que qualquer outra lista do sistema já segue.
-const escopoLocadorConversa = (usuario) =>
-  usuario?.locadorId ? { locadorId: usuario.locadorId } : {};
+const escopoUsuarioConversa = (usuario) => ({ usuarioId: usuario.id });
 
 // Só as últimas N mensagens entram no prompt a cada pergunta nova --
 // controla custo/tamanho sem perder o contexto recente da conversa.
@@ -31,7 +28,7 @@ async function listarConversas(usuario, { busca } = {}) {
 
   return prisma.sabadoConversa.findMany({
     where: {
-      ...escopoLocadorConversa(usuario),
+      ...escopoUsuarioConversa(usuario),
       ...(busca ? { titulo: { contains: busca, mode: "insensitive" } } : {}),
     },
     orderBy: { updatedAt: "desc" },
@@ -42,7 +39,6 @@ async function listarConversas(usuario, { busca } = {}) {
       updatedAt: true,
       createdAt: true,
       usuarioId: true,
-      usuario: { select: { nome: true } },
     },
   });
 
@@ -51,7 +47,7 @@ async function listarConversas(usuario, { busca } = {}) {
 async function buscarConversa(usuario, id) {
 
   const conversa = await prisma.sabadoConversa.findFirst({
-    where: { id, ...escopoLocadorConversa(usuario) },
+    where: { id, ...escopoUsuarioConversa(usuario) },
     include: { mensagens: { orderBy: { createdAt: "asc" } } },
   });
 
@@ -66,7 +62,7 @@ async function obterOuCriarConversa(usuario, conversaId, primeiraMensagem) {
   if (conversaId) {
 
     const existente = await prisma.sabadoConversa.findFirst({
-      where: { id: conversaId, ...escopoLocadorConversa(usuario) },
+      where: { id: conversaId, ...escopoUsuarioConversa(usuario) },
     });
 
     if (!existente) throw new Error("Conversa não encontrada.");

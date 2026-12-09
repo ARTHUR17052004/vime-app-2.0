@@ -644,29 +644,24 @@ export default function AssistenteChat() {
                       <p className="text-[13px] font-medium text-[var(--text)] truncate">{c.titulo}</p>
                       <p className="text-[11px] text-[var(--text-faint)] mt-0.5">
                         {formatarQuando(c.updatedAt)}
-                        {c.usuarioId !== usuario?.id && c.usuario?.nome && (
-                          <> · {c.usuario.nome.split(" ")[0]}</>
-                        )}
                       </p>
                     </button>
 
-                    {c.usuarioId === usuario?.id && (
-                      <button
-                        onClick={() => excluirConversa(c.id)}
-                        disabled={excluindoId === c.id}
-                        title={confirmandoId === c.id ? "Clique de novo pra confirmar" : "Excluir conversa"}
-                        className={`
-                          shrink-0 mr-2 p-2 rounded-lg transition-colors
-                          ${confirmandoId === c.id
-                            ? "bg-red-500/20 text-red-400"
-                            : "text-[var(--text-faint)] hover:bg-red-500/10 hover:text-red-400"
-                          }
-                          disabled:opacity-50
-                        `}
-                      >
-                        <Trash2 size={15} />
-                      </button>
-                    )}
+                    <button
+                      onClick={() => excluirConversa(c.id)}
+                      disabled={excluindoId === c.id}
+                      title={confirmandoId === c.id ? "Clique de novo pra confirmar" : "Excluir conversa"}
+                      className={`
+                        shrink-0 mr-2 p-2 rounded-lg transition-colors
+                        ${confirmandoId === c.id
+                          ? "bg-red-500/20 text-red-400"
+                          : "text-[var(--text-faint)] hover:bg-red-500/10 hover:text-red-400"
+                        }
+                        disabled:opacity-50
+                      `}
+                    >
+                      <Trash2 size={15} />
+                    </button>
                   </div>
                 ))}
 
@@ -932,29 +927,24 @@ export default function AssistenteChat() {
                   <p className="text-sm font-medium text-[var(--text)] truncate">{c.titulo}</p>
                   <p className="text-xs text-[var(--text-faint)] mt-0.5">
                     {formatarQuando(c.updatedAt)}
-                    {c.usuarioId !== usuario?.id && c.usuario?.nome && (
-                      <> · {c.usuario.nome.split(" ")[0]}</>
-                    )}
                   </p>
                 </button>
 
-                {c.usuarioId === usuario?.id && (
-                  <button
-                    onClick={() => excluirConversa(c.id)}
-                    disabled={excluindoId === c.id}
-                    title={confirmandoId === c.id ? "Clique de novo pra confirmar" : "Excluir conversa"}
-                    className={`
-                      shrink-0 mr-2 p-1.5 rounded-lg transition-colors
-                      ${confirmandoId === c.id
-                        ? "bg-red-500/20 text-red-400"
-                        : "text-[var(--text-faint)] opacity-0 group-hover:opacity-100 hover:bg-red-500/10 hover:text-red-400"
-                      }
-                      disabled:opacity-50
-                    `}
-                  >
-                    <Trash2 size={14} />
-                  </button>
-                )}
+                <button
+                  onClick={() => excluirConversa(c.id)}
+                  disabled={excluindoId === c.id}
+                  title={confirmandoId === c.id ? "Clique de novo pra confirmar" : "Excluir conversa"}
+                  className={`
+                    shrink-0 mr-2 p-1.5 rounded-lg transition-colors
+                    ${confirmandoId === c.id
+                      ? "bg-red-500/20 text-red-400"
+                      : "text-[var(--text-faint)] opacity-0 group-hover:opacity-100 hover:bg-red-500/10 hover:text-red-400"
+                    }
+                    disabled:opacity-50
+                  `}
+                >
+                  <Trash2 size={14} />
+                </button>
               </div>
             ))}
 
