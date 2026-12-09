@@ -211,6 +211,71 @@ const excluirCredencial = async (deviceId, { userId, tipo, unlockSn }) => {
 
 };
 
+// Histórico de acessos -- pedido do usuário em 09/12/2026 ("o sistema
+// já disponibiliza essas informações, só quero que as traga pro
+// sistema"). Junta dois endpoints da Tuya num só feed, do mais recente
+// pro mais antigo:
+//   - open-logs: um evento por destravamento/tentativa (digital/senha/
+//     cartão/app/remoto), SEMPRE pede start_time/end_time (em ms).
+//   - alarm-logs: alarmes (ex.: "wrong_password", coação) -- não aceita
+//     intervalo de tempo, só paginação.
+// Testado ao vivo: aqui já apareceu digital usada (ex.: "Dedo10") com
+// user_id "0" e nick_name vazio -- são digitais cadastradas DIRETO no
+// leitor físico, sem nunca ter sido sincronizadas como "usuário" da
+// Tuya (por isso listarCredenciais não mostra elas: não tem user_id de
+// verdade pra gerenciar/excluir por aqui, só aparecem no histórico).
+const DIAS_PADRAO_ACESSOS = 30;
+
+const listarAcessos = async (deviceId, { dias = DIAS_PADRAO_ACESSOS } = {}) => {
+
+  const agora = Date.now();
+  const desde = agora - dias * 24 * 60 * 60 * 1000;
+
+  const [aberturas, alarmes] = await Promise.all([
+    chamar({
+      method: "GET",
+      path: `/v1.1/devices/${deviceId}/door-lock/open-logs`,
+      query: { page_no: 1, page_size: 50, start_time: desde, end_time: agora },
+    }).catch(() => ({ logs: [] })),
+    chamar({
+      method: "GET",
+      path: `/v1.1/devices/${deviceId}/door-lock/alarm-logs`,
+      query: { page_no: 1, page_size: 50 },
+    }).catch(() => ({ records: [] })),
+  ]);
+
+  const eventos = [];
+
+  for (const log of aberturas?.logs || []) {
+    eventos.push({
+      tipo: "acesso",
+      metodo: log.status?.code || null,
+      nome: log.unlock_name || null,
+      userId: log.user_id || null,
+      gerenciavel: log.user_id && log.user_id !== "0",
+      quando: log.update_time ? new Date(log.update_time).toISOString() : null,
+    });
+  }
+
+  for (const registro of alarmes?.records || []) {
+    const status = Array.isArray(registro.status) ? registro.status[0] : registro.status;
+    eventos.push({
+      tipo: "alarme",
+      metodo: status?.code || null,
+      valor: status?.value || null,
+      nome: null,
+      userId: null,
+      gerenciavel: false,
+      quando: registro.update_time ? new Date(registro.update_time).toISOString() : null,
+    });
+  }
+
+  eventos.sort((a, b) => new Date(b.quando) - new Date(a.quando));
+
+  return eventos;
+
+};
+
 module.exports = {
   obterInfo,
   obterStatus,
@@ -218,4 +283,5 @@ module.exports = {
   trancar,
   listarCredenciais,
   excluirCredencial,
+  listarAcessos,
 };

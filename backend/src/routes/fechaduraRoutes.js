@@ -42,4 +42,18 @@ router.delete(
   fechaduraController.excluirCredencial
 );
 
+// Marcar/desmarcar "isso é a senha/digital do administrador" -- só
+// esconde da aba Usuários, não mexe em nada físico, por isso só pede
+// permissão (sem senha, ver exigirConfirmacaoExcluirCredencialFechadura
+// acima pra comparar com uma ação de verdade sensível).
+router.patch(
+  "/:deviceId/credenciais/admin",
+  permissaoMiddleware("fechaduras.controlar"),
+  fechaduraController.marcarAdmin
+);
+
+// Histórico de acessos (destravamentos + alarmes) -- aba "Acessos" da
+// tela da kitnet.
+router.get("/:deviceId/acessos", permissaoMiddleware("fechaduras.visualizar"), fechaduraController.acessos);
+
 module.exports = router;

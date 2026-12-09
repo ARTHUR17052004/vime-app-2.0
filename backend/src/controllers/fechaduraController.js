@@ -130,9 +130,77 @@ const destrancar = async (req, res) => {
 
 };
 
+// Tuya não marca credenciais como "senha/digital do admin que instalou
+// a fechadura" -- só a VIME sabe disso (ver FechaduraCredencial no
+// schema). Carrega os flags salvos e devolve num Map fácil de cruzar
+// com a lista vinda da Tuya.
+const CODIGO_LOG_PARA_TIPO = {
+  unlock_fingerprint: "fingerprint",
+  unlock_password: "password",
+  unlock_card: "card",
+};
+
+const carregarFlagsAdmin = async (deviceId) => {
+
+  const flags = await prisma.fechaduraCredencial.findMany({ where: { deviceId } });
+
+  const mapa = new Map();
+  for (const flag of flags) {
+    mapa.set(`${flag.tipo}:${flag.userId}:${flag.unlockSn}`, flag.ehAdmin);
+  }
+
+  return mapa;
+
+};
+
+// Junta a lista "de verdade" (gerenciável, vinda de listarCredenciais)
+// com nomes vistos SÓ no histórico de acessos (digitais cadastradas
+// direto no leitor físico, sem nunca virar um "usuário" da Tuya --
+// sem user_id de verdade, não dá pra excluir por aqui, só informar que
+// existem). Marca ehAdmin usando o flag salvo no banco (ver
+// marcarAdmin) -- por padrão nada é admin até o usuário marcar.
 const credenciais = async (req, res) => {
 
-  const dados = await tuyaFechaduraService.listarCredenciais(req.params.deviceId);
+  const deviceId = req.params.deviceId;
+
+  const [reais, acessos, flags] = await Promise.all([
+    tuyaFechaduraService.listarCredenciais(deviceId),
+    tuyaFechaduraService.listarAcessos(deviceId, { dias: 90 }),
+    carregarFlagsAdmin(deviceId),
+  ]);
+
+  const dados = reais.map((credencial) => ({
+    ...credencial,
+    gerenciavel: true,
+    ehAdmin: flags.get(`${credencial.tipo}:${credencial.userId}:${credencial.unlockSn}`) || false,
+  }));
+
+  const jaListados = new Set(dados.map((c) => `${c.tipo}:${c.nome}`));
+
+  for (const evento of acessos) {
+
+    if (evento.gerenciavel || !evento.nome) continue;
+
+    const tipo = CODIGO_LOG_PARA_TIPO[evento.metodo];
+    if (!tipo) continue;
+
+    const chave = `${tipo}:${evento.nome}`;
+    if (jaListados.has(chave)) continue;
+    jaListados.add(chave);
+
+    dados.push({
+      tipo,
+      nome: evento.nome,
+      unlockSn: null,
+      userId: null,
+      userType: null,
+      nomeUsuario: null,
+      admin: false,
+      ehAdmin: false,
+      gerenciavel: false,
+    });
+
+  }
 
   return res.status(200).json({ success: true, data: dados });
 
@@ -145,7 +213,46 @@ const excluirCredencial = async (req, res) => {
 
   await tuyaFechaduraService.excluirCredencial(req.params.deviceId, { userId, tipo, unlockSn });
 
+  await prisma.fechaduraCredencial.deleteMany({
+    where: { deviceId: req.params.deviceId, tipo, userId, unlockSn },
+  });
+
   return res.status(200).json({ success: true, message: "Credencial excluída." });
+
+};
+
+// Marca/desmarca uma credencial como "essa é a senha/digital do
+// administrador" -- só esconde da aba Usuários (pedido do usuário em
+// 09/12/2026: "só que essa é a senha adm, eu quero as digitais e
+// acesso de usuario, não de adm"), não mexe em nada na Tuya.
+const marcarAdmin = async (req, res) => {
+
+  const { userId, tipo, unlockSn, ehAdmin } = req.body;
+
+  await prisma.fechaduraCredencial.upsert({
+    where: {
+      deviceId_tipo_userId_unlockSn: {
+        deviceId: req.params.deviceId,
+        tipo,
+        userId,
+        unlockSn,
+      },
+    },
+    update: { ehAdmin: !!ehAdmin },
+    create: { deviceId: req.params.deviceId, tipo, userId, unlockSn, ehAdmin: !!ehAdmin },
+  });
+
+  return res.status(200).json({ success: true });
+
+};
+
+const acessos = async (req, res) => {
+
+  const dados = await tuyaFechaduraService.listarAcessos(req.params.deviceId, {
+    dias: req.query.dias ? Number(req.query.dias) : undefined,
+  });
+
+  return res.status(200).json({ success: true, data: dados });
 
 };
 
@@ -158,4 +265,6 @@ module.exports = {
   destrancar,
   credenciais,
   excluirCredencial,
+  marcarAdmin,
+  acessos,
 };

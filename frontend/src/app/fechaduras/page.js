@@ -44,7 +44,6 @@ export default function FechadurasPage() {
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState("");
 
-  const [aba, setAba] = useState("fechaduras");
   const [search, setSearch] = useState("");
   const [filtrosAbertos, setFiltrosAbertos] = useState(false);
   const [residenciaSelecionada, setResidenciaSelecionada] = useState("");
@@ -163,163 +162,101 @@ export default function FechadurasPage() {
 
           </div>
 
-          <div
-            className="
-              flex flex-wrap gap-2
-              rounded-2xl
-              border border-[var(--border-token)]
-              bg-[var(--surface)]
-              p-1.5
-              mb-6
-            "
-          >
+          <div className="flex gap-3 mb-4">
 
-            {[
-              { id: "fechaduras", label: "Fechaduras" },
-              { id: "acessos", label: "Acessos" },
-              { id: "usuarios", label: "Usuários" },
-              { id: "automacao", label: "Automação" },
-            ].map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setAba(item.id)}
-                className={`
-                  flex-1
-                  min-w-[7rem]
-                  rounded-xl
-                  px-4 py-2.5
-                  text-sm font-semibold
-                  transition
-                  ${
-                    aba === item.id
-                      ? "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30"
-                      : "text-[var(--text-subtle)] hover:bg-[var(--surface-2)] border border-transparent"
-                  }
-                `}
-              >
-                {item.label}
-              </button>
-            ))}
+            <div className="relative flex-1">
+              <Search size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-[var(--text-faint)]" />
+              <SearchInput
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Buscar fechadura..."
+                className="pl-11"
+              />
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setFiltrosAbertos((v) => !v)}
+              className={`
+                shrink-0 p-3 rounded-xl border
+                ${filtrosAbertos
+                  ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-400"
+                  : "border-[var(--border-token)] text-[var(--text-muted)] hover:bg-[var(--surface-2)]"}
+              `}
+            >
+              <SlidersHorizontal size={18} />
+            </button>
 
           </div>
 
-          {aba === "fechaduras" ? (
+          {filtrosAbertos && (
 
-            <>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 rounded-2xl border border-[var(--border-token)] bg-[var(--surface)] p-5 mb-4">
 
-              <div className="flex gap-3 mb-4">
+              <div>
+                <label className="block text-xs text-[var(--text-faint)] mb-1.5">Residência</label>
+                <ResidenciaFiltro
+                  compact
+                  value={residenciaSelecionada}
+                  onChange={setResidenciaSelecionada}
+                />
+              </div>
 
-                <div className="relative flex-1">
-                  <Search size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-[var(--text-faint)]" />
-                  <SearchInput
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    placeholder="Buscar fechadura..."
-                    className="pl-11"
-                  />
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => setFiltrosAbertos((v) => !v)}
-                  className={`
-                    shrink-0 p-3 rounded-xl border
-                    ${filtrosAbertos
-                      ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-400"
-                      : "border-[var(--border-token)] text-[var(--text-muted)] hover:bg-[var(--surface-2)]"}
-                  `}
+              <div>
+                <label className="block text-xs text-[var(--text-faint)] mb-1.5">Status</label>
+                <select
+                  value={statusFiltro}
+                  onChange={(e) => setStatusFiltro(e.target.value)}
+                  className="w-full h-11 border border-[var(--border-token)] bg-[var(--surface-2)] text-[var(--text)] rounded-xl px-3 text-sm"
                 >
-                  <SlidersHorizontal size={18} />
-                </button>
-
+                  <option value="" className="bg-[#1b2430]">Todos os status</option>
+                  <option value="ONLINE" className="bg-[#1b2430]">Online</option>
+                  <option value="OFFLINE" className="bg-[#1b2430]">Offline</option>
+                  <option value="BATERIA_BAIXA" className="bg-[#1b2430]">Bateria baixa</option>
+                </select>
               </div>
 
-              {filtrosAbertos && (
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 rounded-2xl border border-[var(--border-token)] bg-[var(--surface)] p-5 mb-4">
-
-                  <div>
-                    <label className="block text-xs text-[var(--text-faint)] mb-1.5">Residência</label>
-                    <ResidenciaFiltro
-                      compact
-                      value={residenciaSelecionada}
-                      onChange={setResidenciaSelecionada}
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs text-[var(--text-faint)] mb-1.5">Status</label>
-                    <select
-                      value={statusFiltro}
-                      onChange={(e) => setStatusFiltro(e.target.value)}
-                      className="w-full h-11 border border-[var(--border-token)] bg-[var(--surface-2)] text-[var(--text)] rounded-xl px-3 text-sm"
-                    >
-                      <option value="" className="bg-[#1b2430]">Todos os status</option>
-                      <option value="ONLINE" className="bg-[#1b2430]">Online</option>
-                      <option value="OFFLINE" className="bg-[#1b2430]">Offline</option>
-                      <option value="BATERIA_BAIXA" className="bg-[#1b2430]">Bateria baixa</option>
-                    </select>
-                  </div>
-
-                </div>
-
-              )}
-
-              {erro && (
-                <div className="mb-4 rounded-2xl border border-red-500/30 bg-red-500/10 px-5 py-4 text-sm text-red-400">
-                  {erro}
-                </div>
-              )}
-
-              <div className="rounded-3xl border border-[var(--border-token)] bg-[var(--surface)] overflow-hidden">
-
-                {carregando && kitnets.length === 0 ? (
-
-                  <div className="px-6 py-16 text-center text-sm text-[var(--text-subtle)]">
-                    Carregando...
-                  </div>
-
-                ) : kitnetsFiltradas.length === 0 ? (
-
-                  <div className="px-6 py-16 text-center text-sm text-[var(--text-faint)]">
-                    {kitnets.length === 0
-                      ? "Nenhuma fechadura conectada ainda. Preencha o Device ID da Tuya na edição de uma kitnet pra ela aparecer aqui."
-                      : "Nenhuma fechadura encontrada com esses filtros."}
-                  </div>
-
-                ) : (
-
-                  <ul>
-                    {kitnetsFiltradas.map((kitnet) => (
-                      <LinhaFechadura
-                        key={kitnet.id}
-                        kitnet={kitnet}
-                        onClick={() => router.push(`/kitnets/${kitnet.id}/fechadura`)}
-                      />
-                    ))}
-                  </ul>
-
-                )}
-
-              </div>
-
-            </>
-
-          ) : (
-
-            <div className="rounded-3xl border border-[var(--border-token)] bg-[var(--surface)] px-6 py-16 text-center">
-              <p className="text-base font-semibold text-[var(--text)]">
-                {aba === "acessos" && "Histórico de acessos"}
-                {aba === "usuarios" && "Usuários cadastrados"}
-                {aba === "automacao" && "Automação"}
-              </p>
-              <p className="mt-2 text-sm text-[var(--text-subtle)]">
-                Em construção -- por enquanto, gerencie as digitais/senhas de cada fechadura pela tela da kitnet dela.
-              </p>
             </div>
 
           )}
+
+          {erro && (
+            <div className="mb-4 rounded-2xl border border-red-500/30 bg-red-500/10 px-5 py-4 text-sm text-red-400">
+              {erro}
+            </div>
+          )}
+
+          <div className="rounded-3xl border border-[var(--border-token)] bg-[var(--surface)] overflow-hidden">
+
+            {carregando && kitnets.length === 0 ? (
+
+              <div className="px-6 py-16 text-center text-sm text-[var(--text-subtle)]">
+                Carregando...
+              </div>
+
+            ) : kitnetsFiltradas.length === 0 ? (
+
+              <div className="px-6 py-16 text-center text-sm text-[var(--text-faint)]">
+                {kitnets.length === 0
+                  ? "Nenhuma fechadura conectada ainda. Preencha o Device ID da Tuya na edição de uma kitnet pra ela aparecer aqui."
+                  : "Nenhuma fechadura encontrada com esses filtros."}
+              </div>
+
+            ) : (
+
+              <ul>
+                {kitnetsFiltradas.map((kitnet) => (
+                  <LinhaFechadura
+                    key={kitnet.id}
+                    kitnet={kitnet}
+                    onClick={() => router.push(`/kitnets/${kitnet.id}/fechadura`)}
+                  />
+                ))}
+              </ul>
+
+            )}
+
+          </div>
 
         </PageContainer>
 

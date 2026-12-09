@@ -2,7 +2,25 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { Lock, Unlock, RefreshCw, BatteryMedium, DoorOpen, ShieldAlert, ArrowLeft, HelpCircle, Fingerprint, KeyRound, CreditCard, Trash2, ShieldCheck } from "lucide-react";
+import {
+  Lock,
+  Unlock,
+  RefreshCw,
+  BatteryMedium,
+  DoorOpen,
+  ShieldAlert,
+  ArrowLeft,
+  HelpCircle,
+  Fingerprint,
+  KeyRound,
+  CreditCard,
+  Trash2,
+  Smartphone,
+  History,
+  Users,
+  EyeOff,
+  Eye,
+} from "lucide-react";
 
 import MainLayout from "../../../components/layout/MainLayout";
 import Page from "../../../components/ui/Page";
@@ -19,7 +37,9 @@ import { usePermissao } from "../../../../hooks/usePermissao";
 
 // Mesma ideia de /kitnets/[id]/energia -- acha o Device ID sozinho (não
 // precisa mais digitar/colar na mão como na ferramenta de teste
-// original em /fechaduras). Pedido do usuário em 08/12/2026.
+// original em /fechaduras). Pedido do usuário em 08/12/2026. Abas
+// Status/Acessos/Usuários por fechadura (não um "geralzão" entre
+// todas) -- pedido do usuário em 09/12/2026.
 export default function KitnetFechaduraPage() {
 
   const params = useParams();
@@ -27,6 +47,8 @@ export default function KitnetFechaduraPage() {
 
   const podeVisualizar = usePermissao("fechaduras.visualizar");
   const podeControlar = usePermissao("fechaduras.controlar");
+
+  const [aba, setAba] = useState("status");
 
   const [status, setStatus] = useState(null);
   const [carregando, setCarregando] = useState(true);
@@ -38,6 +60,11 @@ export default function KitnetFechaduraPage() {
   const [carregandoCredenciais, setCarregandoCredenciais] = useState(false);
   const [erroCredenciais, setErroCredenciais] = useState("");
   const [credencialParaExcluir, setCredencialParaExcluir] = useState(null);
+  const [mostrarAdmin, setMostrarAdmin] = useState(false);
+
+  const [acessos, setAcessos] = useState(null);
+  const [carregandoAcessos, setCarregandoAcessos] = useState(false);
+  const [erroAcessos, setErroAcessos] = useState("");
 
   const carregarStatus = useCallback(async () => {
 
@@ -93,14 +120,45 @@ export default function KitnetFechaduraPage() {
 
   }, []);
 
+  const carregarAcessos = useCallback(async (deviceId) => {
+
+    try {
+
+      setCarregandoAcessos(true);
+      setErroAcessos("");
+      const resposta = await FechaduraService.acessos(deviceId);
+      setAcessos(resposta.data);
+
+    } catch (err) {
+
+      setErroAcessos(err.message || "Erro ao consultar o histórico.");
+
+    } finally {
+
+      setCarregandoAcessos(false);
+
+    }
+
+  }, []);
+
+  // Carrega cada aba só quando o usuário entra nela pela primeira vez
+  // -- evita bater nas 3 chamadas da Tuya (status + credenciais +
+  // acessos) toda vez que a tela abre, já que só "Status" é usado na
+  // maioria das vezes.
   useEffect(() => {
 
-    if (status?.fechaduraDeviceId) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (!status?.fechaduraDeviceId) return;
+
+    if (aba === "usuarios" && credenciais === null) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- carga sob demanda ao trocar de aba, não é o "primeiro render"
       carregarCredenciais(status.fechaduraDeviceId);
     }
 
-  }, [status?.fechaduraDeviceId, carregarCredenciais]);
+    if (aba === "acessos" && acessos === null) {
+      carregarAcessos(status.fechaduraDeviceId);
+    }
+
+  }, [aba, status?.fechaduraDeviceId, credenciais, acessos, carregarCredenciais, carregarAcessos]);
 
   const excluirCredencial = async (senhaConfirmacao) => {
 
@@ -109,6 +167,19 @@ export default function KitnetFechaduraPage() {
       tipo: credencialParaExcluir.tipo,
       unlockSn: credencialParaExcluir.unlockSn,
       senhaConfirmacao,
+    });
+
+    await carregarCredenciais(status.fechaduraDeviceId);
+
+  };
+
+  const alternarAdmin = async (credencial) => {
+
+    await FechaduraService.marcarAdminCredencial(status.fechaduraDeviceId, {
+      userId: credencial.userId,
+      tipo: credencial.tipo,
+      unlockSn: credencial.unlockSn,
+      ehAdmin: !credencial.ehAdmin,
     });
 
     await carregarCredenciais(status.fechaduraDeviceId);
@@ -157,6 +228,20 @@ export default function KitnetFechaduraPage() {
   if (!podeVisualizar) {
     return <SemPermissao />;
   }
+
+  const credenciaisVisiveis = (credenciais || []).filter((c) => mostrarAdmin || !c.ehAdmin);
+  const credenciaisAdmin = (credenciais || []).filter((c) => c.ehAdmin);
+  const resumoUsuarios = (credenciais || []).reduce(
+    (acc, c) => {
+      if (c.ehAdmin) return acc;
+      acc.total++;
+      if (c.tipo === "fingerprint") acc.digitais++;
+      else if (c.tipo === "password") acc.senhas++;
+      else if (c.tipo === "card") acc.cartoes++;
+      return acc;
+    },
+    { total: 0, digitais: 0, senhas: 0, cartoes: 0 }
+  );
 
   return (
 
@@ -227,136 +312,245 @@ export default function KitnetFechaduraPage() {
 
           ) : status && (
 
-            <div
-              className="
-                mt-8
-                rounded-3xl
-                border border-[var(--border-token)]
-                bg-[var(--surface)]
-                shadow-xl
-                overflow-hidden
-              "
-            >
+            <>
 
-              {!status.online && (
-                <div className="px-6 py-3 bg-amber-500/10 border-b border-amber-500/20 text-sm text-amber-400">
-                  {status.erro || "Fechadura sem resposta no momento."}
-                </div>
-              )}
+              <div
+                className="
+                  flex flex-wrap gap-2
+                  rounded-2xl
+                  border border-[var(--border-token)]
+                  bg-[var(--surface)]
+                  p-1.5
+                  mt-6 mb-6
+                "
+              >
 
-              <div className="flex flex-col items-center gap-5 px-8 py-10 border-b border-[var(--border-token)]">
+                {[
+                  { id: "status", label: "Status", icon: <Lock size={15} /> },
+                  { id: "acessos", label: "Acessos", icon: <History size={15} /> },
+                  { id: "usuarios", label: "Usuários", icon: <Users size={15} /> },
+                ].map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setAba(item.id)}
+                    className={`
+                      flex-1
+                      min-w-[7rem]
+                      inline-flex items-center justify-center gap-1.5
+                      rounded-xl
+                      px-4 py-2.5
+                      text-sm font-semibold
+                      transition
+                      ${
+                        aba === item.id
+                          ? "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30"
+                          : "text-[var(--text-subtle)] hover:bg-[var(--surface-2)] border border-transparent"
+                      }
+                    `}
+                  >
+                    {item.icon}
+                    {item.label}
+                  </button>
+                ))}
 
-                <SeloTrancada trancada={status.trancada} />
+              </div>
 
-                {podeControlar && (
-                  <div className="flex gap-3">
+              {aba === "status" && (
 
-                    <Button
-                      variant="primary"
-                      size="lg"
-                      loading={acionando}
-                      onClick={trancar}
-                      leftIcon={<Lock size={20} />}
-                    >
-                      Trancar
-                    </Button>
+                <div
+                  className="
+                    rounded-3xl
+                    border border-[var(--border-token)]
+                    bg-[var(--surface)]
+                    shadow-xl
+                    overflow-hidden
+                  "
+                >
 
-                    <Button
-                      variant="danger"
-                      size="lg"
-                      loading={acionando}
-                      onClick={() => setModalDestrancarAberto(true)}
-                      leftIcon={<Unlock size={20} />}
-                    >
-                      Destrancar
-                    </Button>
+                  {!status.online && (
+                    <div className="px-6 py-3 bg-amber-500/10 border-b border-amber-500/20 text-sm text-amber-400">
+                      {status.erro || "Fechadura sem resposta no momento."}
+                    </div>
+                  )}
+
+                  <div className="flex flex-col items-center gap-5 px-8 py-10 border-b border-[var(--border-token)]">
+
+                    <SeloTrancada trancada={status.trancada} />
+
+                    {podeControlar && (
+                      <div className="flex gap-3">
+
+                        <Button
+                          variant="primary"
+                          size="lg"
+                          loading={acionando}
+                          onClick={trancar}
+                          leftIcon={<Lock size={20} />}
+                        >
+                          Trancar
+                        </Button>
+
+                        <Button
+                          variant="danger"
+                          size="lg"
+                          loading={acionando}
+                          onClick={() => setModalDestrancarAberto(true)}
+                          leftIcon={<Unlock size={20} />}
+                        >
+                          Destrancar
+                        </Button>
+
+                      </div>
+                    )}
+
+                    <p className="text-xs text-[var(--text-faint)] max-w-md text-center">
+                      &quot;Trancada&quot; é uma leitura best-effort (os nomes dos DPs variam por modelo de fechadura) -- confira os DPs brutos abaixo contra o app Tuya Smart antes de confiar nesse rótulo.
+                    </p>
 
                   </div>
-                )}
 
-                <p className="text-xs text-[var(--text-faint)] max-w-md text-center">
-                  &quot;Trancada&quot; é uma leitura best-effort (os nomes dos DPs variam por modelo de fechadura) -- confira os DPs brutos abaixo contra o app Tuya Smart antes de confiar nesse rótulo.
-                </p>
+                  <div className="grid grid-cols-2 sm:grid-cols-3">
 
-              </div>
+                    <Leitura icon={<BatteryMedium size={18} />} label="Bateria" valor={status.bateriaPercentual} unidade="%" />
+                    <Leitura icon={<BatteryMedium size={18} />} label="Nível de bateria" valor={status.bateriaNivel} unidade="" />
+                    <Leitura icon={<DoorOpen size={18} />} label="Porta aberta" valor={status.portaAberta === null ? null : (status.portaAberta ? "Sim" : "Não")} unidade="" />
+                    <Leitura icon={<ShieldAlert size={18} />} label="Alerta" valor={status.alerta} unidade="" />
+                    <Leitura icon={<ShieldAlert size={18} />} label="Coação (hijack)" valor={status.sequestro ? "Sim" : "Não"} unidade="" />
 
-              <div className="grid grid-cols-2 sm:grid-cols-3">
+                  </div>
 
-                <Leitura icon={<BatteryMedium size={18} />} label="Bateria" valor={status.bateriaPercentual} unidade="%" />
-                <Leitura icon={<BatteryMedium size={18} />} label="Nível de bateria" valor={status.bateriaNivel} unidade="" />
-                <Leitura icon={<DoorOpen size={18} />} label="Porta aberta" valor={status.portaAberta === null ? null : (status.portaAberta ? "Sim" : "Não")} unidade="" />
-                <Leitura icon={<ShieldAlert size={18} />} label="Alerta" valor={status.alerta} unidade="" />
-                <Leitura icon={<ShieldAlert size={18} />} label="Coação (hijack)" valor={status.sequestro ? "Sim" : "Não"} unidade="" />
+                  <details className="px-6 py-4 border-t border-[var(--border-token)]">
+                    <summary className="cursor-pointer text-sm text-[var(--text-subtle)]">DPs brutos (pra conferir os nomes reais desse modelo)</summary>
+                    <pre className="mt-3 text-xs text-[var(--text-faint)] overflow-x-auto">
+                      {JSON.stringify(status.bruto, null, 2)}
+                    </pre>
+                  </details>
 
-              </div>
-
-              <details className="px-6 py-4 border-t border-[var(--border-token)]">
-                <summary className="cursor-pointer text-sm text-[var(--text-subtle)]">DPs brutos (pra conferir os nomes reais desse modelo)</summary>
-                <pre className="mt-3 text-xs text-[var(--text-faint)] overflow-x-auto">
-                  {JSON.stringify(status.bruto, null, 2)}
-                </pre>
-              </details>
-
-            </div>
-
-          )}
-
-          {status && status.fechaduraDeviceId && (
-
-            <div
-              className="
-                mt-8
-                rounded-3xl
-                border border-[var(--border-token)]
-                bg-[var(--surface)]
-                shadow-xl
-                overflow-hidden
-              "
-            >
-
-              <div className="px-6 py-4 border-b border-[var(--border-token)]">
-                <h3 className="text-base font-semibold text-[var(--text)]">
-                  Digitais, senhas e cartões cadastrados
-                </h3>
-                <p className="mt-1 text-xs text-[var(--text-faint)]">
-                  Cadastrar uma nova digital/senha só é possível no teclado/leitor físico da fechadura -- depois de cadastrada, ela aparece aqui automaticamente. Por aqui só é possível excluir.
-                </p>
-              </div>
-
-              {erroCredenciais && (
-                <div className="px-6 py-3 bg-red-500/10 border-b border-red-500/20 text-sm text-red-400">
-                  {erroCredenciais}
                 </div>
-              )}
-
-              {carregandoCredenciais && !credenciais ? (
-
-                <div className="px-6 py-10 text-center text-sm text-[var(--text-subtle)]">
-                  Consultando...
-                </div>
-
-              ) : credenciais && credenciais.length === 0 ? (
-
-                <div className="px-6 py-10 text-center text-sm text-[var(--text-subtle)]">
-                  Nenhuma digital, senha ou cartão cadastrado ainda.
-                </div>
-
-              ) : credenciais && (
-
-                <ul>
-                  {credenciais.map((credencial) => (
-                    <LinhaCredencial
-                      key={`${credencial.tipo}-${credencial.userId}-${credencial.unlockSn}`}
-                      credencial={credencial}
-                      podeExcluir={podeControlar}
-                      onExcluir={() => setCredencialParaExcluir(credencial)}
-                    />
-                  ))}
-                </ul>
 
               )}
 
-            </div>
+              {aba === "acessos" && (
+
+                <div className="rounded-3xl border border-[var(--border-token)] bg-[var(--surface)] overflow-hidden">
+
+                  <div className="px-6 py-4 border-b border-[var(--border-token)]">
+                    <h3 className="text-base font-semibold text-[var(--text)]">
+                      Histórico de acessos
+                    </h3>
+                    <p className="mt-1 text-xs text-[var(--text-faint)]">
+                      Últimos 30 dias -- destravamentos (digital/senha/cartão/app) e alarmes que a própria fechadura registra.
+                    </p>
+                  </div>
+
+                  {erroAcessos && (
+                    <div className="px-6 py-3 bg-red-500/10 border-b border-red-500/20 text-sm text-red-400">
+                      {erroAcessos}
+                    </div>
+                  )}
+
+                  {carregandoAcessos && !acessos ? (
+
+                    <div className="px-6 py-10 text-center text-sm text-[var(--text-subtle)]">
+                      Consultando...
+                    </div>
+
+                  ) : acessos && acessos.length === 0 ? (
+
+                    <div className="px-6 py-10 text-center text-sm text-[var(--text-subtle)]">
+                      Nenhum acesso registrado nos últimos 30 dias.
+                    </div>
+
+                  ) : acessos && (
+
+                    <ul>
+                      {acessos.map((evento, indice) => (
+                        <LinhaAcesso key={`${evento.quando}-${indice}`} evento={evento} />
+                      ))}
+                    </ul>
+
+                  )}
+
+                </div>
+
+              )}
+
+              {aba === "usuarios" && (
+
+                <div
+                  className="
+                    rounded-3xl
+                    border border-[var(--border-token)]
+                    bg-[var(--surface)]
+                    shadow-xl
+                    overflow-hidden
+                  "
+                >
+
+                  <div className="px-6 py-4 border-b border-[var(--border-token)] flex items-start justify-between gap-3">
+
+                    <div>
+                      <h3 className="text-base font-semibold text-[var(--text)]">
+                        {resumoUsuarios.total} usuário{resumoUsuarios.total === 1 ? "" : "s"} cadastrado{resumoUsuarios.total === 1 ? "" : "s"}
+                      </h3>
+                      <p className="mt-1 text-xs text-[var(--text-faint)]">
+                        {resumoUsuarios.senhas} por senha -- {resumoUsuarios.digitais} por digital{resumoUsuarios.cartoes ? ` -- ${resumoUsuarios.cartoes} por cartão` : ""}. Cadastrar uma nova digital/senha só é possível no teclado/leitor físico da fechadura.
+                      </p>
+                    </div>
+
+                    {credenciaisAdmin.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setMostrarAdmin((v) => !v)}
+                        className="shrink-0 inline-flex items-center gap-1.5 text-xs text-[var(--text-faint)] hover:text-[var(--text-muted)]"
+                      >
+                        {mostrarAdmin ? <EyeOff size={13} /> : <Eye size={13} />}
+                        {mostrarAdmin ? "Ocultar do admin" : "Ver do admin"}
+                      </button>
+                    )}
+
+                  </div>
+
+                  {erroCredenciais && (
+                    <div className="px-6 py-3 bg-red-500/10 border-b border-red-500/20 text-sm text-red-400">
+                      {erroCredenciais}
+                    </div>
+                  )}
+
+                  {carregandoCredenciais && !credenciais ? (
+
+                    <div className="px-6 py-10 text-center text-sm text-[var(--text-subtle)]">
+                      Consultando...
+                    </div>
+
+                  ) : credenciaisVisiveis.length === 0 ? (
+
+                    <div className="px-6 py-10 text-center text-sm text-[var(--text-subtle)]">
+                      Nenhum usuário cadastrado ainda.
+                    </div>
+
+                  ) : (
+
+                    <ul>
+                      {credenciaisVisiveis.map((credencial) => (
+                        <LinhaCredencial
+                          key={`${credencial.tipo}-${credencial.userId}-${credencial.unlockSn}`}
+                          credencial={credencial}
+                          podeControlar={podeControlar}
+                          onExcluir={() => setCredencialParaExcluir(credencial)}
+                          onAlternarAdmin={() => alternarAdmin(credencial)}
+                        />
+                      ))}
+                    </ul>
+
+                  )}
+
+                </div>
+
+              )}
+
+            </>
 
           )}
 
@@ -418,7 +612,7 @@ const TIPO_INFO = {
   card: { label: "Cartão", icon: <CreditCard size={18} /> },
 };
 
-function LinhaCredencial({ credencial, podeExcluir, onExcluir }) {
+function LinhaCredencial({ credencial, podeControlar, onExcluir, onAlternarAdmin }) {
 
   const info = TIPO_INFO[credencial.tipo] || { label: credencial.tipo, icon: <KeyRound size={18} /> };
 
@@ -432,29 +626,102 @@ function LinhaCredencial({ credencial, podeExcluir, onExcluir }) {
       <div className="min-w-0 flex-1">
         <p className="text-sm font-medium text-[var(--text)] flex items-center gap-2">
           {credencial.nome || `${info.label} sem nome`}
-          {credencial.admin && (
+          {credencial.ehAdmin && (
             <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 text-emerald-400 px-2 py-0.5 text-[10px] font-semibold">
-              <ShieldCheck size={11} />
               Admin
+            </span>
+          )}
+          {!credencial.gerenciavel && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-[var(--text-faint)]/15 text-[var(--text-faint)] px-2 py-0.5 text-[10px] font-semibold">
+              Somente leitura
             </span>
           )}
         </p>
         <p className="text-xs text-[var(--text-faint)]">
-          {info.label} {credencial.nomeUsuario ? `-- cadastrada por ${credencial.nomeUsuario}` : ""}
+          {info.label}
+          {!credencial.gerenciavel && " -- cadastrada direto no leitor, não aparece como usuário da Tuya pra ser excluída por aqui"}
         </p>
       </div>
 
-      {podeExcluir && (
-        <button
-          type="button"
-          onClick={onExcluir}
-          className="shrink-0 p-2 rounded-xl text-red-400 hover:bg-red-500/10"
-          title="Excluir"
-        >
-          <Trash2 size={17} />
-        </button>
+      {podeControlar && credencial.gerenciavel && (
+        <>
+          <button
+            type="button"
+            onClick={onAlternarAdmin}
+            className="shrink-0 p-2 rounded-xl text-[var(--text-faint)] hover:bg-[var(--surface-2)] hover:text-[var(--text-muted)]"
+            title={credencial.ehAdmin ? "Desmarcar como admin" : "Marcar como minha credencial (admin)"}
+          >
+            {credencial.ehAdmin ? <Eye size={16} /> : <EyeOff size={16} />}
+          </button>
+
+          <button
+            type="button"
+            onClick={onExcluir}
+            className="shrink-0 p-2 rounded-xl text-red-400 hover:bg-red-500/10"
+            title="Excluir"
+          >
+            <Trash2 size={17} />
+          </button>
+        </>
       )}
 
+    </li>
+  );
+
+}
+
+const METODO_INFO = {
+  unlock_fingerprint: { label: "Digital", icon: <Fingerprint size={16} />, cor: "text-emerald-400" },
+  unlock_password: { label: "Senha", icon: <KeyRound size={16} />, cor: "text-emerald-400" },
+  unlock_card: { label: "Cartão", icon: <CreditCard size={16} />, cor: "text-emerald-400" },
+  unlock_app: { label: "App Tuya", icon: <Smartphone size={16} />, cor: "text-emerald-400" },
+  unlock_temporary: { label: "Senha temporária", icon: <KeyRound size={16} />, cor: "text-emerald-400" },
+  unlock_dynamic: { label: "Senha dinâmica", icon: <KeyRound size={16} />, cor: "text-emerald-400" },
+};
+
+const ALARME_LABEL = {
+  wrong_password: "Senha incorreta",
+  wrong_finger: "Digital incorreta",
+  hijack: "Coação",
+};
+
+function LinhaAcesso({ evento }) {
+
+  const quando = evento.quando
+    ? new Date(evento.quando).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })
+    : "--";
+
+  if (evento.tipo === "alarme") {
+    return (
+      <li className="flex items-center gap-4 px-6 py-4 border-b border-[var(--border-token)] last:border-b-0">
+        <div className="text-red-400 shrink-0">
+          <ShieldAlert size={18} />
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-medium text-[var(--text)]">
+            Alarme -- {ALARME_LABEL[evento.valor] || evento.valor || evento.metodo}
+          </p>
+          <p className="text-xs text-[var(--text-faint)]">{quando}</p>
+        </div>
+      </li>
+    );
+  }
+
+  const info = METODO_INFO[evento.metodo] || { label: evento.metodo || "Desconhecido", icon: <HelpCircle size={16} />, cor: "text-[var(--text-faint)]" };
+
+  return (
+    <li className="flex items-center gap-4 px-6 py-4 border-b border-[var(--border-token)] last:border-b-0">
+      <div className={`shrink-0 ${info.cor}`}>
+        {info.icon}
+      </div>
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-medium text-[var(--text)]">
+          {evento.nome || info.label}
+        </p>
+        <p className="text-xs text-[var(--text-faint)]">
+          {info.label} -- {quando}
+        </p>
+      </div>
     </li>
   );
 

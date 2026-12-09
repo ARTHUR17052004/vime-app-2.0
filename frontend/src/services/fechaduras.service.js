@@ -36,4 +36,15 @@ export const FechaduraService = {
       body: JSON.stringify({ userId, tipo, unlockSn, senhaConfirmacao }),
     });
   },
+
+  marcarAdminCredencial(deviceId, { userId, tipo, unlockSn, ehAdmin }) {
+    return api(`/fechaduras/${deviceId}/credenciais/admin`, {
+      method: "PATCH",
+      body: JSON.stringify({ userId, tipo, unlockSn, ehAdmin }),
+    });
+  },
+
+  acessos(deviceId, dias) {
+    return api(`/fechaduras/${deviceId}/acessos${dias ? `?dias=${dias}` : ""}`);
+  },
 };

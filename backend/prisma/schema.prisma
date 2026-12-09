@@ -1628,3 +1628,23 @@ model KanbanAtividade {
 
   @@index([cartaoId])
 }
+
+// Metadado NOSSO sobre uma credencial da fechadura Tuya (digital/senha/
+// cartão) -- a Tuya não distingue "senha do admin que instalou" de
+// "senha de um inquilino", então guardamos isso aqui. Pedido do
+// usuário em 09/12/2026: a tela "Usuários" de cada fechadura deve
+// mostrar só credenciais de inquilino, nunca a senha/digital que o
+// próprio administrador cadastrou pra testar/operar a fechadura.
+model FechaduraCredencial {
+  id        String   @id @default(uuid())
+  deviceId  String
+  tipo      String // fingerprint | password | card
+  userId    String // user_id da Tuya (dono da credencial no lado deles)
+  unlockSn  Int // unlock_sn da Tuya (identifica a credencial em si)
+  ehAdmin   Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([deviceId, tipo, userId, unlockSn])
+  @@index([deviceId])
+}
