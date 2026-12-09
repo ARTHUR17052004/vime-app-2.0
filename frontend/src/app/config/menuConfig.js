@@ -21,6 +21,7 @@ import {
   Zap,
   ShieldAlert,
   CalendarDays,
+  Lock,
 } from "lucide-react";
 
 // `permissao` é a chave conferida contra usuario.permissoes (ver
@@ -190,6 +191,14 @@ const menuConfig = [
         href: "/rede-de-energia",
         icon: Zap,
         permissao: "disjuntores.visualizar",
+      },
+      {
+        // Mesma ideia da Rede de Energia, mas pra fechadura digital
+        // (Tuya) de cada kitnet -- pedido do usuário em 08/12/2026.
+        label: "Fechaduras",
+        href: "/fechaduras",
+        icon: Lock,
+        permissao: "fechaduras.visualizar",
       },
       {
         // Pedido do usuário em 03/12/2026: mesma ideia de página de
