@@ -17,4 +17,8 @@ export const SerasaService = {
     return api("/serasa/historico");
   },
 
+  candidatos() {
+    return api("/serasa/candidatos");
+  },
+
 };

@@ -4,7 +4,7 @@ import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { CheckCircle2, Circle, Clock, ListChecks } from "lucide-react";
 
-export default function CartaoMini({ cartao, onAbrir }) {
+export default function CartaoMini({ cartao, onAbrir, etiquetasExpandidas, onAlternarEtiquetas }) {
 
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: cartao.id,
@@ -33,9 +33,25 @@ export default function CartaoMini({ cartao, onAbrir }) {
 
       {cartao.etiquetas.length > 0 && (
         <div className="flex flex-wrap gap-1 mb-2">
-          {cartao.etiquetas.map((e) => (
-            <span key={e.id} className="h-1.5 w-8 rounded-full" style={{ backgroundColor: e.cor }} />
-          ))}
+          {cartao.etiquetas.map((e) =>
+            etiquetasExpandidas ? (
+              <span
+                key={e.id}
+                onClick={(ev) => { ev.stopPropagation(); onAlternarEtiquetas?.(); }}
+                className="rounded-md px-2 py-0.5 text-[11px] font-semibold text-white"
+                style={{ backgroundColor: e.cor }}
+              >
+                {e.nome}
+              </span>
+            ) : (
+              <span
+                key={e.id}
+                onClick={(ev) => { ev.stopPropagation(); onAlternarEtiquetas?.(); }}
+                className="h-1.5 w-8 rounded-full"
+                style={{ backgroundColor: e.cor }}
+              />
+            )
+          )}
         </div>
       )}
 

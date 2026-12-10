@@ -36,6 +36,26 @@ export default function KanbanBoard() {
   const [adicionandoLista, setAdicionandoLista] = useState(false);
   const [novaListaTitulo, setNovaListaTitulo] = useState("");
 
+  // Mesmo comportamento do Trello: clicar em qualquer etiqueta alterna
+  // TODO o quadro entre "só cor" e "cor + nome" -- preferência pessoal
+  // de visualização, sem efeito nos dados, por isso fica só no
+  // localStorage (não precisa ir pro banco nem variar por conta).
+  const [etiquetasExpandidas, setEtiquetasExpandidas] = useState(false);
+
+  useEffect(() => {
+    try {
+      setEtiquetasExpandidas(localStorage.getItem("kanban_etiquetas_expandidas") === "1");
+    } catch {}
+  }, []);
+
+  function alternarEtiquetas() {
+    setEtiquetasExpandidas((atual) => {
+      const novo = !atual;
+      try { localStorage.setItem("kanban_etiquetas_expandidas", novo ? "1" : "0"); } catch {}
+      return novo;
+    });
+  }
+
   const sensores = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } })
   );
@@ -197,6 +217,8 @@ export default function KanbanBoard() {
                 lista={lista}
                 onAbrirCartao={setCartaoAberto}
                 onAlterado={carregar}
+                etiquetasExpandidas={etiquetasExpandidas}
+                onAlternarEtiquetas={alternarEtiquetas}
               />
             ))}
           </SortableContext>

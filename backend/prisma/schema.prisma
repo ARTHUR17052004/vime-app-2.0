@@ -1553,7 +1553,19 @@ model KanbanLista {
   updatedAt DateTime      @updatedAt
   cartoes   KanbanCartao[]
 
+  // Dono da lista -- null = lista global, visível pra quem vê o sistema
+  // inteiro (igual Usuario.locadorId: sem locador = vê tudo). Pedido do
+  // usuário em 10/12/2026: cada conta (locador) só pode ver o que é dela.
+  locadorId String?
+
+  // Quando preenchido, essa lista deixa de ser só manual: um cartão é
+  // criado/removido sozinho pra cada registro real que bater com esse
+  // tipo (ver kanbanSyncService.js). null = lista 100% livre/manual,
+  // como sempre foi.
+  fonteAutomatica String?
+
   @@index([posicao])
+  @@index([locadorId])
 }
 
 model KanbanCartao {
@@ -1574,8 +1586,15 @@ model KanbanCartao {
   checklists     KanbanChecklist[]
   atividades     KanbanAtividade[]
 
+  // Link pro registro real (Receita/Contrato) que gerou este cartão
+  // sozinho, numa lista com fonteAutomatica -- permite sincronizar
+  // (atualizar/arquivar) sem duplicar. null nos cartões manuais.
+  origemTipo String?
+  origemId   String?
+
   @@index([listaId])
   @@index([posicao])
+  @@unique([origemTipo, origemId])
 }
 
 model KanbanEtiqueta {

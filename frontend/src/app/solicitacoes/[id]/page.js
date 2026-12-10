@@ -13,10 +13,11 @@ import Badge from "../../components/ui/Badge";
 import { usePermissao } from "../../../hooks/usePermissao";
 import BotaoVoltar from "../../components/ui/BotaoVoltar";
 
-// Mesma etiqueta usada na lista (ver SolicitacaoCard.jsx).
+// Mesma etiqueta usada na lista (ver SolicitacaoCard.jsx). Pendente/
+// Aprovado/Finalizada/Atrasada, pedido do usuário em 10/12/2026.
 const APROVACAO_CONFIG = {
-  AGUARDANDO: { label: "Aguardando aprovação", badge: "yellow" },
-  APROVADA: { label: "Aprovada", badge: "emerald" },
+  AGUARDANDO: { label: "Pendente", badge: "yellow" },
+  APROVADA: { label: "Aprovado", badge: "blue" },
   REJEITADA: { label: "Rejeitada", badge: "red" },
 };
 

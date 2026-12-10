@@ -21,9 +21,15 @@ import { SolicitacaoService } from "@/services/solicitacao.service";
 // Mesma etiqueta pros 3 estados de aprovação, usada aqui (lista) e no
 // detalhe da solicitação (solicitacoes/[id]/page.js) -- ver
 // solicitacaoService.js no backend (responderAprovacao/criar).
+// Pendente/Aprovado/Finalizada/Atrasada (pedido do usuário em
+// 10/12/2026): Pendente = amarelo (AGUARDANDO), Aprovado = azul
+// (APROVADA), Finalizada = verde (ver STATUS_CONFIG.ATENDIDA, já era
+// emerald) e Atrasada = selo vermelho à parte, por cima de qualquer um
+// desses (ver PrazoSolicitacao.jsx/SeloPrazo.jsx, que já faz isso pelo
+// prazo vencido -- não mexe aqui).
 const APROVACAO_CONFIG = {
-  AGUARDANDO: { label: "Aguardando aprovação", badge: "yellow" },
-  APROVADA: { label: "Aprovada", badge: "emerald" },
+  AGUARDANDO: { label: "Pendente", badge: "yellow" },
+  APROVADA: { label: "Aprovado", badge: "blue" },
   REJEITADA: { label: "Rejeitada", badge: "red" },
 };
 

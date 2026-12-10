@@ -1,4 +1,5 @@
 const prisma = require("../config/prisma");
+const kanbanSyncService = require("./kanbanSyncService");
 
 /*
   Kanban (pedido do usuário em 04/12/2026) -- quadro livre estilo
@@ -22,10 +23,40 @@ function formatarCartao(cartao) {
   };
 }
 
-const listarQuadro = async () => {
+// Trava direto no service (não só esconder na listagem): sem isso, um
+// usuário restrito a um locador poderia ler/editar/mover um cartão de
+// outro locador só adivinhando o id na chamada direta da API.
+async function garantirAcessoLista(id, usuario) {
+  if (!usuario?.locadorId) return;
+  const lista = await prisma.kanbanLista.findUnique({ where: { id }, select: { locadorId: true } });
+  if (lista && lista.locadorId !== usuario.locadorId) {
+    throw new Error("Lista não encontrada.");
+  }
+}
+
+async function garantirAcessoCartao(id, usuario) {
+  if (!usuario?.locadorId) return;
+  const cartao = await prisma.kanbanCartao.findUnique({ where: { id }, select: { lista: { select: { locadorId: true } } } });
+  if (cartao && cartao.lista.locadorId !== usuario.locadorId) {
+    throw new Error("Cartão não encontrado.");
+  }
+}
+
+// Pedido do usuário em 10/12/2026: cada conta (locador) só vê o que é
+// dela -- mesmo critério de Usuario.locadorId (sem locador = vê o
+// quadro inteiro). Sincroniza as listas automáticas ANTES de listar,
+// pra ficar sempre "ao vivo" sem precisar de job/cron à parte.
+const listarQuadro = async (usuario) => {
+
+  await kanbanSyncService.sincronizarTodas().catch((erro) =>
+    console.error("[kanban] Sincronização automática falhou:", erro.message)
+  );
 
   const listas = await prisma.kanbanLista.findMany({
-    where: { arquivada: false },
+    where: {
+      arquivada: false,
+      ...(usuario?.locadorId ? { locadorId: usuario.locadorId } : {}),
+    },
     orderBy: { posicao: "asc" },
     include: {
       cartoes: {
@@ -45,7 +76,7 @@ const listarQuadro = async () => {
 
 // ===== Listas =====
 
-const criarLista = async ({ titulo, cor }) => {
+const criarLista = async ({ titulo, cor }, usuario) => {
 
   const ultima = await prisma.kanbanLista.findFirst({
     where: { arquivada: false },
@@ -53,17 +84,25 @@ const criarLista = async ({ titulo, cor }) => {
   });
 
   return prisma.kanbanLista.create({
-    data: { titulo, cor: cor || null, posicao: (ultima?.posicao ?? -1) + 1 },
+    data: {
+      titulo,
+      cor: cor || null,
+      posicao: (ultima?.posicao ?? -1) + 1,
+      locadorId: usuario?.locadorId || null,
+    },
   });
 
 };
 
-const atualizarLista = async (id, { titulo, cor, fixada }) => {
+const atualizarLista = async (id, { titulo, cor, fixada, fonteAutomatica }, usuario) => {
+
+  await garantirAcessoLista(id, usuario);
 
   const dados = {};
   if (titulo !== undefined) dados.titulo = titulo;
   if (cor !== undefined) dados.cor = cor;
   if (fixada !== undefined) dados.fixada = fixada;
+  if (fonteAutomatica !== undefined) dados.fonteAutomatica = fonteAutomatica || null;
 
   return prisma.kanbanLista.update({ where: { id }, data: dados });
 
@@ -77,11 +116,14 @@ const reordenarListas = async (ids) => {
 
 };
 
-const arquivarLista = async (id) => {
+const arquivarLista = async (id, usuario) => {
+  await garantirAcessoLista(id, usuario);
   return prisma.kanbanLista.update({ where: { id }, data: { arquivada: true } });
 };
 
-const copiarLista = async (id) => {
+const copiarLista = async (id, usuario) => {
+
+  await garantirAcessoLista(id, usuario);
 
   const original = await prisma.kanbanLista.findUnique({
     where: { id },
@@ -100,6 +142,10 @@ const copiarLista = async (id) => {
       titulo: `${original.titulo} (cópia)`,
       cor: original.cor,
       posicao: (ultima?.posicao ?? -1) + 1,
+      locadorId: original.locadorId,
+      // fonteAutomatica NUNCA copia -- duas listas sincronizando a
+      // mesma fonte pro mesmo locador bateria na constraint única de
+      // (origemTipo, origemId) de KanbanCartao.
     },
   });
 
@@ -121,6 +167,8 @@ const copiarLista = async (id) => {
 // ===== Cartões =====
 
 const criarCartao = async (listaId, { titulo }, autor) => {
+
+  await garantirAcessoLista(listaId, autor);
 
   const ultimo = await prisma.kanbanCartao.findFirst({
     where: { listaId, arquivado: false },
@@ -144,7 +192,9 @@ const criarCartao = async (listaId, { titulo }, autor) => {
 
 };
 
-const obterCartao = async (id) => {
+const obterCartao = async (id, usuario) => {
+
+  await garantirAcessoCartao(id, usuario);
 
   const cartao = await prisma.kanbanCartao.findUnique({
     where: { id },
@@ -168,6 +218,8 @@ const CAMPOS_LEGIVEIS = {
 };
 
 const atualizarCartao = async (id, dados, autor) => {
+
+  await garantirAcessoCartao(id, autor);
 
   const atual = await prisma.kanbanCartao.findUnique({ where: { id } });
   if (!atual) throw new Error("Cartão não encontrado.");
@@ -208,6 +260,9 @@ const atualizarCartao = async (id, dados, autor) => {
 
 const moverCartao = async (id, { listaId, ids }, autor) => {
 
+  await garantirAcessoCartao(id, autor);
+  await garantirAcessoLista(listaId, autor);
+
   const atual = await prisma.kanbanCartao.findUnique({ where: { id }, include: { lista: true } });
   if (!atual) throw new Error("Cartão não encontrado.");
 
@@ -231,7 +286,8 @@ const moverCartao = async (id, { listaId, ids }, autor) => {
 
 };
 
-const arquivarCartao = async (id) => {
+const arquivarCartao = async (id, usuario) => {
+  await garantirAcessoCartao(id, usuario);
   return prisma.kanbanCartao.update({ where: { id }, data: { arquivado: true } });
 };
 

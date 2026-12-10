@@ -13,19 +13,19 @@ function handler(fn) {
 
 module.exports = {
 
-  quadro: handler(() => kanbanService.listarQuadro()),
+  quadro: handler((req) => kanbanService.listarQuadro(req.usuario)),
 
-  criarLista: handler((req) => kanbanService.criarLista(req.body)),
-  atualizarLista: handler((req) => kanbanService.atualizarLista(req.params.id, req.body)),
+  criarLista: handler((req) => kanbanService.criarLista(req.body, req.usuario)),
+  atualizarLista: handler((req) => kanbanService.atualizarLista(req.params.id, req.body, req.usuario)),
   reordenarListas: handler((req) => kanbanService.reordenarListas(req.body.ids || [])),
-  arquivarLista: handler((req) => kanbanService.arquivarLista(req.params.id)),
-  copiarLista: handler((req) => kanbanService.copiarLista(req.params.id)),
+  arquivarLista: handler((req) => kanbanService.arquivarLista(req.params.id, req.usuario)),
+  copiarLista: handler((req) => kanbanService.copiarLista(req.params.id, req.usuario)),
 
   criarCartao: handler((req) => kanbanService.criarCartao(req.params.listaId, req.body, req.usuario)),
-  obterCartao: handler((req) => kanbanService.obterCartao(req.params.id)),
+  obterCartao: handler((req) => kanbanService.obterCartao(req.params.id, req.usuario)),
   atualizarCartao: handler((req) => kanbanService.atualizarCartao(req.params.id, req.body, req.usuario)),
   moverCartao: handler((req) => kanbanService.moverCartao(req.params.id, req.body, req.usuario)),
-  arquivarCartao: handler((req) => kanbanService.arquivarCartao(req.params.id)),
+  arquivarCartao: handler((req) => kanbanService.arquivarCartao(req.params.id, req.usuario)),
 
   listarEtiquetas: handler(() => kanbanService.listarEtiquetas()),
   criarEtiqueta: handler((req) => kanbanService.criarEtiqueta(req.body)),

@@ -14,7 +14,16 @@ import { usePermissao } from "../../../hooks/usePermissao";
 
 const CORES_LISTA = ["#2f9e44", "#e8a100", "#e8590c", "#e03131", "#9c36b5", "#1971c2", "#0c8599", "#495057"];
 
-export default function ColunaLista({ lista, onAbrirCartao, onAlterado }) {
+// Pedido do usuário em 10/12/2026: lista pode virar "automática" --
+// cartão nasce/atualiza/arquiva sozinho pra cada registro real que
+// bater com essa fonte (ver kanbanSyncService.js no backend).
+const FONTES_AUTOMATICAS = [
+  { valor: "", rotulo: "Nenhuma (lista livre)" },
+  { valor: "RECEITAS_ATRASADAS", rotulo: "Cobranças atrasadas" },
+  { valor: "CONTRATOS_ENCERRADOS", rotulo: "Contratos encerrados" },
+];
+
+export default function ColunaLista({ lista, onAbrirCartao, onAlterado, etiquetasExpandidas, onAlternarEtiquetas }) {
 
   const podeEditar = usePermissao("kanban.editar");
 
@@ -68,6 +77,12 @@ export default function ColunaLista({ lista, onAbrirCartao, onAlterado }) {
 
   async function fixar() {
     await KanbanService.atualizarLista(lista.id, { fixada: !lista.fixada });
+    setMenuAberto(false);
+    onAlterado?.();
+  }
+
+  async function escolherFonteAutomatica(fonteAutomatica) {
+    await KanbanService.atualizarLista(lista.id, { fonteAutomatica });
     setMenuAberto(false);
     onAlterado?.();
   }
@@ -151,6 +166,23 @@ export default function ColunaLista({ lista, onAbrirCartao, onAlterado }) {
                   {lista.fixada ? "Desfixar lista" : "Fixar lista"}
                 </button>
 
+                <p className="text-xs font-semibold text-[var(--text-faint)] mt-2 mb-1.5">Fonte automática</p>
+                <select
+                  value={lista.fonteAutomatica || ""}
+                  onChange={(e) => escolherFonteAutomatica(e.target.value)}
+                  onClick={(e) => e.stopPropagation()}
+                  className="w-full mb-2 rounded-lg border border-[var(--border-token)] bg-[var(--surface)] px-2 py-1.5 text-xs text-[var(--text)]"
+                >
+                  {FONTES_AUTOMATICAS.map((f) => (
+                    <option key={f.valor} value={f.valor}>{f.rotulo}</option>
+                  ))}
+                </select>
+                {lista.fonteAutomatica && (
+                  <p className="text-[11px] text-[var(--text-faint)] mb-2">
+                    Os cartões dessa lista são criados e removidos sozinhos. Evite editar o título deles manualmente.
+                  </p>
+                )}
+
                 <p className="text-xs font-semibold text-[var(--text-faint)] mt-2 mb-1.5">Cor da lista</p>
                 <div className="flex items-center gap-1.5 flex-wrap mb-2">
                   <button onClick={() => escolherCor(null)} className="w-6 h-6 rounded-md border border-[var(--border-token)]" />
@@ -175,7 +207,13 @@ export default function ColunaLista({ lista, onAbrirCartao, onAlterado }) {
 
         <SortableContext items={lista.cartoes.map((c) => c.id)} strategy={verticalListSortingStrategy}>
           {lista.cartoes.map((cartao) => (
-            <CartaoMini key={cartao.id} cartao={{ ...cartao, listaId: lista.id }} onAbrir={onAbrirCartao} />
+            <CartaoMini
+              key={cartao.id}
+              cartao={{ ...cartao, listaId: lista.id }}
+              onAbrir={onAbrirCartao}
+              etiquetasExpandidas={etiquetasExpandidas}
+              onAlternarEtiquetas={onAlternarEtiquetas}
+            />
           ))}
         </SortableContext>
 

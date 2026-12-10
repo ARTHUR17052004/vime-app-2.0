@@ -65,8 +65,32 @@ const historico = async (usuario) => {
 
 };
 
+// Quem já é inadimplência de verdade (classificada no Financeiro) mas
+// ainda não foi enviado ao Serasa (nem foi e já foi removido) -- pedido
+// do usuário em 10/12/2026: lista de candidatos pra ele revisar e decidir
+// quem manda, sem precisar lembrar de ir atrás um por um. Não manda nada
+// sozinho: é só um levantamento, o envio continua sendo a ação manual
+// que já existe (botão "Enviar ao Serasa" no Financeiro).
+const candidatos = async (usuario) => {
+
+  return prisma.receita.findMany({
+    where: {
+      ...filtroReceita(usuario),
+      classificacaoInadimplencia: { not: null },
+      NOT: { AND: [{ enviadaSerasaEm: { not: null } }, { removidaSerasaEm: null } ] },
+    },
+    include: {
+      contrato: { omit: { arquivoDados: true }, include: { inquilino: true, kitnet: true, unidade: true } },
+      inquilino: { include: { kitnet: { include: { unidade: true } } } },
+    },
+    orderBy: { classificadaInadimplenciaEm: 'desc' },
+  });
+
+};
+
 module.exports = {
   obterConfiguracao,
   atualizarConfiguracao,
   historico,
+  candidatos,
 };

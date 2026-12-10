@@ -153,6 +153,13 @@ const TIPOS = [
     mensagemPadrao: "{{autor}}: {{situacao}} em {{referencia}}.",
   },
   {
+    chave: "SOLICITACAO_APROVACAO", grupo: "Solicitações", rotulo: "Solicitação aguardando aprovação (aprovador)",
+    descricao: "Avisa, em amarelo/urgente, o(s) usuário(s) do locador (ou o aprovador fixo, sem locador) que uma solicitação está esperando aprovação deles.",
+    titulos: ["Solicitação aguardando sua aprovação"],
+    variaveis: ["autor", "titulo", "numero"],
+    mensagemPadrao: "{{autor}} abriu a solicitação \"{{titulo}}\" ({{numero}}) e está esperando sua aprovação.",
+  },
+  {
     chave: "SOLICITACAO_PRAZO", grupo: "Solicitações", rotulo: "Solicitação com prazo vencido",
     descricao: "Solicitação que passou do prazo sem ser atendida.",
     titulos: ["Solicitação com prazo vencido"],

@@ -10,6 +10,7 @@ import {
   DollarSign,
   FileText,
   CheckCheck,
+  AlertTriangle,
 } from "lucide-react";
 
 import { useNotificacoes } from "../../../hooks/useNotificacoes";
@@ -28,6 +29,14 @@ const origemConfig = {
     icon: FileText,
     color: "text-yellow-300",
     bg: "bg-yellow-500/10",
+  },
+  // Amarelo vívido de propósito -- pedido do usuário em 10/12/2026:
+  // solicitação esperando aprovação precisa chamar atenção mais que um
+  // aviso comum (ver solicitacaoService.criar, origem "URGENTE").
+  URGENTE: {
+    icon: AlertTriangle,
+    color: "text-yellow-400",
+    bg: "bg-yellow-400/20",
   },
   SISTEMA: {
     icon: Bell,

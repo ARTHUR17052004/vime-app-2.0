@@ -8,16 +8,41 @@ const { filtroSolicitacao } = require('../utils/escopoLocador');
 const campoObrigatorioService = require('./campoObrigatorioService');
 const { diffCampos } = require('../utils/diffCampos');
 
-// Aprovador fixo de solicitações (pedido do usuário em 24/11/2026 --
-// "um número fixo", não por perfil). É um e-mail (não o telefone cru)
-// de propósito -- se ele trocar de celular, só precisa atualizar o
-// telefone no cadastro dele (Configurações > Usuários) que isso aqui
-// continua funcionando sozinho.
+// Aprovador fixo de solicitações -- só usado quando a solicitação NÃO
+// tem locador (criada por quem vê o sistema inteiro, sem escolher um
+// "locador de trabalho" no seletor do topo). É um e-mail (não o
+// telefone cru) de propósito -- se ele trocar de celular, só precisa
+// atualizar o telefone no cadastro dele (Configurações > Usuários) que
+// isso aqui continua funcionando sozinho.
 const EMAIL_APROVADOR_SOLICITACAO = 'arthurbezerra1705@gmail.com';
 
 const obterAprovador = () => prisma.usuario.findUnique({
   where: { email: EMAIL_APROVADOR_SOLICITACAO },
 });
+
+// Pedido do usuário em 10/12/2026: solicitação de um locador específico
+// (ver authMiddleware.js -- "locador de trabalho" no seletor do topo,
+// ou usuário já com locador fixo no cadastro) passa a ser aprovada por
+// quem é DAQUELE locador, não mais só pelo aprovador fixo -- qualquer
+// usuário ativo com locadorId igual e a permissão "solicitacoes.aprovar"
+// (mesma permissão que já trava o botão Aprovar/Rejeitar no app, ver
+// solicitacaoRoutes.js). Sem locador -- continua caindo no aprovador
+// fixo de sempre.
+const encontrarAprovadores = async (locadorId) => {
+
+  if (!locadorId) {
+    const aprovador = await obterAprovador();
+    return aprovador ? [aprovador] : [];
+  }
+
+  const usuarios = await prisma.usuario.findMany({
+    where: { locadorId, ativo: true },
+    include: { perfil: true },
+  });
+
+  return usuarios.filter((u) => (u.perfil?.permissoes || []).includes('solicitacoes.aprovar'));
+
+};
 
 const CAMPOS_SOLICITACAO = {
   titulo: 'título',
@@ -92,22 +117,43 @@ const criar = async (dados, autor) => {
   });
 
   // Toda solicitação nova nasce "AGUARDANDO" aprovação -- manda de
-  // uma vez a pergunta pro aprovador fixo por WhatsApp (responde SIM
-  // ou NÃO, ver whatsappService.webhook). Best-effort: nunca trava a
-  // criação se o WhatsApp falhar (sem telefone configurado, Meta fora
-  // do ar etc.) -- o botão Aprovar/Rejeitar no app continua
-  // funcionando igual. Pedido do usuário em 24/11/2026.
+  // uma vez a pergunta pro(s) aprovador(es) daquele locador (ver
+  // encontrarAprovadores acima), por WhatsApp (responde SIM ou NÃO,
+  // ver whatsappService.webhook -- só funciona de verdade pro
+  // aprovador fixo global, que é quem o webhook resolve) e por uma
+  // notificação amarela/urgente endereçada a cada um no app. Best-
+  // effort: nunca trava a criação se o WhatsApp falhar (sem telefone
+  // configurado, Meta fora do ar etc.) -- o botão Aprovar/Rejeitar no
+  // app continua funcionando igual. Pedido do usuário em 24/11/2026,
+  // roteamento por locador adicionado em 10/12/2026.
   try {
 
-    const aprovador = await obterAprovador();
+    const aprovadores = await encontrarAprovadores(solicitacao.locadorId);
 
-    if (aprovador?.telefone) {
+    for (const aprovador of aprovadores) {
 
-      await whatsappAutomacaoService.notificarSistemaWhatsapp(
-        aprovador,
-        'Nova solicitação aguardando aprovação',
-        `${solicitacao.criadoPorNome || 'Alguém'} abriu a solicitação "${solicitacao.titulo}" (${solicitacao.numero}).\n\n${solicitacao.descricao || 'Sem descrição.'}\n\nResponda SIM para aprovar ou NÃO para recusar.`
-      );
+      await notificacaoService.criar({
+        usuarioId: aprovador.id,
+        origem: "URGENTE",
+        titulo: "Solicitação aguardando sua aprovação",
+        mensagem: await notificacaoService.renderizarMensagem(
+          'SOLICITACAO_APROVACAO',
+          { autor: solicitacao.criadoPorNome || "Alguém", titulo: solicitacao.titulo, numero: solicitacao.numero },
+          `${solicitacao.criadoPorNome || 'Alguém'} abriu a solicitação "${solicitacao.titulo}" (${solicitacao.numero}) e está esperando sua aprovação.`
+        ),
+        link: `/solicitacoes/${solicitacao.id}`,
+        locadorId: solicitacao.locadorId,
+      }).catch((erro) => console.error('[solicitacao] Falha ao notificar aprovador:', erro.message));
+
+      if (aprovador.telefone) {
+
+        await whatsappAutomacaoService.notificarSistemaWhatsapp(
+          aprovador,
+          'Nova solicitação aguardando aprovação',
+          `${solicitacao.criadoPorNome || 'Alguém'} abriu a solicitação "${solicitacao.titulo}" (${solicitacao.numero}).\n\n${solicitacao.descricao || 'Sem descrição.'}\n\nResponda SIM para aprovar ou NÃO para recusar.`
+        ).catch((erro) => console.error('[solicitacao] Falha ao avisar aprovador por WhatsApp:', erro.message));
+
+      }
 
     }
 

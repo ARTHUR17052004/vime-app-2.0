@@ -67,8 +67,30 @@ const historico = async (req, res) => {
 
 };
 
+const candidatos = async (req, res) => {
+
+  try {
+
+    const receitas = await serasaService.candidatos(req.usuario);
+
+    return res.json({ success: true, data: receitas });
+
+  } catch (error) {
+
+    console.error('Erro ao listar candidatos ao Serasa:', error);
+
+    return res.status(500).json({
+      success: false,
+      message: 'Erro ao carregar os candidatos ao Serasa.',
+    });
+
+  }
+
+};
+
 module.exports = {
   obterConfiguracao,
   atualizarConfiguracao,
   historico,
+  candidatos,
 };

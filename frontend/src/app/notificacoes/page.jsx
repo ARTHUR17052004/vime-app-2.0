@@ -7,6 +7,7 @@ import {
   DollarSign,
   FileText,
   CheckCheck,
+  AlertTriangle,
 } from "lucide-react";
 
 import MainLayout from "../components/layout/MainLayout";
@@ -27,6 +28,7 @@ const origens = [
   { valor: "WHATSAPP", label: "WhatsApp" },
   { valor: "ASAAS", label: "Asaas" },
   { valor: "CLICKSIGN", label: "ClickSign" },
+  { valor: "URGENTE", label: "Urgente" },
   { valor: "SISTEMA", label: "Sistema" },
 ];
 
@@ -47,6 +49,15 @@ const origemConfig = {
     icon: FileText,
     color: "text-yellow-300",
     bg: "bg-yellow-500/10",
+    badge: "yellow",
+  },
+  // Amarelo vívido de propósito -- pedido do usuário em 10/12/2026:
+  // solicitação esperando aprovação precisa chamar atenção mais que um
+  // aviso comum (ver solicitacaoService.criar, origem "URGENTE").
+  URGENTE: {
+    icon: AlertTriangle,
+    color: "text-yellow-400",
+    bg: "bg-yellow-400/20",
     badge: "yellow",
   },
   SISTEMA: {

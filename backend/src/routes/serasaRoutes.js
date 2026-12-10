@@ -17,5 +17,6 @@ router.get("/config", permissaoMiddleware('serasa.visualizar'), serasaController
 router.put("/config", apenasIrrestrito, permissaoMiddleware('serasa.editar'), serasaController.atualizarConfiguracao);
 
 router.get("/historico", permissaoMiddleware('serasa.visualizar'), serasaController.historico);
+router.get("/candidatos", permissaoMiddleware('serasa.visualizar'), serasaController.candidatos);
 
 module.exports = router;

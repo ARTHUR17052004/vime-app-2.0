@@ -11,6 +11,7 @@ import FadeIn from "../components/ui/FadeIn";
 import SemPermissao from "../components/ui/SemPermissao";
 
 import SerasaConfigCard from "../components/serasa/SerasaConfigCard";
+import SerasaCandidatosCard from "../components/serasa/SerasaCandidatosCard";
 import SerasaHistoricoCard from "../components/serasa/SerasaHistoricoCard";
 
 import { SerasaService } from "../../services/serasa.service";
@@ -64,6 +65,16 @@ export default function SerasaPage() {
           </FadeIn>
 
           <FadeIn delay={0.20}>
+
+            <PageSection spacing="xl">
+
+              <SerasaCandidatosCard />
+
+            </PageSection>
+
+          </FadeIn>
+
+          <FadeIn delay={0.30}>
 
             <PageSection spacing="xl">
 
