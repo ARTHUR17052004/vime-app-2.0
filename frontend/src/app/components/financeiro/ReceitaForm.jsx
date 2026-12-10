@@ -71,6 +71,13 @@ export default function ReceitaForm({
   const [observacaoInadimplenciaCriacao, setObservacaoInadimplenciaCriacao] = useState("");
   const [senhaInadimplenciaCriacao, setSenhaInadimplenciaCriacao] = useState("");
 
+  // Só uma calculadora rápida pra somar um excedente (ex.: energia que
+  // passou da franquia) em cima do Valor cobrado -- não é um campo à
+  // parte salvo no banco, só soma no "valor" normal da receita (que já
+  // é o que o pagador vai pagar no boleto). Pedido do usuário em
+  // 10/12/2026.
+  const [excedenteValor, setExcedenteValor] = useState("");
+
   useEffect(() => {
 
     async function carregarInquilinos() {
@@ -206,6 +213,23 @@ export default function ReceitaForm({
       return atualizado;
 
     });
+
+  };
+
+  const handleSomarExcedente = () => {
+
+    const numeroExcedente = Number(String(excedenteValor).replace(",", "."));
+
+    if (!excedenteValor || Number.isNaN(numeroExcedente) || numeroExcedente <= 0) return;
+
+    const valorAtual = Number(String(formData.valor).replace(",", ".")) || 0;
+
+    setFormData((atual) => ({
+      ...atual,
+      valor: String(Math.round((valorAtual + numeroExcedente) * 100) / 100),
+    }));
+
+    setExcedenteValor("");
 
   };
 
@@ -437,6 +461,38 @@ export default function ReceitaForm({
           />
           <p className="text-[10px] text-[var(--text-faint)] mt-1">
             O que o pagador vai pagar no boleto.
+          </p>
+        </div>
+
+        <div>
+          <label className="block text-xs text-[var(--text-faint)] mb-1.5">
+            Adicionar Excedente
+          </label>
+          <div className="flex gap-2">
+            <input
+              type="text"
+              inputMode="decimal"
+              placeholder="Ex.: 50"
+              value={excedenteValor}
+              onChange={(e) => setExcedenteValor(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  handleSomarExcedente();
+                }
+              }}
+              className={inputStyle}
+            />
+            <button
+              type="button"
+              onClick={handleSomarExcedente}
+              className="shrink-0 px-4 rounded-xl border border-[var(--border-token)] text-[var(--text)] hover:bg-[var(--surface-3)]"
+            >
+              Somar
+            </button>
+          </div>
+          <p className="text-[10px] text-[var(--text-faint)] mt-1">
+            Soma no Valor cobrado ao lado (ex.: energia excedente). O inquilino paga o aluguel + esse valor no mesmo boleto.
           </p>
         </div>
 
