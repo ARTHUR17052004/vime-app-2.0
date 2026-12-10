@@ -25,7 +25,7 @@ const FONTES_AUTOMATICAS = [
   { valor: "CONTRATOS_ATRASADO", rotulo: "Inquilinos atrasados" },
   { valor: "CONTRATOS_ATRASADO_3D", rotulo: "Atrasado há 3 dias" },
   { valor: "CONTRATOS_ATRASADO_5D", rotulo: "Atrasado há 5 dias" },
-  { valor: "CONTRATOS_ATRASADO_7D", rotulo: "Atrasado há 7 dias" },
+  { valor: "CONTRATOS_ATRASADO_7D", rotulo: "Atrasado há 7 dias ou mais" },
 ];
 
 export default function ColunaLista({ lista, onAbrirCartao, onAlterado, etiquetasExpandidas, onAlternarEtiquetas }) {

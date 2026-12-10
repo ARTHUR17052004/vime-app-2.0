@@ -51,12 +51,47 @@ async function contratosAtivosComBucket(locadorId) {
       inquilino: true,
       kitnet: true,
       unidade: true,
-      receitas: { where: { status: "ATRASADA" }, orderBy: { vencimento: "asc" } },
     },
   });
 
+  const contratoPorId = new Map(contratos.map((c) => [c.id, c]));
+  const contratoPorInquilinoId = new Map(contratos.map((c) => [c.inquilinoId, c]));
+
+  // A cobrança do aluguel normalmente só é criada com inquilinoId (ver
+  // gatewayPagamentoService.resolverPagador) -- contratoId fica vazio na
+  // maioria das receitas. Usar só `contrato.receitas` (relação por
+  // contratoId) deixava quase todo mundo "em dia" mesmo com atraso de
+  // verdade no Financeiro (bug relatado pelo usuário em 10/12/2026) --
+  // por isso busca também por inquilinoId, não só pela relação direta.
+  const receitasAtrasadas = await prisma.receita.findMany({
+    where: {
+      status: "ATRASADA",
+      OR: [
+        { contratoId: { in: [...contratoPorId.keys()] } },
+        { inquilinoId: { in: [...contratoPorInquilinoId.keys()] } },
+      ],
+    },
+    orderBy: { vencimento: "asc" },
+  });
+
+  const maisAntigaPorContrato = new Map();
+
+  for (const receita of receitasAtrasadas) {
+
+    const contrato = (receita.contratoId && contratoPorId.get(receita.contratoId))
+      || (receita.inquilinoId && contratoPorInquilinoId.get(receita.inquilinoId));
+
+    if (!contrato) continue;
+
+    const atual = maisAntigaPorContrato.get(contrato.id);
+    if (!atual || new Date(receita.vencimento) < new Date(atual.vencimento)) {
+      maisAntigaPorContrato.set(contrato.id, receita);
+    }
+
+  }
+
   return contratos.map((contrato) => {
-    const maisAntiga = contrato.receitas[0];
+    const maisAntiga = maisAntigaPorContrato.get(contrato.id);
     const diasAtraso = maisAntiga?.vencimento ? Math.max(0, diasAtrasoDe(maisAntiga.vencimento)) : 0;
     let bucket;
     if (!maisAntiga) bucket = "CONTRATOS_EM_DIA";
@@ -98,7 +133,7 @@ const FONTES = {
   CONTRATOS_ATRASADO: { rotulo: "Inquilinos atrasados", etiqueta: { nome: "Atrasado", cor: "#e8a100" }, ...fonteBucket("CONTRATOS_ATRASADO") },
   CONTRATOS_ATRASADO_3D: { rotulo: "Atrasados há 3+ dias", etiqueta: { nome: "Atrasado há 3 dias", cor: "#e8590c" }, ...fonteBucket("CONTRATOS_ATRASADO_3D") },
   CONTRATOS_ATRASADO_5D: { rotulo: "Atrasados há 5+ dias", etiqueta: { nome: "Atrasado há 5 dias", cor: "#e03131" }, ...fonteBucket("CONTRATOS_ATRASADO_5D") },
-  CONTRATOS_ATRASADO_7D: { rotulo: "Atrasados há 7+ dias", etiqueta: { nome: "Atrasado há 7 dias", cor: "#9c36b5" }, ...fonteBucket("CONTRATOS_ATRASADO_7D") },
+  CONTRATOS_ATRASADO_7D: { rotulo: "Atrasados há 7 dias ou mais", etiqueta: { nome: "Atrasado há 7 dias ou mais", cor: "#9c36b5" }, ...fonteBucket("CONTRATOS_ATRASADO_7D") },
 
   RECEITAS_ATRASADAS: {
 
@@ -127,6 +162,8 @@ const FONTES = {
   CONTRATOS_ENCERRADOS: {
 
     rotulo: "Contratos encerrados",
+
+    etiqueta: { nome: "Encerrado", cor: "#868e96" },
 
     buscar: (locadorId) =>
       prisma.contrato.findMany({
