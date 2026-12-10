@@ -181,6 +181,11 @@ export default function SolicitacaoCard({
                   <p className="text-[var(--text)] font-semibold mt-1">
                     {item.titulo}
                   </p>
+                  {item.valor != null && (
+                    <p className="text-emerald-400 text-sm font-semibold mt-0.5">
+                      R$ {Number(item.valor).toFixed(2)}
+                    </p>
+                  )}
                 </div>
 
                 <div>
@@ -211,6 +216,12 @@ export default function SolicitacaoCard({
                   <Badge variant={config.badge}>
                     {item.status}
                   </Badge>
+
+                  {item.categoria && (
+                    <Badge variant="gray">
+                      {item.categoria}
+                    </Badge>
+                  )}
 
                   {(() => {
                     const aprovacao = APROVACAO_CONFIG[item.aprovacaoStatus] || APROVACAO_CONFIG.AGUARDANDO;

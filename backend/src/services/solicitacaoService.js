@@ -49,6 +49,8 @@ const CAMPOS_SOLICITACAO = {
   responsavel: 'responsável',
   status: 'status',
   prazo: { rotulo: 'prazo', tipo: 'data' },
+  categoria: 'categoria',
+  valor: 'valor',
 };
 
 const listar = (usuario) => {

@@ -772,6 +772,13 @@ model Solicitacao {
   aprovacaoEm     DateTime?
   aprovacaoPor    String?
 
+  // Pedido do usuário em 10/12/2026: categorizar e precificar cada
+  // solicitação pra dar pra enxergar "quanto foi gasto" no Relatório,
+  // não só contagem por status como era antes. Texto livre (não enum),
+  // mesmo padrão do resto do schema -- ver SolicitacaoRelatorios.jsx.
+  categoria String?
+  valor     Float?
+
   mensagens SolicitacaoMensagem[]
 
   createdAt DateTime @default(now())

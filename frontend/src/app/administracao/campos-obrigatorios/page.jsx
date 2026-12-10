@@ -111,6 +111,8 @@ const MODULOS = [
       { campo: "titulo", label: "Título" },
       { campo: "descricao", label: "Descrição" },
       { campo: "prazo", label: "Prazo" },
+      { campo: "categoria", label: "Categoria" },
+      { campo: "valor", label: "Valor" },
     ],
   },
   {

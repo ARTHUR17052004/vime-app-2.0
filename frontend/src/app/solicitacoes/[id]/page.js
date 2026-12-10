@@ -360,6 +360,30 @@ export default function DetalhesSolicitacaoPage() {
 
           </div>
 
+          <div>
+
+            <p className="text-[var(--text-subtle)]">
+              Categoria
+            </p>
+
+            <h3 className="font-semibold text-[var(--text)]">
+              {solicitacao.categoria || "-"}
+            </h3>
+
+          </div>
+
+          <div>
+
+            <p className="text-[var(--text-subtle)]">
+              Valor
+            </p>
+
+            <h3 className="font-semibold text-[var(--text)]">
+              {solicitacao.valor != null ? `R$ ${Number(solicitacao.valor).toFixed(2)}` : "-"}
+            </h3>
+
+          </div>
+
         </div>
 
       </div>

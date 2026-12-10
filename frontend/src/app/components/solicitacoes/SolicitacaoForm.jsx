@@ -12,14 +12,22 @@ import { CamposObrigatoriosService } from "../../../services/camposObrigatorios.
 import { obterCamposFaltando, mensagemCamposFaltando } from "../../../utils/validacaoObrigatorios";
 import { lerArquivoComoDataUrl } from "../../../utils/arquivoMidia";
 
-const CAMPOS = ["titulo", "descricao", "prazo", "observacoes"];
+const CAMPOS = ["titulo", "descricao", "prazo", "observacoes", "categoria", "valor"];
 
 const ROTULOS = {
   titulo: "Título",
   descricao: "Descrição",
   prazo: "Prazo",
   observacoes: "Observações",
+  categoria: "Categoria",
+  valor: "Valor",
 };
+
+// Pedido do usuário em 10/12/2026: categorizar a compra/solicitação pra
+// dar pra ver gastos por categoria no Relatório (ver
+// SolicitacaoRelatorios.jsx). Texto livre no banco, lista fixa aqui só
+// pra manter consistência entre quem cadastra.
+const CATEGORIAS = ["Material", "Mobília", "Serviço", "Manutenção", "Outro"];
 
 export default function SolicitacaoForm({
   onSave,
@@ -63,6 +71,8 @@ export default function SolicitacaoForm({
     descricao: "",
     prazo: "",
     observacoes: "",
+    categoria: "",
+    valor: "",
 
   });
 
@@ -92,6 +102,10 @@ export default function SolicitacaoForm({
 
         observacoes: solicitacaoEditando.observacoes || "",
 
+        categoria: solicitacaoEditando.categoria || "",
+
+        valor: solicitacaoEditando.valor ?? "",
+
       });
 
       return;
@@ -109,6 +123,10 @@ export default function SolicitacaoForm({
       prazo: "",
 
       observacoes: "",
+
+      categoria: "",
+
+      valor: "",
 
     });
 
@@ -192,6 +210,7 @@ export default function SolicitacaoForm({
 
     onSave({
       ...form,
+      valor: form.valor === "" ? null : Number(form.valor),
       anexo,
     });
 
@@ -287,6 +306,51 @@ export default function SolicitacaoForm({
           className={input}
           required={obrigatorios.has("prazo")}
         />
+
+      </div>
+
+      <div className="grid sm:grid-cols-2 gap-6">
+
+        <div>
+
+          <label className="block text-sm font-semibold text-[var(--text-muted)] mb-2">
+            Categoria{obrigatorios.has("categoria") && <span className="text-red-400"> *</span>}
+          </label>
+
+          <select
+            name="categoria"
+            value={form.categoria}
+            onChange={alterarCampo}
+            className={input}
+            required={obrigatorios.has("categoria")}
+          >
+            <option value="">Selecione (opcional)</option>
+            {CATEGORIAS.map((c) => (
+              <option key={c} value={c}>{c}</option>
+            ))}
+          </select>
+
+        </div>
+
+        <div>
+
+          <label className="block text-sm font-semibold text-[var(--text-muted)] mb-2">
+            Valor (R$){obrigatorios.has("valor") && <span className="text-red-400"> *</span>}
+          </label>
+
+          <Input
+            type="number"
+            step="0.01"
+            min="0"
+            name="valor"
+            value={form.valor}
+            onChange={alterarCampo}
+            placeholder="0,00"
+            className={input}
+            required={obrigatorios.has("valor")}
+          />
+
+        </div>
 
       </div>
 

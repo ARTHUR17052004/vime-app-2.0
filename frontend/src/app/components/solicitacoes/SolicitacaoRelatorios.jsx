@@ -41,9 +41,26 @@ export default function SolicitacaoRelatorios({
         "REJEITADA"
     ).length;
 
+  // Pedido do usuário em 10/12/2026: ver quanto foi gasto, não só
+  // contar por status -- soma o valor de todas (mesmo as ainda não
+  // atendidas, já que "valor" é o orçamento/custo da compra, não uma
+  // confirmação de pagamento).
+  const totalGasto = solicitacoes.reduce(
+    (soma, item) => soma + (Number(item.valor) || 0),
+    0
+  );
+
+  const gastoPorCategoria = solicitacoes.reduce((mapa, item) => {
+    const chave = item.categoria || "Sem categoria";
+    mapa[chave] = (mapa[chave] || 0) + (Number(item.valor) || 0);
+    return mapa;
+  }, {});
+
   const colunas = [
     "Número",
     "Título",
+    "Categoria",
+    "Valor",
     "Responsável",
     "Status",
     "Prazo",
@@ -52,6 +69,8 @@ export default function SolicitacaoRelatorios({
   const linhas = solicitacoes.map((item) => [
     item.numero || "-",
     item.titulo || "-",
+    item.categoria || "-",
+    item.valor != null ? `R$ ${Number(item.valor).toFixed(2)}` : "-",
     item.responsavel || "-",
     item.status || "-",
     item.prazo
@@ -63,7 +82,7 @@ export default function SolicitacaoRelatorios({
 
     exportarPDF({
       titulo: "Relatório de Solicitações",
-      subtitulo: `Total: ${total} · Solicitadas: ${solicitadas} · Em Cotação: ${cotacao} · Aguardando Compra: ${compra} · Atendidas: ${atendidas} · Rejeitadas: ${rejeitadas}`,
+      subtitulo: `Total: ${total} · Solicitadas: ${solicitadas} · Em Cotação: ${cotacao} · Aguardando Compra: ${compra} · Atendidas: ${atendidas} · Rejeitadas: ${rejeitadas} · Total Gasto: R$ ${totalGasto.toFixed(2)}`,
       secoes: [
         {
           colunas,
@@ -199,6 +218,38 @@ export default function SolicitacaoRelatorios({
           </h3>
 
         </div>
+
+      </div>
+
+      <div className="bg-[var(--surface-2)] rounded-2xl border border-[var(--border-token)] p-6 mb-8">
+
+        <p className="text-sm text-[var(--text-subtle)] mb-1">
+          Total Gasto
+        </p>
+
+        <h3 className="text-3xl font-bold text-[var(--text)] mb-4">
+          R$ {totalGasto.toFixed(2)}
+        </h3>
+
+        {Object.keys(gastoPorCategoria).length > 0 && (
+
+          <div className="flex flex-wrap gap-3">
+
+            {Object.entries(gastoPorCategoria).map(([categoria, valor]) => (
+              <div
+                key={categoria}
+                className="rounded-xl border border-[var(--border-token)] bg-[var(--surface)] px-4 py-2"
+              >
+                <p className="text-xs text-[var(--text-faint)]">{categoria}</p>
+                <p className="text-sm font-semibold text-[var(--text)]">
+                  R$ {valor.toFixed(2)}
+                </p>
+              </div>
+            ))}
+
+          </div>
+
+        )}
 
       </div>
 
