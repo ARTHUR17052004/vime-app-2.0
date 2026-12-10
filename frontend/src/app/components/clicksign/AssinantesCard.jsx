@@ -18,13 +18,23 @@ function extrairDocumentos(resposta) {
 
 export default function AssinantesCard() {
   const [documentos, setDocumentos] = useState([]);
+  const [contratos, setContratos] = useState([]);
   const [carregando, setCarregando] = useState(true);
 
   useEffect(() => {
     async function carregar() {
       try {
-        const resposta = await ClicksignService.listarDocumentos();
+        const [resposta, respostaContratos] = await Promise.all([
+          ClicksignService.listarDocumentos(),
+          // Contratos de locação vão por envelope (API v3) e não trazem
+          // "signers" prontos como a listagem de documentos avulsos (API
+          // v1) -- o inquilino é o assinante que já conhecemos sem
+          // precisar de outra chamada à Clicksign (bug relatado pelo
+          // usuário em 10/12/2026: faltavam os assinantes dos contratos).
+          ClicksignService.listarContratosEnviados().catch(() => ({ data: [] })),
+        ]);
         setDocumentos(extrairDocumentos(resposta));
+        setContratos((respostaContratos?.data || respostaContratos) || []);
       } catch (err) {
         console.error("Erro ao carregar assinantes:", err);
       } finally {
@@ -36,13 +46,21 @@ export default function AssinantesCard() {
   }, []);
 
   // Assinantes são derivados dos "signers" que a Clicksign devolve junto
-  // de cada documento — quando não há documentos reais ainda, não há
-  // como listar assinantes (evitamos inventar dados).
-  const assinantes = documentos.flatMap((doc) =>
-    Array.isArray(doc.signers)
-      ? doc.signers.map((s) => ({ ...s, documento: doc.filename || doc.key }))
-      : []
-  );
+  // de cada documento avulso, mais o inquilino de cada contrato enviado
+  // por envelope — quando não há nenhum dos dois ainda, não há como
+  // listar assinantes (evitamos inventar dados).
+  const assinantes = [
+    ...documentos.flatMap((doc) =>
+      Array.isArray(doc.signers)
+        ? doc.signers.map((s) => ({ ...s, documento: doc.filename || doc.key }))
+        : []
+    ),
+    ...contratos.map((c) => ({
+      name: c.inquilino?.nome,
+      email: c.inquilino?.email,
+      documento: `Contrato - ${c.inquilino?.nome || "inquilino"}`,
+    })),
+  ];
 
   return (
     <div id="clicksign-assinantes" className="rounded-3xl border border-[var(--border-token)] bg-[var(--surface)] backdrop-blur-xl p-6 shadow-xl">

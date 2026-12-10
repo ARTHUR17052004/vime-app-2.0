@@ -27,15 +27,35 @@ function infoEvento(doc) {
   return { titulo: "Aguardando assinatura", cor: "text-yellow-400", icone: Clock3 };
 }
 
+function infoEventoContrato(c) {
+  if (c.status === "CANCELADO") {
+    return { titulo: "Contrato cancelado", cor: "text-red-400", icone: XCircle };
+  }
+  if (c.status === "ATIVO") {
+    return { titulo: "Contrato assinado", cor: "text-emerald-400", icone: CheckCircle2 };
+  }
+  return { titulo: "Aguardando assinatura", cor: "text-yellow-400", icone: Clock3 };
+}
+
 export default function HistoricoCard() {
   const [documentos, setDocumentos] = useState([]);
+  const [contratos, setContratos] = useState([]);
   const [carregando, setCarregando] = useState(true);
 
   useEffect(() => {
     async function carregar() {
       try {
-        const resposta = await ClicksignService.listarDocumentos();
+        const [resposta, respostaContratos] = await Promise.all([
+          ClicksignService.listarDocumentos(),
+          // Contratos de locação vão por envelope (API v3), separado dos
+          // documentos avulsos (API v1) -- sem isso o histórico nunca
+          // mostrava os contratos de verdade enviados pelo sistema, só os
+          // documentos soltos da tela de "Documentos" (bug relatado pelo
+          // usuário em 10/12/2026).
+          ClicksignService.listarContratosEnviados().catch(() => ({ data: [] })),
+        ]);
         setDocumentos(extrairDocumentos(resposta));
+        setContratos((respostaContratos?.data || respostaContratos) || []);
       } catch (err) {
         console.error("Erro ao carregar histórico:", err);
       } finally {
@@ -45,6 +65,21 @@ export default function HistoricoCard() {
 
     carregar();
   }, []);
+
+  const eventos = [
+    ...documentos.map((doc) => ({
+      chave: doc.key || doc.id,
+      data: doc.uploaded_at || doc.created_at || 0,
+      ...infoEvento(doc),
+      subtitulo: doc.filename || doc.key || "Documento",
+    })),
+    ...contratos.map((c) => ({
+      chave: c.id,
+      data: c.clicksignEnviadoEm || 0,
+      ...infoEventoContrato(c),
+      subtitulo: `Contrato - ${c.inquilino?.nome || "inquilino"}`,
+    })),
+  ].sort((a, b) => new Date(b.data).getTime() - new Date(a.data).getTime());
 
   return (
     <div id="clicksign-historico" className="rounded-3xl border border-[var(--border-token)] bg-[var(--surface)] backdrop-blur-xl p-6 shadow-xl">
@@ -76,22 +111,21 @@ export default function HistoricoCard() {
 
       {carregando ? (
         <p className="text-center text-slate-400 py-6">Carregando...</p>
-      ) : documentos.length === 0 ? (
+      ) : eventos.length === 0 ? (
         <p className="text-center text-slate-500 py-6">
           Nenhuma movimentação registrada ainda. O histórico é preenchido conforme documentos são enviados e assinados.
         </p>
       ) : (
         <div className="space-y-5">
 
-          {documentos.map((doc, index) => {
+          {eventos.map((evento, index) => {
 
-            const info = infoEvento(doc);
-            const Icon = info.icone;
+            const Icon = evento.icone;
 
             return (
 
               <div
-                key={doc.key || doc.id || index}
+                key={evento.chave || index}
                 className="flex gap-4"
               >
 
@@ -101,12 +135,12 @@ export default function HistoricoCard() {
 
                     <Icon
                       size={20}
-                      className={info.cor}
+                      className={evento.cor}
                     />
 
                   </div>
 
-                  {index !== documentos.length - 1 && (
+                  {index !== eventos.length - 1 && (
                     <div className="mt-2 h-12 w-px bg-slate-700" />
                   )}
 
@@ -116,13 +150,13 @@ export default function HistoricoCard() {
 
                   <h3 className="font-semibold text-[var(--text)]">
 
-                    {info.titulo}
+                    {evento.titulo}
 
                   </h3>
 
                   <p className="mt-2 text-sm text-slate-400">
 
-                    {doc.filename || doc.key || "Documento"}
+                    {evento.subtitulo}
 
                   </p>
 

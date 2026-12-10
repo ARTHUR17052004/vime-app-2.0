@@ -1,6 +1,7 @@
 const { chavesDoEscopo, filtrarDocumentos } = require("../utils/escopoClicksign");
 const clicksignService = require("../services/clicksignService");
 const ClicksignApi = require("../services/ClicksignApi");
+const contratoService = require("../services/contratoService");
 
 const config = async (req, res) => {
   return res.json({
@@ -46,6 +47,20 @@ const sincronizar = async (req, res) => {
   return res.json({
     success: true,
     data: dados
+  });
+
+};
+
+// Contratos (fluxo de envelope, API v3) enviados pra assinatura --
+// completa o painel de /clicksign, que sozinho só enxerga a API v1
+// (documentos avulsos).
+const listarContratosEnviados = async (req, res) => {
+
+  const contratos = await contratoService.listarEnviadosClicksign(req.usuario);
+
+  return res.json({
+    success: true,
+    data: contratos
   });
 
 };
@@ -159,6 +174,7 @@ module.exports = {
 
   enviarDocumento,
   sincronizar,
+  listarContratosEnviados,
 
   listarDocumentosApi,
   criarDocumentoApi,

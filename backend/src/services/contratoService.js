@@ -174,6 +174,29 @@ const listar = (usuario) => {
   });
 };
 
+// Contratos enviados pra assinatura (API v3/envelopes) -- usado no
+// dashboard de /clicksign, que antes só enxergava a API v1 (documentos
+// avulsos, ver ClicksignApiV3.js) e por isso nunca mostrava contratos de
+// verdade ainda aguardando assinatura, mesmo com um pendente de verdade
+// na própria Clicksign (bug relatado pelo usuário em 10/12/2026).
+const listarEnviadosClicksign = (usuario) => {
+  return prisma.contrato.findMany({
+    where: {
+      ...filtroContrato(usuario),
+      clicksignEnvelopeId: { not: null },
+    },
+    select: {
+      id: true,
+      status: true,
+      clicksignEnvelopeId: true,
+      clicksignSigningUrl: true,
+      clicksignEnviadoEm: true,
+      inquilino: { select: { nome: true, email: true } },
+    },
+    orderBy: { clicksignEnviadoEm: 'desc' },
+  });
+};
+
 const buscarPorId = async (id, usuario) => {
 
   const contrato = await prisma.contrato.findUnique({
@@ -1317,6 +1340,7 @@ const ajustarVencimento = async (id, novoDia, autor) => {
 
 module.exports = {
   listar,
+  listarEnviadosClicksign,
   buscarPorId,
   criar,
   atualizar,

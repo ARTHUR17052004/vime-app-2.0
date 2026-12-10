@@ -58,6 +58,10 @@ export const ClicksignService = {
     return api("/clicksign/documentos");
   },
 
+  listarContratosEnviados() {
+    return api("/clicksign/contratos");
+  },
+
   criarDocumento(dados) {
     return api("/clicksign/documentos", {
       method: "POST",

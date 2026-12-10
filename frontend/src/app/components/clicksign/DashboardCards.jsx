@@ -19,15 +19,25 @@ function extrairDocumentos(resposta) {
 
 export default function DashboardCards() {
   const [documentos, setDocumentos] = useState([]);
+  const [contratos, setContratos] = useState([]);
   const [modoMock, setModoMock] = useState(false);
   const [carregando, setCarregando] = useState(true);
 
   useEffect(() => {
     async function carregar() {
       try {
-        const resposta = await ClicksignService.listarDocumentos();
+        const [resposta, respostaContratos] = await Promise.all([
+          ClicksignService.listarDocumentos(),
+          // Documentos avulsos (API v1) são só parte do que passa pela
+          // Clicksign -- contratos de locação vão por envelope (API v3) e,
+          // sem isso, um contrato de verdade ainda aguardando assinatura
+          // aparecia como "0" aqui mesmo já pendente na própria Clicksign
+          // (bug relatado pelo usuário em 10/12/2026).
+          ClicksignService.listarContratosEnviados().catch(() => ({ data: [] })),
+        ]);
         setModoMock(!!(resposta?.data || resposta)?.mock);
         setDocumentos(extrairDocumentos(resposta));
+        setContratos((respostaContratos?.data || respostaContratos) || []);
       } catch (err) {
         console.error("Erro ao carregar indicadores da Clicksign:", err);
       } finally {
@@ -38,16 +48,19 @@ export default function DashboardCards() {
     carregar();
   }, []);
 
-  const concluidos = documentos.filter((d) => d.finished || d.status === "closed").length;
+  const contratosAguardando = contratos.filter((c) => c.status === "PENDENTE").length;
+  const contratosConcluidos = contratos.filter((c) => c.status === "ATIVO").length;
+
+  const concluidos = documentos.filter((d) => d.finished || d.status === "closed").length + contratosConcluidos;
   // Só "running" conta como aguardando assinatura de verdade — bate
   // com o painel da própria Clicksign. Rascunho (nunca enviado) não é
   // "aguardando" ninguém, e cancelado obviamente também não.
-  const aguardando = documentos.filter((d) => d.status === "running").length;
+  const aguardando = documentos.filter((d) => d.status === "running").length + contratosAguardando;
 
   const cards = [
     {
       titulo: "Documentos Enviados",
-      valor: carregando ? "…" : String(documentos.length),
+      valor: carregando ? "…" : String(documentos.length + contratos.length),
       descricao: modoMock ? "Modo mock (sem token configurado)" : "Total via Clicksign",
       cor: "bg-blue-500/10",
       texto: "text-blue-400",

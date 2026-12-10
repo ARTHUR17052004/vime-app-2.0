@@ -48,6 +48,10 @@ router.post('/enviar', permissaoMiddleware('clicksign.enviar'), clicksignControl
 
 router.post('/sincronizar', permissaoMiddleware('clicksign.sincronizar'), clicksignController.sincronizar);
 
+// Contratos enviados via envelope (API v3) -- completa o painel, que
+// sozinho só enxerga /documentos (API v1, documentos avulsos).
+router.get('/contratos', permissaoMiddleware('clicksign.visualizar'), clicksignController.listarContratosEnviados);
+
 router.get("/documentos", permissaoMiddleware('clicksign.visualizar'), clicksignController.listarDocumentosApi);
 
 router.post("/documentos", permissaoMiddleware('clicksign.enviar'), clicksignController.criarDocumentoApi);

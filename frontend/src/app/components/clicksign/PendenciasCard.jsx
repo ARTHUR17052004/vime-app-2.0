@@ -4,8 +4,6 @@ import { useEffect, useState } from "react";
 
 import {
   Clock3,
-  XCircle,
-  CheckCircle2,
   ArrowRight,
 } from "lucide-react";
 
@@ -18,29 +16,25 @@ function extrairDocumentos(resposta) {
   return Array.isArray(lista) ? lista : [];
 }
 
-function infoStatus(doc) {
-  if (doc.status === "canceled") {
-    return { texto: "Recusado / Cancelado", cor: "text-red-400", icone: XCircle };
-  }
-  if (doc.finished || doc.status === "closed") {
-    return { texto: "Concluído", cor: "text-emerald-400", icone: CheckCircle2 };
-  }
-  if (doc.status === "draft") {
-    return { texto: "Rascunho (não enviado)", cor: "text-[var(--text-faint)]", icone: Clock3 };
-  }
-  return { texto: "Aguardando Assinatura", cor: "text-yellow-400", icone: Clock3 };
-}
-
 export default function PendenciasCard() {
   const [documentos, setDocumentos] = useState([]);
+  const [contratos, setContratos] = useState([]);
   const [carregando, setCarregando] = useState(true);
   const [mostrarTodos, setMostrarTodos] = useState(false);
 
   useEffect(() => {
     async function carregar() {
       try {
-        const resposta = await ClicksignService.listarDocumentos();
+        const [resposta, respostaContratos] = await Promise.all([
+          ClicksignService.listarDocumentos(),
+          // Contratos de locação vão por envelope (API v3), separado dos
+          // documentos avulsos acima (API v1) -- sem isso um contrato de
+          // verdade aguardando assinatura nunca aparecia aqui (bug
+          // relatado pelo usuário em 10/12/2026).
+          ClicksignService.listarContratosEnviados().catch(() => ({ data: [] })),
+        ]);
         setDocumentos(extrairDocumentos(resposta));
+        setContratos((respostaContratos?.data || respostaContratos) || []);
       } catch (err) {
         console.error("Erro ao carregar pendências:", err);
       } finally {
@@ -54,13 +48,26 @@ export default function PendenciasCard() {
   // Só "running" conta como pendência de verdade — bate com a aba "Em
   // processo" do painel da própria Clicksign. Rascunho (nunca enviado)
   // e cancelado não são "aguardando assinatura".
-  const pendentes = documentos
+  const pendentesDocumentos = documentos
     .filter((doc) => doc.status === "running")
-    .sort((a, b) => {
-      const dataA = new Date(a.uploaded_at || a.created_at || 0).getTime();
-      const dataB = new Date(b.uploaded_at || b.created_at || 0).getTime();
-      return dataB - dataA;
-    });
+    .map((doc) => ({
+      chave: doc.key || doc.id,
+      titulo: doc.filename || doc.key || "Documento",
+      data: doc.uploaded_at || doc.created_at || 0,
+      link: null,
+    }));
+
+  const pendentesContratos = contratos
+    .filter((c) => c.status === "PENDENTE")
+    .map((c) => ({
+      chave: c.id,
+      titulo: `Contrato - ${c.inquilino?.nome || "inquilino"}`,
+      data: c.clicksignEnviadoEm || 0,
+      link: c.clicksignSigningUrl || `/contratos/${c.id}`,
+    }));
+
+  const pendentes = [...pendentesDocumentos, ...pendentesContratos]
+    .sort((a, b) => new Date(b.data).getTime() - new Date(a.data).getTime());
 
   const visiveis = mostrarTodos ? pendentes : pendentes.slice(0, 4);
 
@@ -105,20 +112,26 @@ export default function PendenciasCard() {
       ) : (
         <div className="space-y-4">
 
-          {visiveis.map((doc, index) => {
-
-            const info = infoStatus(doc);
-            const Icon = info.icone;
+          {visiveis.map((item, index) => {
 
             return (
 
               <div
-                key={doc.key || doc.id || index}
+                key={item.chave || index}
                 onClick={async () => {
-                  const id = doc.key || doc.id;
-                  if (!id) return;
+                  if (item.link) {
+                    // Contrato: link externo da Clicksign (assinar agora) ou,
+                    // na falta dele, a página do contrato dentro do sistema.
+                    if (item.link.startsWith("http")) {
+                      window.open(item.link, "_blank");
+                    } else {
+                      window.location.href = item.link;
+                    }
+                    return;
+                  }
+                  if (!item.chave) return;
                   try {
-                    const url = await obterLinkClicksign(id);
+                    const url = await obterLinkClicksign(item.chave);
                     window.open(url, "_blank");
                   } catch {
                     window.open("https://app.clicksign.com", "_blank");
@@ -131,9 +144,9 @@ export default function PendenciasCard() {
 
                   <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-700">
 
-                    <Icon
+                    <Clock3
                       size={22}
-                      className={info.cor}
+                      className="text-yellow-400"
                     />
 
                   </div>
@@ -142,7 +155,7 @@ export default function PendenciasCard() {
 
                     <h3 className="font-semibold text-[var(--text)]">
 
-                      {doc.filename || doc.key || "Documento"}
+                      {item.titulo}
 
                     </h3>
 
@@ -152,9 +165,9 @@ export default function PendenciasCard() {
 
                 <div className="flex items-center gap-4">
 
-                  <span className={`${info.cor} text-sm font-medium`}>
+                  <span className="text-yellow-400 text-sm font-medium">
 
-                    {info.texto}
+                    Aguardando Assinatura
 
                   </span>
 
