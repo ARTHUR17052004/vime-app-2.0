@@ -175,6 +175,14 @@ const TIPOS = [
     mensagemPadrao: "{{autor}}: {{situacao}} ({{titulo}} -- {{numero}}).",
   },
 
+  {
+    chave: "FEEDBACK_NOVO", grupo: "Feedbacks", rotulo: "Novo feedback de inquilino",
+    descricao: "Quando um inquilino envia um feedback pelo QR Code da kitnet.",
+    titulos: ["Novo feedback de inquilino"],
+    variaveis: ["kitnet", "categoria"],
+    mensagemPadrao: "📋 Novo feedback da kitnet {{kitnet}} -- categoria: {{categoria}}.",
+  },
+
   // Sem variaveis/mensagemPadrao de propósito -- a "mensagem" aqui É o
   // texto literal recebido no WhatsApp, não dá pra padronizar com
   // placeholder.

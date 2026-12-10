@@ -66,6 +66,8 @@ const fechaduraRoutes = require("./src/routes/fechaduraRoutes");
 const serasaRoutes = require("./src/routes/serasaRoutes");
 const agendaRoutes = require("./src/routes/agendaRoutes");
 const kanbanRoutes = require("./src/routes/kanbanRoutes");
+const feedbackRoutes = require("./src/routes/feedbackRoutes");
+const feedbackPublicoRoutes = require("./src/routes/feedbackPublicoRoutes");
 
 const errorMiddleware = require("./src/middlewares/errorMiddleware");
 
@@ -181,6 +183,8 @@ app.use("/fechaduras", fechaduraRoutes);
 app.use("/serasa", serasaRoutes);
 app.use("/agenda", agendaRoutes);
 app.use("/kanban", kanbanRoutes);
+app.use("/feedbacks", feedbackRoutes);
+app.use("/feedback-publico", feedbackPublicoRoutes);
 
 app.use((req, res) => {
   return res.status(404).json({

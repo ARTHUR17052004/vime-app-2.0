@@ -999,6 +999,47 @@ const exigirConfirmacaoAtivarCredencialFechadura = async (req, res, next) => {
 
 };
 
+const exigirConfirmacaoExclusaoFeedback = async (req, res, next) => {
+
+  if (!req.body?.senhaConfirmacao) {
+    return res.status(400).json({
+      success: false,
+      message: "Digite sua senha pra confirmar a exclusão do feedback.",
+    });
+  }
+
+  try {
+
+    const usuario = await prisma.usuario.findUnique({
+      where: { id: req.usuario.id },
+    });
+
+    const senhaValida =
+      usuario && (await bcrypt.compare(req.body.senhaConfirmacao, usuario.senha));
+
+    if (!senhaValida) {
+      return res.status(403).json({
+        success: false,
+        message: "Senha incorreta.",
+      });
+    }
+
+    return next();
+
+  } catch (error) {
+
+    console.error(error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Erro ao validar a senha.",
+    });
+
+  }
+
+};
+
+module.exports.exigirConfirmacaoExclusaoFeedback = exigirConfirmacaoExclusaoFeedback;
 module.exports.exigirConfirmacaoDesligarDisjuntor = exigirConfirmacaoDesligarDisjuntor;
 module.exports.exigirConfirmacaoDestrancarFechadura = exigirConfirmacaoDestrancarFechadura;
 module.exports.exigirConfirmacaoExcluirCredencialFechadura = exigirConfirmacaoExcluirCredencialFechadura;

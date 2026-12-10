@@ -96,6 +96,7 @@ model Kitnet {
   inquilinos          Inquilino[]
   unidade             Unidade         @relation(fields: [unidadeId], references: [id], onDelete: Cascade)
   vistorias           Vistoria[]
+  feedbacks           FeedbackInquilino[]
 
   // Rede de Energia (disjuntor Tuya por kitnet) -- pedido do usuário em
   // 02/12/2026. Null = ainda sem disjuntor físico conectado nessa
@@ -121,6 +122,40 @@ model Kitnet {
 
   @@index([status])
   @@index([unidadeId])
+}
+
+// Feedback do inquilino via QR code (pedido do usuário em 10/12/2026) --
+// um código fixo POR KITNET (nunca muda, dá pra plastificar e colar na
+// porta -- qualquer inquilino que morar ali usa o mesmo), que abre uma
+// página pública (sem login, ver feedbackPublicoRoutes.js) pra relatar
+// um problema. Mora em tela própria ("Feedbacks"), não vira Solicitação
+// automaticamente -- é a reação do inquilino, não necessariamente um
+// pedido de compra/manutenção que precise seguir aquele fluxo.
+model FeedbackInquilino {
+  id        String   @id @default(uuid())
+  kitnetId  String
+  kitnet    Kitnet   @relation(fields: [kitnetId], references: [id], onDelete: Cascade)
+  // Resolvido a partir do locador da kitnet na criação (kitnet nunca
+  // muda de locador depois, mas evita precisar de um join toda vez só
+  // pra escopar a listagem por conta).
+  locadorId String?
+
+  categoria String
+  descricao String
+
+  // Preenchimento opcional -- a página pública não pede login nem exige
+  // se identificar, só ajuda o locador a responder se quiser.
+  nomeInformado    String?
+  contatoInformado String?
+
+  // NOVO -> LIDO -> RESOLVIDO (triagem simples, sem motivo/observação
+  // como as exclusões sensíveis -- aqui é só marcar "já vi"/"resolvido").
+  status String @default("NOVO")
+
+  createdAt DateTime @default(now())
+
+  @@index([kitnetId])
+  @@index([locadorId])
 }
 
 model Inquilino {

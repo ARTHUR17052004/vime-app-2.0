@@ -63,6 +63,13 @@ const filtroSolicitacao = (usuario) => {
   return { OR: [{ locadorId: usuario.locadorId }, { criadoPorId: usuario.id }] };
 };
 
+// locadorId já vem gravado direto no FeedbackInquilino (resolvido a
+// partir da kitnet na criação), sem precisar de join.
+const filtroFeedback = (usuario) => {
+  if (!usuario?.locadorId) return {};
+  return { locadorId: usuario.locadorId };
+};
+
 module.exports = {
   filtroSolicitacao,
   filtroUnidade,
@@ -72,4 +79,5 @@ module.exports = {
   filtroReceita,
   filtroDespesa,
   filtroVistoria,
+  filtroFeedback,
 };

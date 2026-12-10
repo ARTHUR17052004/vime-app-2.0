@@ -22,6 +22,7 @@ import {
   ShieldAlert,
   CalendarDays,
   Lock,
+  MessageSquare,
 } from "lucide-react";
 
 // `permissao` é a chave conferida contra usuario.permissoes (ver
@@ -132,6 +133,12 @@ const menuConfig = [
         href: "/vistorias",
         icon: ShieldCheck,
         permissao: "vistorias.visualizar",
+      },
+      {
+        label: "Feedbacks",
+        href: "/feedbacks",
+        icon: MessageSquare,
+        permissao: "feedbacks.visualizar",
       },
     ],
   },

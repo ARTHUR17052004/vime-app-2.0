@@ -190,6 +190,13 @@ const CATALOGO = [
     acoes: ["visualizar", "criar", "editar", "excluir"],
   },
   {
+    // Feedback do inquilino via QR Code fixo na kitnet (sem login) --
+    // pedido do usuário em 10/12/2026.
+    modulo: "Feedbacks",
+    chave: "feedbacks",
+    acoes: ["visualizar", "triagem", "excluir", "qrcode"],
+  },
+  {
     modulo: "Configurações",
     chave: "configuracoes",
     acoes: ["visualizar", "editar"],
@@ -254,6 +261,8 @@ const ROTULOS_ACAO = {
   enviarSerasa: "Enviar/remover cobrança do Serasa -- negativar o inquilino (envio exige senha + motivo)",
   editarValor: "Editar cobrança (exige senha + motivo)",
   classificar: "Classificar solicitações",
+  triagem: "Marcar feedback como lido/resolvido",
+  qrcode: "Gerar/baixar QR Code da kitnet",
   testarConexao: "Testar conexão",
   enviar: "Enviar",
   cancelar: "Cancelar",

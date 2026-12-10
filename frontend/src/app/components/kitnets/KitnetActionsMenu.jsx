@@ -9,12 +9,14 @@ import {
   Trash2,
   Zap,
   Lock,
+  QrCode,
 } from "lucide-react";
 
 import { useRouter } from "next/navigation";
 
 import ActionMenu from "../ui/ActionMenu";
 import { usePermissao } from "../../../hooks/usePermissao";
+import KitnetFeedbackQrModal from "./KitnetFeedbackQrModal";
 
 export default function KitnetActionsMenu({
   kitnet,
@@ -28,8 +30,10 @@ export default function KitnetActionsMenu({
   const podeExcluir = usePermissao("kitnets.excluir");
   const podeVerEnergia = usePermissao("disjuntores.visualizar");
   const podeVerFechadura = usePermissao("fechaduras.visualizar");
+  const podeVerQrCode = usePermissao("feedbacks.qrcode");
 
   const [open, setOpen] = useState(false);
+  const [qrAberto, setQrAberto] = useState(false);
 
   const [position, setPosition] = useState({
     top: 0,
@@ -175,6 +179,20 @@ export default function KitnetActionsMenu({
           />
         )}
 
+        {podeVerQrCode && (
+          <MenuButton
+            icon={<QrCode size={17} />}
+            label="QR Code de Feedback"
+            onClick={() => {
+
+              setQrAberto(true);
+
+              setOpen(false);
+
+            }}
+          />
+        )}
+
         {podeEditar && (
           <MenuButton
             icon={<Pencil size={17} />}
@@ -205,6 +223,14 @@ export default function KitnetActionsMenu({
         )}
 
       </ActionMenu>
+
+      {podeVerQrCode && (
+        <KitnetFeedbackQrModal
+          aberto={qrAberto}
+          kitnet={kitnet}
+          onFechar={() => setQrAberto(false)}
+        />
+      )}
 
     </>
 
