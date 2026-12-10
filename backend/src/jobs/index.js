@@ -28,6 +28,7 @@ const avisoDisparoReceitas = require("./avisoDisparoReceitasJob");
 const enviarRelatoriosAgendados = require("./enviarRelatoriosAgendadosJob");
 const verificarVistoriasOrfas = require("./verificarVistoriasOrfasJob");
 const verificarExcedenteEnergia = require("./verificarExcedenteEnergiaJob");
+const verificarClicksignPendentes = require("./verificarClicksignPendentesJob");
 
 // Todo cron.schedule abaixo passa isso como 3º argumento -- processo
 // inteiro roda em TZ=UTC agora (ver server.js, bug do Prisma com
@@ -94,6 +95,13 @@ const iniciarJobs = () => {
   // A EFI nem webhook tem configurado ainda -- sem isso, uma cobrança
   // paga na EFI nunca seria reconhecida sozinha (ver verificarEfiJob.js).
   cron.schedule("*/15 * * * *", verificarEfi, FUSO);
+
+  // Mesmo motivo dos 3 jobs de pagamento acima: contrato enviado pra
+  // assinatura (Clicksign) só vira ATIVO sozinho via webhook, e não dá
+  // pra confirmar ao vivo que o webhook entrega certo pra todo evento
+  // (pedido do usuário em 10/12/2026, depois de uma dúvida real sobre o
+  // formato do aviso) -- ver verificarClicksignPendentesJob.js.
+  cron.schedule("*/15 * * * *", verificarClicksignPendentes, FUSO);
 
   // Envio agendado de relatório -- o usuário escolhe a hora exata que
   // quer receber, não pode esperar o lote diário das 8h (ver

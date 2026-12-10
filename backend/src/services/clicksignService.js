@@ -11,12 +11,15 @@ const contaPagamentoService = require("./contaPagamentoService");
 // Confere se o webhook realmente veio da Clicksign, usando o segredo
 // gerado pra esse endpoint (header "Content-Hmac: sha256=<hash>").
 //
-// MODO OBSERVAÇÃO: a documentação pública da Clicksign não deixa claro
-// se o cálculo é um HMAC de verdade (chave = segredo) ou um hash simples
-// do corpo concatenado com o segredo -- por segurança, aqui só REGISTRA
-// no log qual das duas contas bate com o header recebido, sem bloquear
-// nada ainda. Depois de confirmar nos logs qual delas bate com avisos
-// reais da Clicksign, trocar `apenasRegistrar` por `false` fecha a
+// MODO OBSERVAÇÃO: confirmado contra a documentação oficial em
+// 10/12/2026 (developers.clicksign.com/docs/seguranca-de-webhooks) que
+// o cálculo certo é SHA256(body + segredo) -- não HMAC de verdade (chave
+// = segredo), apesar do nome "Content-Hmac" do header. Isso bate com
+// `digestConcatenado` abaixo. Mesmo assim, segue só REGISTRANDO no log
+// (sem bloquear) até confirmar isso contra um aviso real recebido --
+// documentação pode estar desatualizada, e um falso negativo aqui
+// impediria todo contrato assinado de virar ATIVO sozinho. Depois de
+// confirmar nos logs, trocar `apenasRegistrar` por `false` fecha a
 // validação de verdade (rejeitar quando não bater).
 const apenasRegistrar = true;
 
@@ -187,6 +190,117 @@ const enviarDocumento = async (dados) => {
 };
 
 /* ==========================================
+   CONFIRMAR ASSINATURA / CANCELAMENTO
+   (compartilhado pelo webhook e pelo job de
+   reconciliação -- ver verificarClicksignPendentesJob.js)
+========================================== */
+
+// Pula fora se já estiver "ATIVO" (idempotente -- tanto um webhook
+// duplicado quanto o job de reconciliação podem chamar isso pro mesmo
+// contrato mais de uma vez).
+const confirmarContratoAssinado = async (documento, origemLog) => {
+
+  if (documento.status === "ATIVO") {
+    console.log(`[${origemLog}] Contrato ${documento.id} já estava ATIVO, nada a fazer.`);
+    return;
+  }
+
+  console.log(`[${origemLog}] Contrato ${documento.id} confirmado como assinado.`);
+
+  // Vai para "ATIVO" (não "ASSINADO") porque é esse o status que o
+  // resto do sistema já reconhece como "contrato vigente" — filtros
+  // de dashboard, contagem de vencimentos e a checagem de contrato
+  // duplicado em contratoService.criar todos olham para "ATIVO".
+  await prisma.contrato.update({
+    where: { id: documento.id },
+    data: { status: "ATIVO" }
+  });
+
+  // Cobrança do aluguel só nasce aqui — depois que o contrato foi
+  // assinado de verdade. Se chegar duplicado (webhook reenviado, ou
+  // job + webhook confirmando o mesmo contrato), não cria a mesma
+  // receita duas vezes.
+  const jaExiste = await prisma.receita.findFirst({
+    where: {
+      contratoId: documento.id,
+      categoria: "Aluguel"
+    }
+  });
+
+  if (!jaExiste) {
+
+    const contaDoContrato = await contaPagamentoService.resolverParaKitnet(documento.kitnetId, documento.locadorId);
+    const { multaValor, jurosValor } = multaJurosPadrao(contaDoContrato);
+
+    const receitaCriada = await prisma.receita.create({
+      data: {
+        contratoId: documento.id,
+        inquilinoId: documento.inquilinoId,
+        categoria: "Aluguel",
+        descricao: `Aluguel - ${documento.kitnet?.numero || documento.kitnet?.nome || ""}`,
+        valor: documento.valorAluguel,
+        vencimento: documento.dataInicio,
+        status: "PENDENTE",
+        multaValor,
+        jurosValor,
+      }
+    });
+
+    console.log(`[${origemLog}] Receita ${receitaCriada.id} criada para o contrato ${documento.id}.`);
+
+    await notificacaoService.criar({
+      origem: "CLICKSIGN",
+      titulo: "Contrato assinado",
+      mensagem: await notificacaoService.renderizarMensagem(
+        'CONTRATO_ASSINATURA',
+        { inquilino: documento.inquilino?.nome || "inquilino", situacao: "assinado na Clicksign" },
+        `Contrato de ${documento.inquilino?.nome || "inquilino"} foi assinado na Clicksign.`
+      ),
+      link: `/contratos/${documento.id}`
+    });
+
+    // Sem isso, quem estivesse com a tela de Contratos/Financeiro
+    // aberta só via o status novo depois de dar F5.
+    emitirAtualizacao("contrato");
+    emitirAtualizacao("receita");
+
+  } else {
+
+    emitirAtualizacao("contrato");
+
+    console.log(`[${origemLog}] Receita já existia para o contrato ${documento.id}, nada a fazer.`);
+
+  }
+
+};
+
+const confirmarContratoCancelado = async (documento, origemLog) => {
+
+  if (documento.status === "CANCELADO") return;
+
+  await prisma.contrato.update({
+    where: { id: documento.id },
+    data: { status: "CANCELADO" }
+  });
+
+  await notificacaoService.criar({
+    origem: "CLICKSIGN",
+    titulo: "Contrato cancelado na Clicksign",
+    mensagem: await notificacaoService.renderizarMensagem(
+      'CONTRATO_ASSINATURA',
+      { inquilino: documento.inquilino?.nome || "inquilino", situacao: "cancelado antes de assinar" },
+      `O envio para assinatura do contrato de ${documento.inquilino?.nome || "inquilino"} foi cancelado.`
+    ),
+    link: `/contratos/${documento.id}`
+  });
+
+  emitirAtualizacao("contrato");
+
+  console.log(`[${origemLog}] Contrato ${documento.id} marcado como CANCELADO.`);
+
+};
+
+/* ==========================================
    PROCESSAR WEBHOOK (chamado pela ClickSign)
 ========================================== */
 
@@ -222,114 +336,27 @@ const processarWebhook = async (evento) => {
     };
   }
 
-  // A Clicksign v1 não manda um evento chamado "signature_finished" — o
+  // A Clicksign não manda um evento chamado "signature_finished" — o
   // nome real depende de como o documento foi fechado: "close" (fechado
   // manualmente ou quando todos assinam) ou "auto_close" (fechamento
-  // automático, que é o que usamos em criarDocumento com auto_close:true).
-  // "document_closed" aparece na lista de eventos configuráveis do painel
-  // como sinônimo. Tratamos os três como "documento assinado".
+  // automático, que é o que usamos em criarDocumento/criarDocumentoDeModelo
+  // com auto_close:true). "document_closed" aparece na lista de eventos
+  // configuráveis do painel como sinônimo. Tratamos os três como
+  // "documento assinado". Confirmado contra a documentação oficial v3 em
+  // 10/12/2026 (developers.clicksign.com/docs/eventos): o formato do
+  // webhook (`event.name` + `document.key` soltos, sem referência a
+  // envelope) é o MESMO pra documentos criados via v1 ou v3 -- não
+  // precisou mudar nada aqui, só confirmar.
   const eventosDeAssinaturaCompleta = ["close", "auto_close", "document_closed"];
 
   switch (true) {
 
     case eventosDeAssinaturaCompleta.includes(nomeEvento):
-
-      console.log(`[Clicksign Webhook] Contrato ${documento.id} confirmado como assinado.`);
-
-      // Vai para "ATIVO" (não "ASSINADO") porque é esse o status que o
-      // resto do sistema já reconhece como "contrato vigente" — filtros
-      // de dashboard, contagem de vencimentos e a checagem de contrato
-      // duplicado em contratoService.criar todos olham para "ATIVO".
-      await prisma.contrato.update({
-        where: {
-          id: documento.id
-        },
-        data: {
-          status: "ATIVO"
-        }
-      });
-
-      // Cobrança do aluguel só nasce aqui — depois que o contrato foi
-      // assinado de verdade. Se o webhook chegar duplicado (a Clicksign
-      // pode reenviar), não cria a mesma receita duas vezes.
-      const jaExiste = await prisma.receita.findFirst({
-        where: {
-          contratoId: documento.id,
-          categoria: "Aluguel"
-        }
-      });
-
-      if (!jaExiste) {
-
-        const contaDoContrato = await contaPagamentoService.resolverParaKitnet(documento.kitnetId, documento.locadorId);
-        const { multaValor, jurosValor } = multaJurosPadrao(contaDoContrato);
-
-        const receitaCriada = await prisma.receita.create({
-          data: {
-            contratoId: documento.id,
-            inquilinoId: documento.inquilinoId,
-            categoria: "Aluguel",
-            descricao: `Aluguel - ${documento.kitnet?.numero || documento.kitnet?.nome || ""}`,
-            valor: documento.valorAluguel,
-            vencimento: documento.dataInicio,
-            status: "PENDENTE",
-            multaValor,
-            jurosValor,
-          }
-        });
-
-        console.log(`[Clicksign Webhook] Receita ${receitaCriada.id} criada para o contrato ${documento.id}.`);
-
-        await notificacaoService.criar({
-          origem: "CLICKSIGN",
-          titulo: "Contrato assinado",
-          mensagem: await notificacaoService.renderizarMensagem(
-            'CONTRATO_ASSINATURA',
-            { inquilino: documento.inquilino?.nome || "inquilino", situacao: "assinado na Clicksign" },
-            `Contrato de ${documento.inquilino?.nome || "inquilino"} foi assinado na Clicksign.`
-          ),
-          link: `/contratos/${documento.id}`
-        });
-
-        // Sem isso, quem estivesse com a tela de Contratos/Financeiro
-        // aberta só via o status novo depois de dar F5.
-        emitirAtualizacao("contrato");
-        emitirAtualizacao("receita");
-
-      } else {
-
-        emitirAtualizacao("contrato");
-
-        console.log(`[Clicksign Webhook] Receita já existia para o contrato ${documento.id}, nada a fazer.`);
-
-      }
-
+      await confirmarContratoAssinado(documento, "Clicksign Webhook");
       break;
 
     case nomeEvento === "cancel":
-
-      await prisma.contrato.update({
-        where: {
-          id: documento.id
-        },
-        data: {
-          status: "CANCELADO"
-        }
-      });
-
-      await notificacaoService.criar({
-        origem: "CLICKSIGN",
-        titulo: "Contrato cancelado na Clicksign",
-        mensagem: await notificacaoService.renderizarMensagem(
-          'CONTRATO_ASSINATURA',
-          { inquilino: documento.inquilino?.nome || "inquilino", situacao: "cancelado antes de assinar" },
-          `O envio para assinatura do contrato de ${documento.inquilino?.nome || "inquilino"} foi cancelado.`
-        ),
-        link: `/contratos/${documento.id}`
-      });
-
-      emitirAtualizacao("contrato");
-
+      await confirmarContratoCancelado(documento, "Clicksign Webhook");
       break;
 
   }
@@ -404,5 +431,7 @@ module.exports = {
   enviarDocumento,
   sincronizar,
   processarWebhook,
-  verificarAssinaturaWebhook
+  verificarAssinaturaWebhook,
+  confirmarContratoAssinado,
+  confirmarContratoCancelado
 };
