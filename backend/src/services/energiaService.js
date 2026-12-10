@@ -179,8 +179,14 @@ const gerarCobrancasExcedente = async () => {
 
   const [precoKwhExcedentePadrao, kitnets] = await Promise.all([
     obterPrecoKwhExcedentePadrao(),
+    // limiteEnergiaKwh: { gt: 0 }, não { not: null } -- 0 significa "sem
+    // limite" em todo o resto do sistema (statusDaKitnet usa checagem
+    // falsy); com { not: null } uma kitnet com limite 0 passava aqui e
+    // "excedia" o limite com qualquer consumo > 0, gerando cobrança do
+    // valor cheio todo dia sem nenhum aviso visual (bug achado na
+    // auditoria de 10/12/2026).
     prisma.kitnet.findMany({
-      where: { disjuntorDeviceId: { not: null }, limiteEnergiaKwh: { not: null } },
+      where: { disjuntorDeviceId: { not: null }, limiteEnergiaKwh: { gt: 0 } },
       include: { unidade: true },
     }),
   ]);
