@@ -144,9 +144,13 @@ const carregarFlagsAdmin = async (deviceId) => {
 
   const flags = await prisma.fechaduraCredencial.findMany({ where: { deviceId } });
 
+  // Chave só por tipo:unlockSn (sem userId) -- o userId de senha não é
+  // estável na Tuya (ver descoberta em tuyaFechaduraService.listarCredenciais),
+  // então ler o flag batendo também no userId faria o mesmo ehAdmin/
+  // bloqueado "sumir" quando o userId mudar de um load pro outro.
   const mapa = new Map();
   for (const flag of flags) {
-    mapa.set(`${flag.tipo}:${flag.userId}:${flag.unlockSn}`, flag);
+    mapa.set(`${flag.tipo}:${flag.unlockSn}`, flag);
   }
 
   return mapa;
@@ -170,7 +174,7 @@ const credenciais = async (req, res) => {
   ]);
 
   const dados = reais.map((credencial) => {
-    const flag = flags.get(`${credencial.tipo}:${credencial.userId}:${credencial.unlockSn}`);
+    const flag = flags.get(`${credencial.tipo}:${credencial.unlockSn}`);
     return {
       ...credencial,
       // gerenciavel já vem calculado do service (ver opmodeEstaAtivo em
@@ -255,6 +259,15 @@ const excluirCredencial = async (req, res) => {
 // administrador" -- só esconde da aba Usuários (pedido do usuário em
 // 09/12/2026: "só que essa é a senha adm, eu quero as digitais e
 // acesso de usuario, não de adm"), não mexe em nada na Tuya.
+//
+// NOTA: a chave única do FechaduraCredencial ainda inclui userId, mas
+// a LEITURA (carregarFlagsAdmin) já ignora ele -- userId de senha não
+// é estável (ver listarCredenciais). Isso significa que se o userId
+// "sorteado" mudar entre uma listagem e outra, o próximo marcar/
+// ativar grava uma linha NOVA (userId diferente) em vez de atualizar
+// a antiga -- a leitura ainda funciona (pega por tipo:unlockSn), só
+// fica uma linha órfã no banco de vez em quando. Aceitável por ora;
+// resolver de vez exigiria tirar userId da chave única (migração).
 const marcarAdmin = async (req, res) => {
 
   const { userId, tipo, unlockSn, ehAdmin } = req.body;
@@ -286,27 +299,22 @@ const acessos = async (req, res) => {
 
 };
 
-// Bloquear = tira o acesso daquele usuário sem excluir a digital/senha
-// (dá pra liberar de volta depois); liberar = exige senha, é a direção
-// sensível. Senha/permissão já conferidas pelo
-// exigirConfirmacaoLiberarCredencialFechadura. O "bloqueado" em si é
-// um schedule por usuário na Tuya (não tem como consultar de volta
-// fácil), por isso guarda o estado também no banco (mesma tabela do
-// ehAdmin) só pra pintar o botão certo na tela.
-const alterarBloqueioUsuario = async (req, res) => {
+// Ativar/desativar o acesso de um usuário -- testado ao vivo em
+// 10/12/2026 (ver tuyaFechaduraService.js): a Tuya NÃO tem nenhum
+// mecanismo real de bloquear/congelar credencial nesse modelo de
+// fechadura (confirmado duas vezes, inclusive contra o Dedo10 do
+// próprio admin). Por isso isso aqui é PURA ANOTAÇÃO no banco --
+// "desativar" é só o sistema registrando que aquele acesso não deveria
+// mais valer (lembrete pra ir tirar fisicamente a senha/digital no
+// teclado); "ativar" é o sistema registrando que o acesso foi
+// renovado/liberado (depois de já ter cadastrado uma nova senha/
+// digital no teclado físico). Nenhum dos dois sentidos chama a Tuya.
+// "Ativar" exige senha de confirmação (dá acesso de verdade pra
+// alguém) -- ver exigirConfirmacaoAtivarCredencialFechadura.
+const alterarStatusAcesso = async (req, res) => {
 
   const { userId, tipo, unlockSn, bloqueado } = req.body;
   const deviceId = req.params.deviceId;
-
-  try {
-
-    await tuyaFechaduraService.definirBloqueioUsuario(deviceId, userId, !!bloqueado);
-
-  } catch (erro) {
-
-    return res.status(409).json({ success: false, message: mensagemAmigavelTuya(erro) });
-
-  }
 
   await prisma.fechaduraCredencial.upsert({
     where: { deviceId_tipo_userId_unlockSn: { deviceId, tipo, userId, unlockSn } },
@@ -316,7 +324,7 @@ const alterarBloqueioUsuario = async (req, res) => {
 
   return res.status(200).json({
     success: true,
-    message: bloqueado ? "Acesso bloqueado." : "Acesso liberado.",
+    message: bloqueado ? "Acesso marcado como inativo." : "Acesso marcado como ativo.",
   });
 
 };
@@ -332,5 +340,5 @@ module.exports = {
   excluirCredencial,
   marcarAdmin,
   acessos,
-  alterarBloqueioUsuario,
+  alterarStatusAcesso,
 };

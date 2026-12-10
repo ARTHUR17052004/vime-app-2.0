@@ -14,14 +14,13 @@ import {
   Fingerprint,
   KeyRound,
   CreditCard,
-  Trash2,
+  Power,
+  PowerOff,
   Smartphone,
   History,
   Users,
   EyeOff,
   Eye,
-  ShieldX,
-  ShieldCheck,
 } from "lucide-react";
 
 import MainLayout from "../../../components/layout/MainLayout";
@@ -32,8 +31,7 @@ import Button from "../../../components/ui/Button";
 import SemPermissao from "../../../components/ui/SemPermissao";
 
 import DestrancarFechaduraModal from "../../../components/fechaduras/DestrancarFechaduraModal";
-import ExcluirCredencialFechaduraModal from "../../../components/fechaduras/ExcluirCredencialFechaduraModal";
-import LiberarCredencialFechaduraModal from "../../../components/fechaduras/LiberarCredencialFechaduraModal";
+import AtivarCredencialFechaduraModal from "../../../components/fechaduras/AtivarCredencialFechaduraModal";
 
 import { FechaduraService } from "../../../../services/fechaduras.service";
 import { usePermissao } from "../../../../hooks/usePermissao";
@@ -62,8 +60,7 @@ export default function KitnetFechaduraPage() {
   const [credenciais, setCredenciais] = useState(null);
   const [carregandoCredenciais, setCarregandoCredenciais] = useState(false);
   const [erroCredenciais, setErroCredenciais] = useState("");
-  const [credencialParaExcluir, setCredencialParaExcluir] = useState(null);
-  const [credencialParaLiberar, setCredencialParaLiberar] = useState(null);
+  const [credencialParaAtivar, setCredencialParaAtivar] = useState(null);
   const [mostrarAdmin, setMostrarAdmin] = useState(false);
 
   const [acessos, setAcessos] = useState(null);
@@ -164,19 +161,6 @@ export default function KitnetFechaduraPage() {
 
   }, [aba, status?.fechaduraDeviceId, credenciais, acessos, carregarCredenciais, carregarAcessos]);
 
-  const excluirCredencial = async (senhaConfirmacao) => {
-
-    await FechaduraService.excluirCredencial(status.fechaduraDeviceId, {
-      userId: credencialParaExcluir.userId,
-      tipo: credencialParaExcluir.tipo,
-      unlockSn: credencialParaExcluir.unlockSn,
-      senhaConfirmacao,
-    });
-
-    await carregarCredenciais(status.fechaduraDeviceId);
-
-  };
-
   const alternarAdmin = async (credencial) => {
 
     await FechaduraService.marcarAdminCredencial(status.fechaduraDeviceId, {
@@ -190,12 +174,14 @@ export default function KitnetFechaduraPage() {
 
   };
 
-  // Bloquear é a direção segura (só tira o acesso, sem senha -- mesma
-  // lógica do "ligar" do disjuntor). Liberar passa pelo modal de senha
-  // (LiberarCredencialFechaduraModal).
-  const bloquearCredencial = async (credencial) => {
+  // Desativar é a direção segura (só anota no banco, sem senha -- mesma
+  // lógica do "ligar" do disjuntor). Ativar passa pelo modal de senha
+  // (AtivarCredencialFechaduraModal) -- nenhum dos dois chama a Tuya
+  // de verdade (ver comentário em tuyaFechaduraService.js: testado ao
+  // vivo que essa fechadura não aceita comando remoto de usuário).
+  const desativarCredencial = async (credencial) => {
 
-    await FechaduraService.alterarBloqueioCredencial(status.fechaduraDeviceId, {
+    await FechaduraService.alterarStatusCredencial(status.fechaduraDeviceId, {
       userId: credencial.userId,
       tipo: credencial.tipo,
       unlockSn: credencial.unlockSn,
@@ -206,12 +192,12 @@ export default function KitnetFechaduraPage() {
 
   };
 
-  const liberarCredencial = async (senhaConfirmacao) => {
+  const ativarCredencial = async (senhaConfirmacao) => {
 
-    await FechaduraService.alterarBloqueioCredencial(status.fechaduraDeviceId, {
-      userId: credencialParaLiberar.userId,
-      tipo: credencialParaLiberar.tipo,
-      unlockSn: credencialParaLiberar.unlockSn,
+    await FechaduraService.alterarStatusCredencial(status.fechaduraDeviceId, {
+      userId: credencialParaAtivar.userId,
+      tipo: credencialParaAtivar.tipo,
+      unlockSn: credencialParaAtivar.unlockSn,
       bloqueado: false,
       senhaConfirmacao,
     });
@@ -529,7 +515,7 @@ export default function KitnetFechaduraPage() {
                         {resumoUsuarios.total} usuário{resumoUsuarios.total === 1 ? "" : "s"} cadastrado{resumoUsuarios.total === 1 ? "" : "s"}
                       </h3>
                       <p className="mt-1 text-xs text-[var(--text-faint)]">
-                        {resumoUsuarios.senhas} por senha -- {resumoUsuarios.digitais} por digital{resumoUsuarios.cartoes ? ` -- ${resumoUsuarios.cartoes} por cartão` : ""}. Cadastrar uma nova digital/senha só é possível no teclado/leitor físico da fechadura.
+                        {resumoUsuarios.senhas} por senha -- {resumoUsuarios.digitais} por digital{resumoUsuarios.cartoes ? ` -- ${resumoUsuarios.cartoes} por cartão` : ""}. Cadastrar ou remover de verdade uma digital/senha só é possível no teclado/leitor físico da fechadura -- o sistema só registra se o acesso está ativo ou inativo.
                       </p>
                     </div>
 
@@ -572,10 +558,9 @@ export default function KitnetFechaduraPage() {
                           key={`${credencial.tipo}-${credencial.userId}-${credencial.unlockSn}`}
                           credencial={credencial}
                           podeControlar={podeControlar}
-                          onExcluir={() => setCredencialParaExcluir(credencial)}
                           onAlternarAdmin={() => alternarAdmin(credencial)}
-                          onBloquear={() => bloquearCredencial(credencial)}
-                          onLiberar={() => setCredencialParaLiberar(credencial)}
+                          onDesativar={() => desativarCredencial(credencial)}
+                          onAtivar={() => setCredencialParaAtivar(credencial)}
                         />
                       ))}
                     </ul>
@@ -596,18 +581,11 @@ export default function KitnetFechaduraPage() {
             onConfirmar={destrancar}
           />
 
-          <ExcluirCredencialFechaduraModal
-            isOpen={!!credencialParaExcluir}
-            credencial={credencialParaExcluir}
-            onClose={() => setCredencialParaExcluir(null)}
-            onConfirmar={excluirCredencial}
-          />
-
-          <LiberarCredencialFechaduraModal
-            isOpen={!!credencialParaLiberar}
-            credencial={credencialParaLiberar}
-            onClose={() => setCredencialParaLiberar(null)}
-            onConfirmar={liberarCredencial}
+          <AtivarCredencialFechaduraModal
+            isOpen={!!credencialParaAtivar}
+            credencial={credencialParaAtivar}
+            onClose={() => setCredencialParaAtivar(null)}
+            onConfirmar={ativarCredencial}
           />
 
         </PageContainer>
@@ -655,7 +633,7 @@ const TIPO_INFO = {
   card: { label: "Cartão", icon: <CreditCard size={18} /> },
 };
 
-function LinhaCredencial({ credencial, podeControlar, onExcluir, onAlternarAdmin, onBloquear, onLiberar }) {
+function LinhaCredencial({ credencial, podeControlar, onAlternarAdmin, onDesativar, onAtivar }) {
 
   const info = TIPO_INFO[credencial.tipo] || { label: credencial.tipo, icon: <KeyRound size={18} /> };
 
@@ -676,7 +654,7 @@ function LinhaCredencial({ credencial, podeControlar, onExcluir, onAlternarAdmin
           )}
           {credencial.bloqueado && (
             <span className="inline-flex items-center gap-1 rounded-full bg-red-500/15 text-red-400 px-2 py-0.5 text-[10px] font-semibold">
-              Bloqueado
+              Inativo
             </span>
           )}
           {!credencial.gerenciavel && (
@@ -687,7 +665,7 @@ function LinhaCredencial({ credencial, podeControlar, onExcluir, onAlternarAdmin
         </p>
         <p className="text-xs text-[var(--text-faint)]">
           {info.label}
-          {!credencial.gerenciavel && " -- cadastrada direto no leitor, não aparece como usuário da Tuya pra ser excluída por aqui"}
+          {!credencial.gerenciavel && " -- cadastrada direto no leitor, sem como marcar ativo/inativo por aqui"}
         </p>
       </div>
 
@@ -696,20 +674,20 @@ function LinhaCredencial({ credencial, podeControlar, onExcluir, onAlternarAdmin
           {credencial.bloqueado ? (
             <button
               type="button"
-              onClick={onLiberar}
+              onClick={onAtivar}
               className="shrink-0 p-2 rounded-xl text-amber-400 hover:bg-amber-500/10"
-              title="Liberar acesso"
+              title="Ativar acesso"
             >
-              <ShieldCheck size={17} />
+              <Power size={17} />
             </button>
           ) : (
             <button
               type="button"
-              onClick={onBloquear}
+              onClick={onDesativar}
               className="shrink-0 p-2 rounded-xl text-[var(--text-faint)] hover:bg-[var(--surface-2)] hover:text-[var(--text-muted)]"
-              title="Bloquear acesso"
+              title="Desativar acesso"
             >
-              <ShieldX size={17} />
+              <PowerOff size={17} />
             </button>
           )}
 
@@ -720,15 +698,6 @@ function LinhaCredencial({ credencial, podeControlar, onExcluir, onAlternarAdmin
             title={credencial.ehAdmin ? "Desmarcar como admin" : "Marcar como minha credencial (admin)"}
           >
             {credencial.ehAdmin ? <Eye size={16} /> : <EyeOff size={16} />}
-          </button>
-
-          <button
-            type="button"
-            onClick={onExcluir}
-            className="shrink-0 p-2 rounded-xl text-red-400 hover:bg-red-500/10"
-            title="Excluir"
-          >
-            <Trash2 size={17} />
           </button>
         </>
       )}

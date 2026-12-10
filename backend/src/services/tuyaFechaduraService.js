@@ -238,15 +238,24 @@ const listarCredenciais = async (deviceId) => {
     }
   }
 
-  const jaListados = new Set(credenciais.map((c) => `${c.userId}:${c.tipo}:${c.unlockSn}`));
+  const jaListados = new Set(credenciais.map((c) => `${c.tipo}:${c.unlockSn}`));
 
   const acessos = await listarAcessos(deviceId, { dias: 90 }).catch(() => []);
 
-  // Candidatos vistos no histórico com um user_id de verdade mas que o
-  // /users não devolveu -- confere um por um contra opmodes/{user_id}
-  // antes de prometer que dá pra excluir/bloquear (ver descoberta
-  // PARTE 2 acima).
-  const candidatosPorUsuario = new Map();
+  // Descoberta em 10/12/2026: o user_id que a Tuya anota num open-log
+  // de SENHA não é estável -- a mesma "Senha1" (do próprio admin) já
+  // apareceu com user_id "316347052" (a conta real) e, num acesso mais
+  // recente, com "b4qocl" (um "balde" genérico que a Tuya usa pra
+  // desbloqueio por senha sem bater com nenhum membro cadastrado --
+  // nada a ver com uma pessoa específica, apesar do nome ter "pegado"
+  // antes como se fosse o id do Jeferson). Só DIGITAL (fingerprint)
+  // ligada à conta "home member" tem user_id estável. Por isso a
+  // identidade de verdade de uma credencial é (tipo, unlockSn) -- o
+  // número de série que o próprio aparelho usa (bate com
+  // update_all_password/update_all_finger no status bruto do device) --
+  // nunca o userId do log, que é só um palpite de qual chamada usar
+  // pra conferir gerenciavel (ver opmodeEstaAtivo).
+  const candidatosPorChave = new Map();
 
   for (const evento of acessos) {
 
@@ -255,32 +264,43 @@ const listarCredenciais = async (deviceId) => {
     const tipo = CODIGO_PARA_TIPO[evento.metodo];
     if (!tipo || evento.unlockSn === null || evento.unlockSn === undefined) continue;
 
-    const chave = `${evento.userId}:${tipo}:${evento.unlockSn}`;
+    const chave = `${tipo}:${evento.unlockSn}`;
     if (jaListados.has(chave)) continue;
-    jaListados.add(chave);
 
-    if (!candidatosPorUsuario.has(evento.userId)) candidatosPorUsuario.set(evento.userId, []);
-    candidatosPorUsuario.get(evento.userId).push({ tipo, unlockSn: evento.unlockSn, nome: evento.nome });
+    if (!candidatosPorChave.has(chave)) {
+      candidatosPorChave.set(chave, { tipo, unlockSn: evento.unlockSn, nome: evento.nome, userIds: new Set() });
+    }
+    candidatosPorChave.get(chave).userIds.add(evento.userId);
 
   }
 
-  for (const [userId, itens] of candidatosPorUsuario) {
-    for (const item of itens) {
+  for (const item of candidatosPorChave.values()) {
 
-      const gerenciavel = await opmodeEstaAtivo(deviceId, userId, item.tipo, item.unlockSn);
+    let gerenciavel = false;
+    let userIdEscolhido = null;
 
-      credenciais.push({
-        tipo: item.tipo,
-        nome: item.nome,
-        unlockSn: item.unlockSn,
-        userId,
-        userType: null,
-        nomeUsuario: null,
-        admin: false,
-        gerenciavel,
-      });
-
+    for (const userId of item.userIds) {
+      // eslint-disable-next-line no-await-in-loop -- poucos userIds por credencial, chamadas sequenciais são aceitáveis aqui.
+      if (await opmodeEstaAtivo(deviceId, userId, item.tipo, item.unlockSn)) {
+        gerenciavel = true;
+        userIdEscolhido = userId;
+        break;
+      }
     }
+
+    if (!userIdEscolhido) userIdEscolhido = [...item.userIds][0];
+
+    credenciais.push({
+      tipo: item.tipo,
+      nome: item.nome,
+      unlockSn: item.unlockSn,
+      userId: userIdEscolhido,
+      userType: null,
+      nomeUsuario: null,
+      admin: false,
+      gerenciavel,
+    });
+
   }
 
   return credenciais;
@@ -309,35 +329,21 @@ const excluirCredencial = async (deviceId, { userId, tipo, unlockSn }) => {
 
 };
 
-// Bloqueia/libera o ACESSO de um usuário (por user_id, não por
-// credencial individual -- mas como cada pessoa cadastrada direto no
-// teclado ganha o próprio user_id, na prática já bloqueia só aquela
-// pessoa, sem mexer no admin nem nos outros). Pedido do usuário em
-// 09/12/2026: "quero bloquear e liberar quando eu quiser". Diferente
-// de excluirCredencial (apaga de vez, exige recadastrar no teclado
-// físico pra voltar): aqui a credencial continua lá, só a janela de
-// validade muda -- testado ao vivo contra um usuário de teste real
-// ("Jeferson"): bloquear manda uma janela já expirada
-// (effective/expired_time no passado, permanent:false), liberar manda
-// de volta permanent:true. A Tuya aceita a chamada (success:true) nos
-// dois sentidos; o efeito físico de verdade (teclado recusar a senha)
-// precisa ser confirmado testando na fechadura, igual já fizemos com
-// trancar/destrancar.
-const definirBloqueioUsuario = async (deviceId, userId, bloqueado) => {
-
-  const agora = Math.floor(Date.now() / 1000);
-
-  const schedule = bloqueado
-    ? { permanent: false, effective_time: agora - 2000, expired_time: agora - 1000 }
-    : { permanent: true, effective_time: 0, expired_time: 0 };
-
-  return chamar({
-    method: "PUT",
-    path: `/v1.0/smart-lock/devices/${deviceId}/users/${userId}/schedule`,
-    body: { schedule },
-  });
-
-};
+// DESCARTADO em 10/12/2026 depois de testar ao vivo duas vezes:
+// PUT .../users/{user_id}/schedule (janela de validade por usuário)
+// devolve success:true mas NÃO tem efeito nenhum nesse modelo/firmware
+// -- testado contra a senha do Jeferson (user_type 30, não rastreado
+// pela Tuya) o teclado continuou aceitando a senha depois do
+// "bloqueio", e testado contra o Dedo10 (fingerprint do próprio
+// admin, user_type 10/rastreado de verdade) o campo `phase` em
+// GET .../opmodes/{user_id} nunca saiu de 1 (normal) nem durante o
+// bloqueio nem depois, e a chamada de reverter ainda devolveu erro
+// ("undefined exception", código 2329). Ou seja, essa fechadura
+// simplesmente ignora o schedule -- não é feature desse modelo/
+// categoria ("jtmspro"). Por isso ativar/desativar acesso de usuário
+// virou só anotação no banco (ver alterarStatusAcesso no controller),
+// sem chamada nenhuma pra Tuya: o cadastro/remoção de verdade de
+// digital e senha só existe fisicamente no teclado da fechadura.
 
 // Histórico de acessos -- pedido do usuário em 09/12/2026 ("o sistema
 // já disponibiliza essas informações, só quero que as traga pro
@@ -417,6 +423,5 @@ module.exports = {
   trancar,
   listarCredenciais,
   excluirCredencial,
-  definirBloqueioUsuario,
   listarAcessos,
 };

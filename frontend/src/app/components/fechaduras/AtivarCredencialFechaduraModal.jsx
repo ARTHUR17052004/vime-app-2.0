@@ -2,12 +2,14 @@
 
 import { useState } from "react";
 
-// Liberar devolve o acesso físico de verdade pra quem usa essa
-// digital/senha -- por isso pede senha, igual o Destrancar/Excluir.
-// Bloquear é a direção segura/reversível (só tira o acesso) e não
-// passa por aqui -- ver exigirConfirmacaoLiberarCredencialFechadura
-// no backend.
-export default function LiberarCredencialFechaduraModal({ isOpen, credencial, onClose, onConfirmar }) {
+// Ativar aqui é só o sistema REGISTRAR que esse acesso deveria estar
+// liberado -- testado ao vivo em 10/12/2026 que essa fechadura não tem
+// nenhum jeito real de criar/revogar senha pela nuvem (API responde
+// sucesso mas nunca chega no aparelho, ver tuyaFechaduraService.js).
+// Por isso pede senha de confirmação (é a direção que "dá acesso"),
+// mas a ação de verdade (cadastrar a digital/senha nova) precisa ser
+// feita fisicamente no teclado ANTES de marcar como ativo aqui.
+export default function AtivarCredencialFechaduraModal({ isOpen, credencial, onClose, onConfirmar }) {
 
   const [senhaConfirmacao, setSenhaConfirmacao] = useState("");
   const [erro, setErro] = useState("");
@@ -41,7 +43,7 @@ export default function LiberarCredencialFechaduraModal({ isOpen, credencial, on
 
     } catch (err) {
 
-      setErro(err.message || "Erro ao liberar o acesso.");
+      setErro(err.message || "Erro ao ativar o acesso.");
 
     } finally {
 
@@ -62,11 +64,11 @@ export default function LiberarCredencialFechaduraModal({ isOpen, credencial, on
       >
 
         <h3 className="text-xl font-bold text-amber-400">
-          Confirmar liberação de acesso
+          Confirmar ativação de acesso
         </h3>
 
         <p className="text-sm text-[var(--text-muted)]">
-          Isso devolve o acesso de &quot;{credencial.nome || "essa credencial"}&quot; na fechadura agora mesmo. Digite sua senha pra confirmar.
+          Isso marca &quot;{credencial.nome || "essa credencial"}&quot; como ativa no sistema. Confirme que a digital/senha JÁ foi recadastrada fisicamente no teclado da fechadura antes de ativar -- o sistema não consegue fazer esse cadastro remotamente. Digite sua senha pra confirmar.
         </p>
 
         <div>
@@ -75,7 +77,7 @@ export default function LiberarCredencialFechaduraModal({ isOpen, credencial, on
           </label>
           <input
             type="password"
-            name="senhaConfirmacaoLiberarCredencialFechadura"
+            name="senhaConfirmacaoAtivarCredencialFechadura"
             autoComplete="new-password"
             autoFocus
             value={senhaConfirmacao}
@@ -105,7 +107,7 @@ export default function LiberarCredencialFechaduraModal({ isOpen, credencial, on
             disabled={enviando}
             className="px-5 py-2.5 rounded-xl bg-amber-600 text-white font-semibold disabled:opacity-60"
           >
-            {enviando ? "Liberando..." : "Liberar acesso"}
+            {enviando ? "Ativando..." : "Ativar acesso"}
           </button>
 
         </div>

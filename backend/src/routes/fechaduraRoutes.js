@@ -33,7 +33,12 @@ router.post("/:deviceId/destrancar", permissaoMiddleware.exigirConfirmacaoDestra
 
 // Gerenciador de digitais/senhas/cartões cadastrados na fechadura --
 // listar só pede permissão de visualizar, excluir pede senha (ver
-// exigirConfirmacaoExcluirCredencialFechadura no middleware).
+// exigirConfirmacaoExcluirCredencialFechadura no middleware). A rota
+// de excluir continua aqui (funcional, testada) mas a tela não chama
+// mais ela desde 10/12/2026 -- decisão do usuário até confirmarmos
+// com mais testes físicos que excluir pela Tuya realmente tira o
+// acesso de verdade (ver ativar/desativar abaixo, que virou a forma
+// "oficial" de registrar acesso ativo/inativo).
 router.get("/:deviceId/credenciais", permissaoMiddleware("fechaduras.visualizar"), fechaduraController.credenciais);
 
 router.delete(
@@ -56,14 +61,16 @@ router.patch(
 // tela da kitnet.
 router.get("/:deviceId/acessos", permissaoMiddleware("fechaduras.visualizar"), fechaduraController.acessos);
 
-// Bloquear/liberar o acesso de um usuário (digital/senha de inquilino)
-// sem excluir a credencial -- bloquear só pede permissão (reversível,
-// seguro), liberar pede senha (dá acesso físico de volta, ver
-// exigirConfirmacaoLiberarCredencialFechadura no middleware).
+// Ativar/desativar o acesso de um usuário (digital/senha de inquilino) --
+// pura anotação no banco (ver alterarStatusAcesso no controller, e o
+// comentário em tuyaFechaduraService.js sobre a Tuya não ter bloqueio
+// de verdade nesse modelo). Desativar só pede permissão (reversível,
+// seguro), ativar pede senha (dá acesso de verdade, ver
+// exigirConfirmacaoAtivarCredencialFechadura no middleware).
 router.patch(
-  "/:deviceId/credenciais/bloqueio",
-  permissaoMiddleware.exigirConfirmacaoLiberarCredencialFechadura,
-  fechaduraController.alterarBloqueioUsuario
+  "/:deviceId/credenciais/status",
+  permissaoMiddleware.exigirConfirmacaoAtivarCredencialFechadura,
+  fechaduraController.alterarStatusAcesso
 );
 
 module.exports = router;

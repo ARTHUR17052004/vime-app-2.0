@@ -48,8 +48,8 @@ export const FechaduraService = {
     return api(`/fechaduras/${deviceId}/acessos${dias ? `?dias=${dias}` : ""}`);
   },
 
-  alterarBloqueioCredencial(deviceId, { userId, tipo, unlockSn, bloqueado, senhaConfirmacao }) {
-    return api(`/fechaduras/${deviceId}/credenciais/bloqueio`, {
+  alterarStatusCredencial(deviceId, { userId, tipo, unlockSn, bloqueado, senhaConfirmacao }) {
+    return api(`/fechaduras/${deviceId}/credenciais/status`, {
       method: "PATCH",
       body: JSON.stringify({ userId, tipo, unlockSn, bloqueado, senhaConfirmacao }),
     });
