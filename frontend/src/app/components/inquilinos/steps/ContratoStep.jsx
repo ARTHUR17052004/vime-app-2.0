@@ -15,6 +15,7 @@ function Campo({ label, obrigatorio, children }) {
 export default function ContratoStep({
   formData,
   handleChange,
+  onBlurDataInicio,
   obrigatorios = new Set(),
 }) {
   const inputStyle =
@@ -29,6 +30,7 @@ export default function ContratoStep({
           name="dataInicioContrato"
           value={formData.dataInicioContrato}
           onChange={handleChange}
+          onBlur={onBlurDataInicio}
           className={inputStyle}
           required
         />

@@ -214,39 +214,45 @@ export default function InquilinoForm({
 
     setErroStep("");
 
+    setFormData((prev) => ({
+      ...prev,
+      [name]:
+        type === "checkbox"
+          ? checked
+          : name === "nome"
+            ? value.toUpperCase()
+            : value,
+    }));
+
+  }
+
+  // Data final sugerida automaticamente (prazo em meses após o início),
+  // só quando o campo ainda estiver vazio -- não sobrescreve se o
+  // usuário já escolheu uma data própria.
+  //
+  // Rodar isso a cada tecla digitada (no onChange) foi a causa de um bug
+  // real (Kesse, 10/12/2026): input type="date" disparava onChange com
+  // o ano ainda PELA METADE de ser digitado (ex.: "2023" só de
+  // passagem, no meio de digitar "2026"), e esse valor intermediário já
+  // "parecia" uma data válida -- gravava um Fim de Contrato errado e,
+  // como o campo deixava de estar vazio, nunca mais recalculava, mesmo
+  // depois do usuário terminar de digitar o ano certo. Rodando só no
+  // onBlur (quando o campo perde o foco) o navegador já garantiu que o
+  // valor é a data FINAL, nunca um estado intermediário de digitação.
+  function handleBlurDataInicio() {
+
     setFormData((prev) => {
 
-      const novo = {
-        ...prev,
-        [name]:
-          type === "checkbox"
-            ? checked
-            : name === "nome"
-              ? value.toUpperCase()
-              : value,
-      };
+      if (!prev.dataInicioContrato || prev.dataFimContrato) return prev;
 
-      // Data final sugerida automaticamente (prazo em meses após o
-      // início), só quando o campo ainda estiver vazio -- não
-      // sobrescreve se o usuário já escolheu uma data própria.
-      //
-      // O input de data dispara onChange a cada dígito digitado --
-      // enquanto o ano está pela metade (ex.: "0002" no meio de
-      // "2025"), value já é uma data "válida" só que com ano errado.
-      // Sem essa checagem, essa data quebrada era gravada e, como o
-      // campo deixa de estar vazio, nunca mais era recalculada.
-      const anoCompleto = /^\d{4}-\d{2}-\d{2}$/.test(value) && Number(value.slice(0, 4)) >= 1900;
+      const data = new Date(prev.dataInicioContrato);
 
-      if (name === "dataInicioContrato" && anoCompleto && !prev.dataFimContrato) {
+      if (Number.isNaN(data.getTime())) return prev;
 
-        const data = new Date(value);
-        const meses = Number(prev.prazoContrato) || 4;
-        data.setMonth(data.getMonth() + meses);
-        novo.dataFimContrato = data.toISOString().slice(0, 10);
+      const meses = Number(prev.prazoContrato) || 4;
+      data.setMonth(data.getMonth() + meses);
 
-      }
-
-      return novo;
+      return { ...prev, dataFimContrato: data.toISOString().slice(0, 10) };
 
     });
 
@@ -430,6 +436,7 @@ export default function InquilinoForm({
         <ContratoStep
           formData={formData}
           handleChange={handleChange}
+          onBlurDataInicio={handleBlurDataInicio}
           obrigatorios={obrigatorios}
         />
 

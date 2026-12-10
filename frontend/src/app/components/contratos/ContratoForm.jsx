@@ -258,6 +258,30 @@ export default function ContratoForm({
 
   }, [contrato]);
 
+  // Sugere a data final automaticamente (4 meses após o início) só se o
+  // usuário ainda não tiver escolhido uma própria. Calcular isso no onBlur
+  // (e não no onChange) evita o bug em que o input de data dispara onChange
+  // a cada dígito digitado -- um valor transitório enquanto o ano está pela
+  // metade (ex.: passando por "2023" ao digitar "2026") já é uma data
+  // "válida" só com ano errado, e como o campo deixa de estar vazio, nunca
+  // mais era recalculado (bug relatado pela Kesse em 10/12/2026).
+  function handleBlurDataInicio() {
+
+    setFormData((prev) => {
+
+      if (!prev.dataInicio || prev.dataFim) return prev;
+
+      const data = new Date(prev.dataInicio);
+
+      if (Number.isNaN(data.getTime())) return prev;
+
+      data.setMonth(data.getMonth() + 4);
+
+      return { ...prev, dataFim: data.toISOString().slice(0, 10) };
+
+    });
+
+  }
 
       function alterarCampo(e) {
 
@@ -372,29 +396,7 @@ export default function ContratoForm({
 
     if (name === "dataInicio") {
 
-      setFormData((prev) => {
-
-        const novo = { ...prev, dataInicio: value };
-
-        // Sugere a data final automaticamente (4 meses após o início)
-        // só se o usuário ainda não tiver escolhido uma própria.
-        //
-        // O input de data dispara onChange a cada dígito digitado --
-        // enquanto o ano está pela metade (ex.: "0002" no meio de
-        // "2025"), value já é uma data "válida" só que com ano errado.
-        // Sem essa checagem, essa data quebrada era gravada e, como o
-        // campo deixa de estar vazio, nunca mais era recalculada.
-        const anoCompleto = /^\d{4}-\d{2}-\d{2}$/.test(value) && Number(value.slice(0, 4)) >= 1900;
-
-        if (anoCompleto && !prev.dataFim) {
-          const data = new Date(value);
-          data.setMonth(data.getMonth() + 4);
-          novo.dataFim = data.toISOString().slice(0, 10);
-        }
-
-        return novo;
-
-      });
+      setFormData((prev) => ({ ...prev, dataInicio: value }));
 
       return;
 
@@ -747,6 +749,7 @@ export default function ContratoForm({
             name="dataInicio"
             value={formData.dataInicio}
             onChange={alterarCampo}
+            onBlur={handleBlurDataInicio}
             required
           />
         </Campo>
