@@ -18,6 +18,7 @@ import {
   TriangleAlert,
   DollarSign,
   Plus,
+  FileSignature,
 } from "lucide-react";
 
 import ActionMenu from "../../ui/ActionMenu";
@@ -76,6 +77,7 @@ export default function ContratosMobile({
   onEnviarClicksign,
   onEncerrar,
   onAjustarVencimento,
+  onGerarAditivo,
   search,
   onSearchChange,
   residenciaSelecionada,
@@ -317,6 +319,7 @@ export default function ContratosMobile({
                 onEnviarClicksign={onEnviarClicksign}
                 onEncerrar={onEncerrar}
                 onAjustarVencimento={onAjustarVencimento}
+                onGerarAditivo={onGerarAditivo}
                 onAbrir={() => router.push(`/contratos/${contrato.id}`)}
               />
             ))}
@@ -453,6 +456,7 @@ function ContratoCard({
   onEnviarClicksign,
   onEncerrar,
   onAjustarVencimento,
+  onGerarAditivo,
   onAbrir,
 }) {
   const podeEditar = usePermissao("contratos.editar");
@@ -556,6 +560,16 @@ function ContratoCard({
             label="Enviar à Clicksign"
             cor="text-sky-400 hover:bg-sky-500/10"
             onClick={() => onEnviarClicksign?.(contrato.id)}
+            onCloseMenu={() => setOpen(false)}
+          />
+        )}
+
+        {podeEditar && contrato.status === "ATIVO" && (
+          <MenuItem
+            icon={<FileSignature size={17} />}
+            label="Gerar Aditivo de Valor"
+            cor="text-sky-400 hover:bg-sky-500/10"
+            onClick={() => onGerarAditivo?.(contrato)}
             onCloseMenu={() => setOpen(false)}
           />
         )}

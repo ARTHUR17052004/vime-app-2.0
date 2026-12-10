@@ -15,6 +15,7 @@ import {
   ChevronUp,
   ChevronDown,
   CalendarClock,
+  FileSignature,
 } from "lucide-react";
 
 import Table from "../ui/Table";
@@ -66,6 +67,7 @@ export default function ContratoTable({
   onEnviarClicksign,
   onEncerrar,
   onAjustarVencimento,
+  onGerarAditivo,
   ordenacao,
   onOrdenar,
 }) {
@@ -428,6 +430,41 @@ export default function ContratoTable({
                     <Send size={18} />
 
                     Enviar à Clicksign
+
+                  </button>
+
+                )}
+
+                {podeEditar && contrato.status === "ATIVO" && (
+
+                  <button
+                    onClick={() => {
+
+                      setMenuAberto(null);
+
+                      onGerarAditivo?.(contrato);
+
+                    }}
+                    className="
+                      flex
+                      items-center
+                      gap-3
+
+                      w-full
+
+                      px-5
+                      py-3
+
+                      text-sky-400
+
+                      hover:bg-sky-500/10
+                      transition
+                    "
+                  >
+
+                    <FileSignature size={18} />
+
+                    Gerar Aditivo de Valor
 
                   </button>
 

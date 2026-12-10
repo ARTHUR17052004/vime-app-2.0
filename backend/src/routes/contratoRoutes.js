@@ -6,7 +6,7 @@ const contratoController = require('../controllers/contratoController');
 
 const authMiddleware = require('../middlewares/authMiddleware');
 const permissaoMiddleware = require('../middlewares/permissaoMiddleware');
-const { temPermissao, exigirConfirmacaoTerminoAntecipado, exigirConfirmacaoEdicaoVencimentoContrato } = permissaoMiddleware;
+const { temPermissao, exigirConfirmacaoTerminoAntecipado, exigirConfirmacaoEdicaoVencimentoContrato, exigirConfirmacaoAditivo } = permissaoMiddleware;
 const prisma = require('../config/prisma');
 
 router.use(authMiddleware);
@@ -115,5 +115,15 @@ router.patch(
 // documento), não do módulo "Clicksign" (que cobre a área de
 // integração/documentos avulsos) -- fica sob a permissão de Contratos.
 router.post('/:id/enviar-clicksign', permissaoMiddleware('contratos.editar'), contratoController.enviarClicksign);
+
+// Aditivo de valor (botão manual, pedido do usuário em 10/12/2026) --
+// mesma trava de senha dos outros caminhos sensíveis desse arquivo.
+router.get('/:id/aditivos', podeContrato('visualizar'), contratoController.listarAditivos);
+router.post(
+  '/:id/aditivo',
+  permissaoMiddleware('contratos.editar'),
+  exigirConfirmacaoAditivo,
+  contratoController.gerarAditivo
+);
 
 module.exports = router;

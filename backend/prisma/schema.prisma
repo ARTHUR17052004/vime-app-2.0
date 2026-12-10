@@ -336,10 +336,39 @@ model Contrato {
   locador                Locador   @relation(fields: [locadorId], references: [id], onDelete: Cascade)
   unidade                Unidade   @relation(fields: [unidadeId], references: [id], onDelete: Cascade)
   receitas               Receita[]
+  aditivos               ContratoAditivo[]
 
   @@index([status])
   @@index([dataFim])
   @@index([locadorId])
+}
+
+// Aditivo de valor -- pedido do usuário em 10/12/2026: botão manual pra
+// gerar um documento de aditivo (mudança do valor do aluguel) e mandar
+// pra assinatura na Clicksign, sem precisar refazer o contrato inteiro.
+// Disparado na mão (ver clarificação do usuário: "Botão manual"), nunca
+// sozinho quando o valor é editado. valorNovo já é aplicado em
+// Contrato.valorAluguel na hora de gerar -- esse registro é só o
+// histórico/rastro de quando e por quanto mudou, e o vínculo com o
+// envelope da Clicksign.
+model ContratoAditivo {
+  id         String   @id @default(uuid())
+  contratoId String
+  contrato   Contrato @relation(fields: [contratoId], references: [id], onDelete: Cascade)
+
+  valorAnterior Float
+  valorNovo     Float
+
+  clicksignEnvelopeId  String?
+  clicksignDocumentKey String?
+  clicksignEnviadoEm   DateTime?
+
+  criadoPorId   String?
+  criadoPorNome String?
+
+  createdAt DateTime @default(now())
+
+  @@index([contratoId])
 }
 
 // Signatários que entram automaticamente em TODO contrato novo enviado
@@ -1301,6 +1330,11 @@ model Configuracao {
   // validar documento nenhum. Só o inquilino -- signatário fixo (empresa)
   // continua só com token por e-mail.
   clicksignVerificacaoInquilino String?
+
+  // Modelo separado (outro .docx na Clicksign) só pro Aditivo de Valor
+  // -- texto bem menor que o contrato inteiro, pedido do usuário em
+  // 10/12/2026. Ver contratoService.gerarAditivoClicksign.
+  clicksignAditivoTemplateKey String?
 
   whatsappToken  String?
   whatsappNumero String?

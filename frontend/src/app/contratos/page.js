@@ -33,6 +33,7 @@ import TerminoAntecipadoModal from "../components/common/TerminoAntecipadoModal"
 import ResidenciaFiltro from "../components/common/ResidenciaFiltro";
 import ContratosMobile from "../components/contratos/mobile/ContratosMobile";
 import AjustarVencimentoModal from "../components/contratos/AjustarVencimentoModal";
+import ContratoAditivoModal from "../components/contratos/ContratoAditivoModal";
 
 import { ContratoService } from "@/services/contratos.service";
 import { usePermissao } from "../../hooks/usePermissao";
@@ -125,6 +126,9 @@ function ContratosPageConteudo() {
     useState(null);
 
   const [contratoAjustandoVencimento, setContratoAjustandoVencimento] =
+    useState(null);
+
+  const [contratoGerandoAditivo, setContratoGerandoAditivo] =
     useState(null);
 
   const [search, setSearch] =
@@ -268,6 +272,12 @@ function ContratosPageConteudo() {
   function abrirAjustarVencimento(contrato) {
 
     setContratoAjustandoVencimento(contrato);
+
+  }
+
+  function abrirGerarAditivo(contrato) {
+
+    setContratoGerandoAditivo(contrato);
 
   }
 
@@ -501,6 +511,7 @@ function ContratosPageConteudo() {
               onEnviarClicksign={setDemonstrativoContratoId}
               onEncerrar={encerrarContrato}
               onAjustarVencimento={abrirAjustarVencimento}
+              onGerarAditivo={abrirGerarAditivo}
               search={search}
               onSearchChange={setSearch}
               residenciaSelecionada={residenciaSelecionada}
@@ -570,6 +581,13 @@ function ContratosPageConteudo() {
               aberto={!!contratoAjustandoVencimento}
               contrato={contratoAjustandoVencimento}
               onFechar={() => setContratoAjustandoVencimento(null)}
+              onSalvo={() => carregarContratos()}
+            />
+
+            <ContratoAditivoModal
+              aberto={!!contratoGerandoAditivo}
+              contrato={contratoGerandoAditivo}
+              onFechar={() => setContratoGerandoAditivo(null)}
               onSalvo={() => carregarContratos()}
             />
 
@@ -734,6 +752,7 @@ function ContratosPageConteudo() {
                   onEnviarClicksign={setDemonstrativoContratoId}
                   onEncerrar={encerrarContrato}
                   onAjustarVencimento={abrirAjustarVencimento}
+                  onGerarAditivo={abrirGerarAditivo}
                   ordenacao={ordenacao}
                   onOrdenar={setOrdenacao}
                 />
@@ -825,6 +844,13 @@ function ContratosPageConteudo() {
           aberto={!!contratoAjustandoVencimento}
           contrato={contratoAjustandoVencimento}
           onFechar={() => setContratoAjustandoVencimento(null)}
+          onSalvo={() => carregarContratos()}
+        />
+
+        <ContratoAditivoModal
+          aberto={!!contratoGerandoAditivo}
+          contrato={contratoGerandoAditivo}
+          onFechar={() => setContratoGerandoAditivo(null)}
           onSalvo={() => carregarContratos()}
         />
 

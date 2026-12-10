@@ -24,11 +24,12 @@ class ClicksignApiV3 {
     const apiKey = configuracao?.clicksignToken || process.env.CLICKSIGN_API_KEY || "";
     const ambiente = configuracao?.clicksignAmbiente || process.env.CLICKSIGN_ENV || "sandbox";
     const templateKey = configuracao?.clicksignTemplateKey || null;
+    const aditivoTemplateKey = configuracao?.clicksignAditivoTemplateKey || null;
     const verificacaoInquilino = configuracao?.clicksignVerificacaoInquilino || null;
 
     const baseURL = process.env.CLICKSIGN_API_V3_URL || BASE_URLS[ambiente] || BASE_URLS.sandbox;
 
-    return { apiKey, ambiente, baseURL, templateKey, verificacaoInquilino };
+    return { apiKey, ambiente, baseURL, templateKey, aditivoTemplateKey, verificacaoInquilino };
 
   }
 

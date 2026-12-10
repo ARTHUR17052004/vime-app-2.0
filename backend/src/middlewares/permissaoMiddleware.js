@@ -257,6 +257,52 @@ const exigirConfirmacaoEdicaoVencimentoContrato = async (req, res, next) => {
 
 };
 
+// Gerar um Aditivo de valor muda o valorAluguel do contrato NA HORA
+// (ver contratoService.gerarAditivoClicksign) e já dispara um documento
+// de verdade pra assinatura do inquilino -- sempre exige senha, sem
+// exceção de "mandou o mesmo valor de novo" (diferente de
+// exigirConfirmacaoEdicaoVencimentoContrato), já que cada clique gera um
+// aditivo e um envelope novos na Clicksign.
+const exigirConfirmacaoAditivo = async (req, res, next) => {
+
+  if (!req.body?.senhaConfirmacao) {
+    return res.status(400).json({
+      success: false,
+      message: "Gerar o aditivo muda o valor do aluguel do contrato e envia um documento pra assinatura do inquilino. Digite sua senha pra confirmar.",
+    });
+  }
+
+  try {
+
+    const usuario = await prisma.usuario.findUnique({
+      where: { id: req.usuario.id },
+    });
+
+    const senhaValida =
+      usuario && (await bcrypt.compare(req.body.senhaConfirmacao, usuario.senha));
+
+    if (!senhaValida) {
+      return res.status(403).json({
+        success: false,
+        message: "Senha incorreta.",
+      });
+    }
+
+    return next();
+
+  } catch (error) {
+
+    console.error(error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Erro ao verificar a confirmação do aditivo.",
+    });
+
+  }
+
+};
+
 // "Em aberto" (já enviada ao banco, aguardando o inquilino pagar) e
 // "Pendente ainda não enviada ao banco" são as duas faces do mesmo
 // status no banco de dados (PENDENTE) -- a diferença é só
@@ -734,6 +780,7 @@ module.exports.permissaoOuMiddleware = permissaoOuMiddleware;
 module.exports.exigirPermissaoParaMarcarPago = exigirPermissaoParaMarcarPago;
 module.exports.exigirConfirmacaoEdicaoValor = exigirConfirmacaoEdicaoValor;
 module.exports.exigirConfirmacaoEdicaoVencimentoContrato = exigirConfirmacaoEdicaoVencimentoContrato;
+module.exports.exigirConfirmacaoAditivo = exigirConfirmacaoAditivo;
 module.exports.exigirConfirmacaoExclusao = exigirConfirmacaoExclusao;
 module.exports.exigirConfirmacaoTerminoAntecipado = exigirConfirmacaoTerminoAntecipado;
 module.exports.exigirConfirmacaoInadimplencia = exigirConfirmacaoInadimplencia;

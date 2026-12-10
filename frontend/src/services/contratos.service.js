@@ -129,4 +129,16 @@ export const ContratoService = {
       body: JSON.stringify({ diaVencimento, senhaConfirmacao }),
     });
   },
+
+  // Aditivo de valor (botão manual, ver ContratoAditivoModal.jsx).
+  gerarAditivo(id, valorNovo, senhaConfirmacao) {
+    return api(`/contratos/${id}/aditivo`, {
+      method: "POST",
+      body: JSON.stringify({ valorNovo, senhaConfirmacao }),
+    });
+  },
+
+  listarAditivos(id) {
+    return api(`/contratos/${id}/aditivos`);
+  },
 };

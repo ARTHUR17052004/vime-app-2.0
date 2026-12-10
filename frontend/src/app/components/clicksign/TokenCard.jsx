@@ -28,6 +28,7 @@ export default function TokenCard() {
     ambiente: "sandbox",
     apiKey: "",
     templateKey: "",
+    aditivoTemplateKey: "",
     verificacaoInquilino: "",
   });
 
@@ -56,6 +57,7 @@ export default function TokenCard() {
           ambiente: configuracao.clicksignAmbiente || "sandbox",
           apiKey: configuracao.clicksignToken || "",
           templateKey: configuracao.clicksignTemplateKey || "",
+          aditivoTemplateKey: configuracao.clicksignAditivoTemplateKey || "",
           verificacaoInquilino: configuracao.clicksignVerificacaoInquilino || "",
         });
       }
@@ -94,6 +96,7 @@ export default function TokenCard() {
       const payload = {
         clicksignAmbiente: dados.ambiente,
         clicksignTemplateKey: dados.templateKey || null,
+        clicksignAditivoTemplateKey: dados.aditivoTemplateKey || null,
         clicksignVerificacaoInquilino: dados.verificacaoInquilino || null,
       };
 
@@ -301,6 +304,28 @@ export default function TokenCard() {
 
           <p className="mt-2 text-xs text-slate-400">
             Código do modelo cadastrado em Modelos na Clicksign, usado para gerar o contrato automaticamente com os dados de cada locação.
+          </p>
+
+        </div>
+
+        <div>
+
+          <label className="mb-2 block text-sm text-slate-300">
+
+            Chave do Modelo de Aditivo (Clicksign)
+
+          </label>
+
+          <input
+            value={dados.aditivoTemplateKey}
+            onChange={(e) => alterar("aditivoTemplateKey", e.target.value)}
+            disabled={carregando}
+            placeholder="Ex: 39f9f558-b0ba-4020-968e-9488c673dc67"
+            className="w-full rounded-2xl border border-[var(--border-token)] bg-[var(--surface-2)] p-3 text-[var(--text)] outline-none"
+          />
+
+          <p className="mt-2 text-xs text-slate-400">
+            Modelo separado (menor, só pra mudança de valor) usado pelo botão "Gerar Aditivo de Valor" em Contratos.
           </p>
 
         </div>

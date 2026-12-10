@@ -74,7 +74,7 @@ const TIPOS = [
   {
     chave: "CONTRATO_ASSINATURA", grupo: "Contratos", rotulo: "Assinatura digital (Clicksign)",
     descricao: "Contrato enviado, assinado ou cancelado na Clicksign -- as 3 situações usam a mesma mensagem personalizada, se você definir uma.",
-    titulos: ["Contrato enviado para assinatura", "Contrato assinado", "Contrato cancelado na Clicksign"],
+    titulos: ["Contrato enviado para assinatura", "Contrato assinado", "Contrato cancelado na Clicksign", "Aditivo enviado para assinatura"],
     variaveis: ["inquilino", "situacao"],
     mensagemPadrao: "Contrato de {{inquilino}}: {{situacao}}.",
   },

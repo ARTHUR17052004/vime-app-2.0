@@ -265,6 +265,49 @@ const enviarClicksign = async (req, res) => {
 
 };
 
+// Botão manual de Aditivo de valor (pedido do usuário em 10/12/2026) --
+// senha já conferida pelo exigirConfirmacaoAditivo antes de chegar aqui.
+const gerarAditivo = async (req, res) => {
+
+  if (await foraDoEscopo(req)) {
+    return res.status(404).json({ success: false, message: 'Contrato não encontrado.' });
+  }
+
+  try {
+
+    const aditivo = await contratoService.gerarAditivoClicksign(
+      req.params.id,
+      req.body?.valorNovo,
+      req.usuario
+    );
+
+    return res.json({ success: true, data: aditivo });
+
+  } catch (erro) {
+
+    console.error('[gerarAditivo] erro:', erro);
+
+    return res.status(400).json({
+      success: false,
+      message: erro.message || 'Erro ao gerar o aditivo.'
+    });
+
+  }
+
+};
+
+const listarAditivos = async (req, res) => {
+
+  if (await foraDoEscopo(req)) {
+    return res.status(404).json({ success: false, message: 'Contrato não encontrado.' });
+  }
+
+  const aditivos = await contratoService.listarAditivos(req.params.id);
+
+  return res.json({ success: true, data: aditivos });
+
+};
+
 // Endpoint dedicado e enxuto só pro Dia de Vencimento -- try/catch
 // próprio (em vez de deixar o errorMiddleware pegar) pra garantir que
 // QUALQUER falha aqui sempre volta como JSON com mensagem clara pro
@@ -316,4 +359,6 @@ module.exports = {
   removerArquivo,
   enviarClicksign,
   ajustarVencimento,
+  gerarAditivo,
+  listarAditivos,
 };

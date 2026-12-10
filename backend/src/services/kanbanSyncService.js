@@ -86,13 +86,19 @@ function fonteBucket(bucket) {
   };
 }
 
+// Pedido do usuário em 10/12/2026: além de estar na lista certa, cada
+// cartão automático de contrato leva uma etiqueta colorida (mesma cor
+// da lista) -- assim o status continua visível mesmo fora de contexto
+// (cartão fixado, busca, etc.), sem depender só de em qual lista ele
+// está. Cor igual à CORES_LISTA usada no frontend pra essas 5 listas
+// (ver ColunaLista.jsx).
 const FONTES = {
 
-  CONTRATOS_EM_DIA: { rotulo: "Inquilinos em dia", ...fonteBucket("CONTRATOS_EM_DIA") },
-  CONTRATOS_ATRASADO: { rotulo: "Inquilinos atrasados", ...fonteBucket("CONTRATOS_ATRASADO") },
-  CONTRATOS_ATRASADO_3D: { rotulo: "Atrasados há 3+ dias", ...fonteBucket("CONTRATOS_ATRASADO_3D") },
-  CONTRATOS_ATRASADO_5D: { rotulo: "Atrasados há 5+ dias", ...fonteBucket("CONTRATOS_ATRASADO_5D") },
-  CONTRATOS_ATRASADO_7D: { rotulo: "Atrasados há 7+ dias", ...fonteBucket("CONTRATOS_ATRASADO_7D") },
+  CONTRATOS_EM_DIA: { rotulo: "Inquilinos em dia", etiqueta: { nome: "Em dia", cor: "#2f9e44" }, ...fonteBucket("CONTRATOS_EM_DIA") },
+  CONTRATOS_ATRASADO: { rotulo: "Inquilinos atrasados", etiqueta: { nome: "Atrasado", cor: "#e8a100" }, ...fonteBucket("CONTRATOS_ATRASADO") },
+  CONTRATOS_ATRASADO_3D: { rotulo: "Atrasados há 3+ dias", etiqueta: { nome: "Atrasado há 3 dias", cor: "#e8590c" }, ...fonteBucket("CONTRATOS_ATRASADO_3D") },
+  CONTRATOS_ATRASADO_5D: { rotulo: "Atrasados há 5+ dias", etiqueta: { nome: "Atrasado há 5 dias", cor: "#e03131" }, ...fonteBucket("CONTRATOS_ATRASADO_5D") },
+  CONTRATOS_ATRASADO_7D: { rotulo: "Atrasados há 7+ dias", etiqueta: { nome: "Atrasado há 7 dias", cor: "#9c36b5" }, ...fonteBucket("CONTRATOS_ATRASADO_7D") },
 
   RECEITAS_ATRASADAS: {
 
@@ -138,10 +144,35 @@ const FONTES = {
 
 };
 
+// find-or-create -- etiqueta é identificada só pelo nome (sem campo
+// único no schema pra isso, então confere na mão). Cacheada em memória
+// por rodada de sincronização (chamada de novo a cada sincronizarTodas,
+// não entre uma chamada e outra) só pra não repetir a query em cada
+// cartão da mesma lista.
+const cacheEtiquetas = new Map();
+
+async function obterOuCriarEtiqueta({ nome, cor }) {
+
+  if (cacheEtiquetas.has(nome)) return cacheEtiquetas.get(nome);
+
+  let etiqueta = await prisma.kanbanEtiqueta.findFirst({ where: { nome } });
+
+  if (!etiqueta) {
+    etiqueta = await prisma.kanbanEtiqueta.create({ data: { nome, cor } });
+  }
+
+  cacheEtiquetas.set(nome, etiqueta);
+
+  return etiqueta;
+
+}
+
 const sincronizarLista = async (lista) => {
 
   const fonte = FONTES[lista.fonteAutomatica];
   if (!fonte) return;
+
+  const etiqueta = fonte.etiqueta ? await obterOuCriarEtiqueta(fonte.etiqueta) : null;
 
   const registros = await fonte.buscar(lista.locadorId);
   const idsAtuais = new Set(registros.map((r) => r.id));
@@ -158,6 +189,8 @@ const sincronizarLista = async (lista) => {
     const titulo = fonte.titulo(registro);
     const existente = existentesPorOrigem.get(registro.id);
 
+    let cartaoId = existente?.id;
+
     if (existente) {
       if (existente.titulo !== titulo || existente.arquivado) {
         await prisma.kanbanCartao.update({
@@ -165,18 +198,39 @@ const sincronizarLista = async (lista) => {
           data: { titulo, arquivado: false },
         });
       }
-      continue;
+    } else {
+
+      const criado = await prisma.kanbanCartao.create({
+        data: {
+          listaId: lista.id,
+          titulo,
+          posicao: proximaPosicao++,
+          origemTipo: lista.fonteAutomatica,
+          origemId: registro.id,
+        },
+      });
+
+      cartaoId = criado.id;
+
     }
 
-    await prisma.kanbanCartao.create({
-      data: {
-        listaId: lista.id,
-        titulo,
-        posicao: proximaPosicao++,
-        origemTipo: lista.fonteAutomatica,
-        origemId: registro.id,
-      },
-    });
+    // Backfill pros cartões que já existiam antes da etiqueta ter sido
+    // criada (pedido do usuário em 10/12/2026), não só os novos daqui
+    // pra frente -- ignora se já tiver (não duplica, não mexe em
+    // etiqueta que o usuário tenha tirado na mão).
+    if (etiqueta && cartaoId) {
+
+      const jaTemEtiqueta = await prisma.kanbanCartaoEtiqueta.findUnique({
+        where: { cartaoId_etiquetaId: { cartaoId, etiquetaId: etiqueta.id } },
+      });
+
+      if (!jaTemEtiqueta) {
+        await prisma.kanbanCartaoEtiqueta.create({
+          data: { cartaoId, etiquetaId: etiqueta.id },
+        });
+      }
+
+    }
 
   }
 

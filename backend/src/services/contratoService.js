@@ -1103,6 +1103,162 @@ const enviarParaClicksign = async (contratoId, signatariosExtras = [], autor) =>
 
 };
 
+// Aditivo de valor -- pedido do usuário em 10/12/2026: botão manual (o
+// usuário escolheu "Botão manual" explicitamente, não automático na
+// edição do valor) que gera um documento de aditivo e manda pra
+// assinatura, usando um Modelo separado (menor que o contrato inteiro)
+// configurado em Configurações > Clicksign. valorAluguel do Contrato já
+// é atualizado aqui mesmo (não espera a assinatura voltar) -- o
+// ContratoAditivo criado é o histórico/rastro de quando e por quanto
+// mudou, e guarda o envelope da Clicksign.
+const gerarAditivoClicksign = async (contratoId, valorNovo, autor) => {
+
+  const contrato = await buscarPorId(contratoId);
+
+  if (!contrato) {
+    throw new Error('Contrato não encontrado.');
+  }
+
+  const valor = Number(valorNovo);
+
+  if (!Number.isFinite(valor) || valor <= 0) {
+    throw new Error('Informe um valor válido pro aditivo.');
+  }
+
+  const { aditivoTemplateKey } = await ClicksignApiV3.obterConfig();
+
+  if (!aditivoTemplateKey) {
+    throw new Error('Nenhum modelo de Aditivo configurado. Configure a "Chave do Modelo de Aditivo" em Configurações > Clicksign.');
+  }
+
+  const valorAnterior = contrato.valorAluguel;
+
+  const dadosModelo = {
+    ...montarDadosModeloClicksign(contrato),
+    aditivo_valor_anterior: formatarMoeda(valorAnterior),
+    aditivo_valor_novo: formatarMoeda(valor),
+    aditivo_data: formatarDataExtensa(new Date()),
+  };
+
+  const envelopeId = await ClicksignApiV3.criarEnvelope(`Aditivo - ${contrato.inquilino.nome}`);
+
+  if (!envelopeId) {
+    throw new Error('Não foi possível criar o envelope na Clicksign.');
+  }
+
+  const documentId = await ClicksignApiV3.criarDocumentoDeModelo(
+    envelopeId,
+    aditivoTemplateKey,
+    dadosModelo,
+    `Aditivo-${slugificarNomeArquivo(contrato.inquilino.nome)}.docx`
+  );
+
+  if (!documentId) {
+    throw new Error('Não foi possível gerar o documento a partir do modelo de aditivo.');
+  }
+
+  const signatariosFixos = await signatarioFixoService.listarAtivos();
+
+  const listaSignatarios = [
+    { nome: contrato.inquilino.nome, email: contrato.inquilino.email, telefone: contrato.inquilino.telefone, ehInquilino: true },
+    ...signatariosFixos.map((s) => ({ nome: s.nome, email: s.email, papel: s.signAs })),
+  ];
+
+  const { verificacaoInquilino } = await ClicksignApiV3.obterConfig();
+
+  const AUTHS_EXTRAS_POR_NIVEL = {
+    official_document: ["official_document"],
+    selfie_document: ["official_document", "selfie"],
+  };
+
+  for (const signatario of listaSignatarios) {
+
+    try {
+
+      if (signatario.papel === "observador") {
+        await ClicksignApiV3.adicionarObservador(envelopeId, signatario);
+        continue;
+      }
+
+      const signerId = await ClicksignApiV3.adicionarSignatario(envelopeId, signatario);
+
+      if (signerId) {
+
+        const authsExtras = signatario.ehInquilino
+          ? (AUTHS_EXTRAS_POR_NIVEL[verificacaoInquilino] || [])
+          : [];
+
+        await ClicksignApiV3.criarRequisitosAssinatura(envelopeId, documentId, signerId, signatario.papel || "sign", authsExtras);
+
+      }
+
+    } catch (erroSignatario) {
+      console.error(`Erro ao adicionar signatário "${signatario.nome}" ao envelope de aditivo ${envelopeId}:`, erroSignatario.message);
+    }
+
+  }
+
+  await ClicksignApiV3.ativarEnvelope(envelopeId);
+  await ClicksignApiV3.enviarNotificacoes(envelopeId);
+
+  await prisma.contrato.update({
+    where: { id: contrato.id },
+    data: { valorAluguel: valor },
+  });
+
+  const aditivo = await prisma.contratoAditivo.create({
+    data: {
+      contratoId: contrato.id,
+      valorAnterior,
+      valorNovo: valor,
+      clicksignEnvelopeId: envelopeId,
+      clicksignDocumentKey: documentId,
+      clicksignEnviadoEm: new Date(),
+      criadoPorId: autor?.id || null,
+      criadoPorNome: autor?.nome || "Sistema",
+    },
+  });
+
+  await auditoriaService.registrar({
+    usuarioId: autor?.id || null,
+    usuarioNome: autor?.nome || "Sistema",
+    modulo: "CONTRATOS",
+    registroId: contrato.id,
+    acao: "GERAR_ADITIVO",
+    valorAnterior: { valorAluguel: valorAnterior },
+    valorNovo: { valorAluguel: valor },
+  });
+
+  await logService.registrar({
+    usuarioId: autor?.id || null,
+    usuarioNome: autor?.nome || "Sistema",
+    modulo: "CLICKSIGN",
+    acao: "ENVIAR_ADITIVO",
+    descricao: `Aditivo de valor do contrato de "${contrato.inquilino.nome}" gerado por ${autor?.nome || "Sistema"} (R$ ${valorAnterior} -> R$ ${valor}, envelope ${envelopeId}).`
+  });
+
+  await notificacaoService.criar({
+    origem: 'CLICKSIGN',
+    titulo: 'Aditivo enviado para assinatura',
+    mensagem: await notificacaoService.renderizarMensagem(
+      'CONTRATO_ASSINATURA',
+      { inquilino: contrato.inquilino.nome, situacao: 'recebeu um aditivo de valor enviado para assinatura' },
+      `Aditivo de valor do contrato de ${contrato.inquilino.nome} foi enviado à Clicksign para assinatura.`
+    ),
+    link: `/contratos/${contrato.id}`
+  });
+
+  return aditivo;
+
+};
+
+const listarAditivos = (contratoId) => {
+  return prisma.contratoAditivo.findMany({
+    where: { contratoId },
+    orderBy: { createdAt: 'desc' },
+  });
+};
+
 // Caminho dedicado e mínimo só pra corrigir o Dia de Vencimento --
 // criado em 30/11/2026 depois de tentativas via "Editar Contrato"
 // (atualizar() normal) falharem sem deixar rastro nenhum (nem
@@ -1170,5 +1326,7 @@ module.exports = {
   anexarArquivo,
   notificarSeVencimentoProximo,
   enviarParaClicksign,
+  gerarAditivoClicksign,
+  listarAditivos,
   ajustarVencimento,
 };
