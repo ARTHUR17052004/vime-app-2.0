@@ -159,9 +159,12 @@ export default function DetalhesContratoPage() {
               Data início
             </p>
 
+            {/* Datas de contrato são guardadas como meia-noite UTC -- sem
+                forçar UTC aqui, o fuso de Brasília (UTC-3) "voltava" um dia
+                na exibição (10/12 aparecia como 09/12). */}
             <h2 className="font-bold text-2xl text-[var(--text)]">
               {contrato.dataInicio
-                ? new Date(contrato.dataInicio).toLocaleDateString("pt-BR")
+                ? new Date(contrato.dataInicio).toLocaleDateString("pt-BR", { timeZone: "UTC" })
                 : "-"}
             </h2>
           </div>
@@ -173,7 +176,7 @@ export default function DetalhesContratoPage() {
 
             <h2 className="font-bold text-2xl text-[var(--text)]">
               {contrato.dataFim
-                ? new Date(contrato.dataFim).toLocaleDateString("pt-BR")
+                ? new Date(contrato.dataFim).toLocaleDateString("pt-BR", { timeZone: "UTC" })
                 : "Indeterminado"}
             </h2>
           </div>

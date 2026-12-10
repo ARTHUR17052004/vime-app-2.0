@@ -42,8 +42,11 @@ const STATUS_INFO = {
   ENCERRADO: { label: "Encerrado", cor: "bg-[var(--surface-3)] text-[var(--text-muted)]" },
 };
 
+// Datas de contrato são guardadas como meia-noite UTC -- sem forçar UTC
+// aqui, o fuso de Brasília (UTC-3) "voltava" um dia na exibição (10/12
+// aparecia como 09/12).
 function formatarData(data, fallback = "-") {
-  return data ? new Date(data).toLocaleDateString("pt-BR") : fallback;
+  return data ? new Date(data).toLocaleDateString("pt-BR", { timeZone: "UTC" }) : fallback;
 }
 
 export default function ContratoDetalheMobile({ contrato }) {

@@ -9,8 +9,10 @@ import {
 import DashboardCard from "../dashboard/DashboardCard";
 import { exportarPDF, exportarExcel } from "@/utils/exportar";
 
+// Datas de contrato são guardadas como meia-noite UTC -- sem forçar UTC
+// aqui, o fuso de Brasília (UTC-3) "voltava" um dia na exibição.
 function formatarData(data) {
-  return data ? new Date(data).toLocaleDateString("pt-BR") : "-";
+  return data ? new Date(data).toLocaleDateString("pt-BR", { timeZone: "UTC" }) : "-";
 }
 
 function formatarValor(valor) {
