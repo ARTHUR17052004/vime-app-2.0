@@ -72,7 +72,7 @@ const CATALOGO = [
   {
     modulo: "Kitnets",
     chave: "kitnets",
-    acoes: ["visualizar", "criar", "editar", "excluir"],
+    acoes: ["visualizar", "criar", "editar", "excluir", "reajusteEmMassa"],
   },
   {
     // Rede de Energia -- disjuntor WiFi (Tuya) de cada kitnet,
@@ -244,6 +244,7 @@ const ROTULOS_ACAO = {
   criar: "Criar",
   editar: "Editar",
   excluir: "Excluir",
+  reajusteEmMassa: "Reajuste em massa do aluguel (várias kitnets de uma vez, exige senha)",
   excluirPaga: "Excluir cobrança Paga (exige senha + motivo)",
   excluirAberto: "Excluir cobrança Em Aberto -- já enviada ao banco (exige senha + motivo)",
   excluirAtrasada: "Excluir cobrança Atrasada (exige senha + motivo)",

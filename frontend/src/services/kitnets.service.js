@@ -29,4 +29,11 @@ export const KitnetService = {
       body: dados ? JSON.stringify(dados) : undefined,
     });
   },
+
+  reajustarEmMassa(dados) {
+    return api("/kitnets/reajuste-em-massa", {
+      method: "POST",
+      body: JSON.stringify(dados),
+    });
+  },
 };

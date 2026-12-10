@@ -5,7 +5,7 @@ const router = express.Router();
 const kitnetController = require('../controllers/kitnetController');
 const authMiddleware = require('../middlewares/authMiddleware');
 const permissaoMiddleware = require('../middlewares/permissaoMiddleware');
-const { exigirConfirmacaoTerminoAntecipado } = permissaoMiddleware;
+const { exigirConfirmacaoTerminoAntecipado, exigirConfirmacaoReajusteKitnets } = permissaoMiddleware;
 const prisma = require('../config/prisma');
 
 router.use(authMiddleware);
@@ -30,6 +30,17 @@ router.get('/', permissaoMiddleware('kitnets.visualizar'), kitnetController.list
 router.post('/', permissaoMiddleware('kitnets.criar'), kitnetController.criar);
 
 router.put('/:id', permissaoMiddleware('kitnets.editar'), kitnetController.atualizar);
+
+// Reajuste em massa (pedido do usuário em 10/12/2026) -- restrito ao
+// Administrador (não oferece delegar pra outros perfis, mesmo padrão
+// de Usuários/Perfis/Permissões, ver CATALOGO em
+// administracao/permissoes/page.jsx).
+router.post(
+  '/reajuste-em-massa',
+  permissaoMiddleware('kitnets.reajusteEmMassa'),
+  exigirConfirmacaoReajusteKitnets,
+  kitnetController.reajustarEmMassa
+);
 
 router.delete(
   '/:id',

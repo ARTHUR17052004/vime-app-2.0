@@ -27,6 +27,7 @@ import DashboardStatsCard from "../components/dashboard/DashboardStatsCard";
 import KitnetModal from "../components/kitnets/KitnetModal";
 import KitnetForm from "../components/kitnets/KitnetForm";
 import KitnetTable from "../components/kitnets/KitnetTable";
+import KitnetReajusteEmMassaModal from "../components/kitnets/KitnetReajusteEmMassaModal";
 import KitnetsMobile from "../components/kitnets/mobile/KitnetsMobile";
 import ResidenciaFiltro from "../components/common/ResidenciaFiltro";
 import SearchInput from "../components/common/SearchInput";
@@ -51,9 +52,12 @@ function KitnetsPageConteudo() {
 
   const podeVisualizar = usePermissao("kitnets.visualizar");
   const podeCriar = usePermissao("kitnets.criar");
+  const podeReajustarEmMassa = usePermissao("kitnets.reajusteEmMassa");
   const isMobile = useIsMobile();
 
   const [modalOpen, setModalOpen] = useState(false);
+
+  const [reajusteEmMassaAberto, setReajusteEmMassaAberto] = useState(false);
 
   const [kitnets, setKitnets] = useState([]);
 
@@ -361,6 +365,8 @@ function KitnetsPageConteudo() {
               onStatusChange={setStatusFiltro}
               ordenacao={ordenacao}
               onOrdenacaoChange={setOrdenacao}
+              podeReajustarEmMassa={podeReajustarEmMassa}
+              onReajusteEmMassa={() => setReajusteEmMassaAberto(true)}
             />
 
             <KitnetModal
@@ -392,6 +398,13 @@ function KitnetsPageConteudo() {
                 await KitnetService.excluir(terminoAntecipado.id, extra);
                 await carregarKitnets();
               }}
+            />
+
+            <KitnetReajusteEmMassaModal
+              aberto={reajusteEmMassaAberto}
+              kitnets={kitnetsFiltradas}
+              onFechar={() => setReajusteEmMassaAberto(false)}
+              onSalvo={() => carregarKitnets()}
             />
 
           </PageContainer>
@@ -508,15 +521,30 @@ function KitnetsPageConteudo() {
               "
             >
 
-              <div className="mb-6">
+              <div className="mb-6 flex items-start justify-between gap-4">
 
-                <h2 className="text-xl font-bold text-[var(--text)]">
-                  Filtros
-                </h2>
+                <div>
 
-                <p className="text-[var(--text-subtle)] mt-1">
-                  Localize rapidamente qualquer kitnet.
-                </p>
+                  <h2 className="text-xl font-bold text-[var(--text)]">
+                    Filtros
+                  </h2>
+
+                  <p className="text-[var(--text-subtle)] mt-1">
+                    Localize rapidamente qualquer kitnet.
+                  </p>
+
+                </div>
+
+                {/* Restrito ao Administrador -- pedido do usuário em
+                    10/12/2026, ver "reajusteEmMassa" em Permissões. */}
+                {podeReajustarEmMassa && (
+                  <Button
+                    variant="secondary"
+                    onClick={() => setReajusteEmMassaAberto(true)}
+                  >
+                    Reajuste em Massa
+                  </Button>
+                )}
 
               </div>
 
@@ -629,6 +657,13 @@ function KitnetsPageConteudo() {
             await KitnetService.excluir(terminoAntecipado.id, extra);
             await carregarKitnets();
           }}
+        />
+
+        <KitnetReajusteEmMassaModal
+          aberto={reajusteEmMassaAberto}
+          kitnets={kitnetsFiltradas}
+          onFechar={() => setReajusteEmMassaAberto(false)}
+          onSalvo={() => carregarKitnets()}
         />
 
       </PageContainer>

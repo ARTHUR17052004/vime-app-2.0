@@ -263,6 +263,49 @@ const exigirConfirmacaoEdicaoVencimentoContrato = async (req, res, next) => {
 // exceção de "mandou o mesmo valor de novo" (diferente de
 // exigirConfirmacaoEdicaoVencimentoContrato), já que cada clique gera um
 // aditivo e um envelope novos na Clicksign.
+// Reajuste em massa muda o valor do aluguel de várias kitnets de uma vez
+// só (e propaga pro contrato ATIVO + receitas pendentes de cada uma) --
+// sempre exige senha, mesmo padrão do Aditivo acima.
+const exigirConfirmacaoReajusteKitnets = async (req, res, next) => {
+
+  if (!req.body?.senhaConfirmacao) {
+    return res.status(400).json({
+      success: false,
+      message: "Reajuste em massa muda o valor do aluguel de várias kitnets de uma vez. Digite sua senha pra confirmar.",
+    });
+  }
+
+  try {
+
+    const usuario = await prisma.usuario.findUnique({
+      where: { id: req.usuario.id },
+    });
+
+    const senhaValida =
+      usuario && (await bcrypt.compare(req.body.senhaConfirmacao, usuario.senha));
+
+    if (!senhaValida) {
+      return res.status(403).json({
+        success: false,
+        message: "Senha incorreta.",
+      });
+    }
+
+    return next();
+
+  } catch (error) {
+
+    console.error(error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Erro ao validar a senha.",
+    });
+
+  }
+
+};
+
 const exigirConfirmacaoAditivo = async (req, res, next) => {
 
   if (!req.body?.senhaConfirmacao) {
@@ -781,6 +824,7 @@ module.exports.exigirPermissaoParaMarcarPago = exigirPermissaoParaMarcarPago;
 module.exports.exigirConfirmacaoEdicaoValor = exigirConfirmacaoEdicaoValor;
 module.exports.exigirConfirmacaoEdicaoVencimentoContrato = exigirConfirmacaoEdicaoVencimentoContrato;
 module.exports.exigirConfirmacaoAditivo = exigirConfirmacaoAditivo;
+module.exports.exigirConfirmacaoReajusteKitnets = exigirConfirmacaoReajusteKitnets;
 module.exports.exigirConfirmacaoExclusao = exigirConfirmacaoExclusao;
 module.exports.exigirConfirmacaoTerminoAntecipado = exigirConfirmacaoTerminoAntecipado;
 module.exports.exigirConfirmacaoInadimplencia = exigirConfirmacaoInadimplencia;

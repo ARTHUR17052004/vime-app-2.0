@@ -350,6 +350,55 @@ const remover = async (id, autor = null) => {
 
 };
 
+// Reajuste em massa (pedido do usuário em 10/12/2026, botão restrito ao
+// Administrador) -- reaproveita atualizar() pra cada kitnet, uma por
+// uma, pra ganhar de graça toda a lógica que já existe lá (auditoria,
+// log, propagação do novo valor pro contrato ATIVO e pras receitas
+// pendentes ainda não enviadas ao banco -- ver
+// propagarAluguelParaContratoEReceitas acima) sem duplicar nada disso.
+const reajustarEmMassa = async ({ kitnetIds, tipo, valor }, autor = null) => {
+
+  if (!Array.isArray(kitnetIds) || kitnetIds.length === 0) {
+    throw new Error('Selecione ao menos uma kitnet.');
+  }
+
+  const numero = Number(valor);
+
+  if (!Number.isFinite(numero) || (tipo === 'percentual' ? numero === 0 : numero <= 0)) {
+    throw new Error('Informe um valor válido para o reajuste.');
+  }
+
+  const kitnets = await prisma.kitnet.findMany({ where: { id: { in: kitnetIds } } });
+
+  let atualizadas = 0;
+
+  for (const kitnet of kitnets) {
+
+    const novoAluguel = tipo === 'percentual'
+      ? Math.round(kitnet.aluguel * (1 + numero / 100) * 100) / 100
+      : numero;
+
+    if (novoAluguel === kitnet.aluguel || novoAluguel <= 0) continue;
+
+    await atualizar(kitnet.id, { aluguel: novoAluguel }, autor);
+    atualizadas += 1;
+
+  }
+
+  const descricaoValor = tipo === 'percentual' ? `${numero > 0 ? '+' : ''}${numero}%` : `R$ ${numero}`;
+
+  await logService.registrar({
+    usuarioId: autor?.id || null,
+    usuarioNome: autor?.nome || "Sistema",
+    modulo: "KITNETS",
+    acao: "REAJUSTE_EM_MASSA",
+    descricao: `Reajuste em massa (${descricaoValor}) aplicado em ${atualizadas} de ${kitnets.length} kitnet(s) selecionada(s) por ${autor?.nome || "Sistema"}.`
+  });
+
+  return { atualizadas, total: kitnets.length };
+
+};
+
 module.exports = {
   listar,
   buscarPorId,
@@ -357,4 +406,5 @@ module.exports = {
   atualizar,
   remover,
   propagarAluguelParaContratoEReceitas,
+  reajustarEmMassa,
 };

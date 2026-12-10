@@ -57,6 +57,8 @@ export default function KitnetsMobile({
   onStatusChange,
   ordenacao,
   onOrdenacaoChange,
+  podeReajustarEmMassa,
+  onReajusteEmMassa,
 }) {
   const router = useRouter();
 
@@ -193,6 +195,26 @@ export default function KitnetsMobile({
           </select>
 
         </div>
+
+        {/* Restrito ao Administrador -- pedido do usuário em 10/12/2026,
+            ver "reajusteEmMassa" em Permissões. */}
+        {podeReajustarEmMassa && (
+          <button
+            type="button"
+            onClick={onReajusteEmMassa}
+            className="
+              w-full
+              rounded-xl
+              border border-[var(--border-token)]
+              bg-[var(--surface-2)]
+              text-[var(--text)]
+              px-3 py-2.5
+              text-[12px] font-semibold
+            "
+          >
+            Reajuste em Massa
+          </button>
+        )}
 
       </section>
 

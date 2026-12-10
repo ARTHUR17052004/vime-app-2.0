@@ -54,9 +54,34 @@ const remover = async (req, res) => {
   });
 };
 
+const reajustarEmMassa = async (req, res) => {
+
+  const { kitnetIds, tipo, valor } = req.body;
+
+  try {
+
+    const resultado = await kitnetService.reajustarEmMassa({ kitnetIds, tipo, valor }, req.usuario);
+
+    return res.json({
+      success: true,
+      data: resultado
+    });
+
+  } catch (erro) {
+
+    return res.status(400).json({
+      success: false,
+      message: erro.message
+    });
+
+  }
+
+};
+
 module.exports = {
   listar,
   criar,
   atualizar,
-  remover
+  remover,
+  reajustarEmMassa
 };
