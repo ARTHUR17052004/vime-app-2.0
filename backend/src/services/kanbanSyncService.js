@@ -27,7 +27,72 @@ function escopoLocadorReceita(locadorId) {
   };
 }
 
+const MS_DIA = 24 * 60 * 60 * 1000;
+const diasAtrasoDe = (vencimento, agora = new Date()) =>
+  Math.floor((agora.getTime() - new Date(vencimento).getTime()) / MS_DIA);
+
+// Pedido do usuário em 10/12/2026: um cartão por CONTRATO ATIVO (um
+// inquilino/kitnet em uso), classificado pela pior cobrança ATRASADA
+// dele (a de vencimento mais antigo) -- sem nenhuma, "em dia". Como
+// cada bucket tem critério mutuamente exclusivo, um contrato aparece
+// em exatamente 1 das 5 listas a cada sincronização; quando o atraso
+// aumenta (ou ele paga), sincronizarLista arquiva sozinho o cartão da
+// lista errada (não bateu mais na busca) e cria na lista certa -- sem
+// precisar de nenhuma lógica cruzada entre listas.
+async function contratosAtivosComBucket(locadorId) {
+
+  const contratos = await prisma.contrato.findMany({
+    where: { status: "ATIVO", ...(locadorId ? { locadorId } : {}) },
+    // arquivoDados é o PDF/foto do contrato em base64 -- pode ter vários
+    // MB e sem isso o findMany praticamente trava (mesmo problema já
+    // documentado em contratoService.listar).
+    omit: { arquivoDados: true },
+    include: {
+      inquilino: true,
+      kitnet: true,
+      unidade: true,
+      receitas: { where: { status: "ATRASADA" }, orderBy: { vencimento: "asc" } },
+    },
+  });
+
+  return contratos.map((contrato) => {
+    const maisAntiga = contrato.receitas[0];
+    const diasAtraso = maisAntiga?.vencimento ? Math.max(0, diasAtrasoDe(maisAntiga.vencimento)) : 0;
+    let bucket;
+    if (!maisAntiga) bucket = "CONTRATOS_EM_DIA";
+    else if (diasAtraso >= 7) bucket = "CONTRATOS_ATRASADO_7D";
+    else if (diasAtraso >= 5) bucket = "CONTRATOS_ATRASADO_5D";
+    else if (diasAtraso >= 3) bucket = "CONTRATOS_ATRASADO_3D";
+    else bucket = "CONTRATOS_ATRASADO";
+    return { ...contrato, diasAtraso, bucket };
+  });
+
+}
+
+function tituloContrato(item) {
+  const nome = item.inquilino?.nome || "Sem inquilino";
+  const local = [item.unidade?.nome, item.kitnet?.numero].filter(Boolean).join(" - ");
+  const sufixo = item.diasAtraso > 0 ? ` -- ${item.diasAtraso} dia(s) de atraso` : " -- em dia";
+  return `${nome}${local ? ` -- ${local}` : ""}${sufixo}`;
+}
+
+function fonteBucket(bucket) {
+  return {
+    buscar: async (locadorId) => {
+      const itens = await contratosAtivosComBucket(locadorId);
+      return itens.filter((item) => item.bucket === bucket);
+    },
+    titulo: tituloContrato,
+  };
+}
+
 const FONTES = {
+
+  CONTRATOS_EM_DIA: { rotulo: "Inquilinos em dia", ...fonteBucket("CONTRATOS_EM_DIA") },
+  CONTRATOS_ATRASADO: { rotulo: "Inquilinos atrasados", ...fonteBucket("CONTRATOS_ATRASADO") },
+  CONTRATOS_ATRASADO_3D: { rotulo: "Atrasados há 3+ dias", ...fonteBucket("CONTRATOS_ATRASADO_3D") },
+  CONTRATOS_ATRASADO_5D: { rotulo: "Atrasados há 5+ dias", ...fonteBucket("CONTRATOS_ATRASADO_5D") },
+  CONTRATOS_ATRASADO_7D: { rotulo: "Atrasados há 7+ dias", ...fonteBucket("CONTRATOS_ATRASADO_7D") },
 
   RECEITAS_ATRASADAS: {
 
