@@ -516,20 +516,24 @@ function FinanceiroPageConteudo() {
 
   };
 
-  const marcarReceitaComoPaga = async (id) => {
+  const marcarReceitaComoPaga = async (id, dataPagamento) => {
 
     try {
 
       await ReceitaService.atualizar(id, {
         status: "PAGA",
-        dataPagamento: new Date().toISOString(),
+        // "YYYY-MM-DD" escolhida no popup (ReceitaMarcarPagoModal) --
+        // mesmo formato que ReceitaForm já manda pra esse campo, sem
+        // vírgula de horário embutida. Sem data escolhida (chamada
+        // antiga), cai em hoje.
+        dataPagamento: dataPagamento || new Date().toISOString().split("T")[0],
       });
 
       await carregar();
 
     } catch (err) {
 
-      alert(err.message || "Erro ao marcar receita como paga.");
+      throw err;
 
     }
 
@@ -821,10 +825,15 @@ function FinanceiroPageConteudo() {
   );
 
   // Independente dos filtros da tela (busca, período, status) --
-  // sempre o mês corrente de verdade, por dataPagamento (não
-  // vencimento), pra zerar sozinho todo dia 1. Usa `receitas` cru (não
-  // `receitasFiltradas`), senão um filtro de período aplicado na tela
-  // esconderia esse card também.
+  // sempre o mês corrente de verdade, pela data de CRÉDITO (quando o
+  // dinheiro caiu na conta), não a de pagamento -- no BB a compensação
+  // do boleto pode cair no mês seguinte (pagou dia 30, só compensou dia
+  // 01). Sem dataCredito confirmada ainda, cai pra dataPagamento mesmo
+  // (Pix/Asaas sempre iguais). Pedido do usuário em 11/12/2026, mesmo
+  // ajuste em contaPagamentoService.recebidoDoMes/dashboardService/
+  // insightsService no backend. Zera sozinho todo dia 1. Usa `receitas`
+  // cru (não `receitasFiltradas`), senão um filtro de período aplicado
+  // na tela esconderia esse card também.
   const recebidoNoMes = (() => {
 
     const agora = new Date();
@@ -833,10 +842,10 @@ function FinanceiroPageConteudo() {
 
     return arredondarCentavos(
       receitas
-        .filter((item) => (item.status === "PAGO" || item.status === "PAGA") && item.dataPagamento)
+        .filter((item) => (item.status === "PAGO" || item.status === "PAGA") && (item.dataCredito || item.dataPagamento))
         .filter((item) => {
-          const dataPagamento = new Date(item.dataPagamento);
-          return dataPagamento >= inicioMes && dataPagamento < inicioProximoMes;
+          const dataEfetiva = new Date(item.dataCredito || item.dataPagamento);
+          return dataEfetiva >= inicioMes && dataEfetiva < inicioProximoMes;
         })
         .reduce((total, item) => total + Number(item.valorLiquido ?? item.valor ?? 0), 0)
     );

@@ -235,7 +235,18 @@ const recebidoDoMes = async (id, mes) => {
     where: {
       contaPagamentoId: id,
       status: { in: ['PAGA', 'PAGO'] },
-      dataPagamento: { gte: inicio, lte: fim },
+      // Mês de quando o dinheiro CAIU na conta (dataCredito), não de
+      // quando o inquilino pagou o boleto (dataPagamento) -- no BB a
+      // compensação pode cair no mês seguinte (ex.: pagou dia 30,
+      // compensou dia 01). Sem dataCredito confirmada ainda pelo banco,
+      // cai pra dataPagamento mesmo (Pix/Asaas sempre iguais). Pedido do
+      // usuário em 11/12/2026: dinheiro que caiu em dezembro não pode
+      // aparecer no relatório de novembro só porque o pagamento foi no
+      // fim do mês.
+      OR: [
+        { dataCredito: { gte: inicio, lte: fim } },
+        { dataCredito: null, dataPagamento: { gte: inicio, lte: fim } },
+      ],
     },
     include: {
       inquilino: {

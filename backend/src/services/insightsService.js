@@ -101,14 +101,30 @@ const resumoFinanceiro = async (usuario, { inicio, fim } = {}) => {
     vencidasNoPeriodo,
   ] = await Promise.all([
 
+    // Data de CRÉDITO (quando o dinheiro caiu na conta), não a de
+    // pagamento -- ver mesmo ajuste em contaPagamentoService.recebidoDoMes.
     prisma.receita.aggregate({
-      where: { ...escopo, status: "PAGA", dataPagamento: { gte: periodoInicio, lte: periodoFim } },
+      where: {
+        ...escopo,
+        status: "PAGA",
+        OR: [
+          { dataCredito: { gte: periodoInicio, lte: periodoFim } },
+          { dataCredito: null, dataPagamento: { gte: periodoInicio, lte: periodoFim } },
+        ],
+      },
       _sum: { valor: true },
       _count: true,
     }),
 
     prisma.receita.aggregate({
-      where: { ...escopo, status: "PAGA", dataPagamento: { gte: anteriorInicio, lte: anteriorFim } },
+      where: {
+        ...escopo,
+        status: "PAGA",
+        OR: [
+          { dataCredito: { gte: anteriorInicio, lte: anteriorFim } },
+          { dataCredito: null, dataPagamento: { gte: anteriorInicio, lte: anteriorFim } },
+        ],
+      },
       _sum: { valor: true },
     }),
 

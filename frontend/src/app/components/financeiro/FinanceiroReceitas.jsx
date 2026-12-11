@@ -24,6 +24,7 @@ import ReceitaMapaModal from "./ReceitaMapaModal";
 import ReceitaBoletoModal from "./ReceitaBoletoModal";
 import ReceitaExcluirModal from "./ReceitaExcluirModal";
 import ReceitaSerasaModal from "./ReceitaSerasaModal";
+import ReceitaMarcarPagoModal from "./ReceitaMarcarPagoModal";
 
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { usePermissao } from "../../../hooks/usePermissao";
@@ -373,6 +374,9 @@ export default function FinanceiroReceitas({
   const [serasaOpen, setSerasaOpen] =
     useState(false);
 
+  const [marcarPagoOpen, setMarcarPagoOpen] =
+    useState(false);
+
   const [menuAberto, setMenuAberto] = useState(null);
 
   const [posicaoMenu, setPosicaoMenu] = useState({ top: 0, left: 0 });
@@ -454,7 +458,8 @@ export default function FinanceiroReceitas({
             label="Marcar Pago"
             success
             onClick={() => {
-              onMarcarPago?.(item.id);
+              setReceitaSelecionada(item);
+              setMarcarPagoOpen(true);
               setMenuAberto(null);
             }}
           />
@@ -1223,6 +1228,13 @@ export default function FinanceiroReceitas({
       onClose={() => setSerasaOpen(false)}
       receita={receitaSelecionada}
       onConfirmar={onEnviarSerasa}
+    />
+
+    <ReceitaMarcarPagoModal
+      isOpen={marcarPagoOpen}
+      onClose={() => setMarcarPagoOpen(false)}
+      receita={receitaSelecionada}
+      onConfirmar={onMarcarPago}
     />
 
   </>

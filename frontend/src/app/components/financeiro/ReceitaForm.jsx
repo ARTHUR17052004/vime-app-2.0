@@ -293,6 +293,16 @@ export default function ReceitaForm({
 
     const exigidos = new Set([...obrigatorios, ...SEMPRE_OBRIGATORIOS]);
 
+    // Nascer já como Pago sem a data de pagamento é o mesmo problema que
+    // "Marcar Pago" tinha antes (ver ReceitaMarcarPagoModal.jsx) -- o
+    // relatório de Recebido no Mês/Fluxo de Caixa usa essa data, não o
+    // vencimento, pra decidir em que mês o valor entra. Obrigatório só
+    // nesse caso, continua opcional pra Pendente/Atrasado (pedido do
+    // usuário em 11/12/2026).
+    if (formData.status === "PAGA" || formData.status === "PAGO") {
+      exigidos.add("dataPagamento");
+    }
+
     const faltando = obterCamposFaltando(CAMPOS, formData, exigidos, ROTULOS);
 
     if (faltando.length > 0) {
@@ -561,7 +571,10 @@ export default function ReceitaForm({
 
         <div>
           <label className="block text-xs text-[var(--text-faint)] mb-1.5">
-            Data de Pagamento{obrigatorios.has("dataPagamento") && <span className="text-red-400"> *</span>}
+            Data de Pagamento
+            {(obrigatorios.has("dataPagamento") || formData.status === "PAGA" || formData.status === "PAGO") && (
+              <span className="text-red-400"> *</span>
+            )}
           </label>
           <input
             type="date"

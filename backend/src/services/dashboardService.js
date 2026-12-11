@@ -400,8 +400,11 @@ const financeiro = async (usuario) => {
   receitas.forEach(r => {
 
     if (r.status === 'PAGA') {
-      const dataPagamento = r.dataPagamento ? new Date(r.dataPagamento) : null;
-      if (dataPagamento && dataPagamento >= inicioMes && dataPagamento < inicioProximoMes) {
+      // Data de CRÉDITO (quando o dinheiro caiu na conta), não a de
+      // pagamento -- ver mesmo ajuste em contaPagamentoService.recebidoDoMes.
+      const dataEfetiva = r.dataCredito || r.dataPagamento;
+      const data = dataEfetiva ? new Date(dataEfetiva) : null;
+      if (data && data >= inicioMes && data < inicioProximoMes) {
         recebido += Number(r.valorLiquido ?? r.valor);
       }
     }
