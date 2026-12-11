@@ -146,6 +146,30 @@ const existeAluguelDuplicado = async (dados, { ignorarId } = {}, cliente = prism
 // uma recebendo de kitnets diferentes), então quem decide a conta de
 // verdade é a kitnet da receita (ver ContaPagamentoService.resolverParaKitnet),
 // não só o locador dela.
+// Snapshot do aluguel "de referência" NO MOMENTO da criação -- mesma
+// cadeia de resolução que o Relatório de Receitas já usa pro aluguel
+// atual (contrato.valorAluguel, senão kitnet.aluguel), só que travado
+// nesse instante em vez de recalculado toda vez que o relatório roda
+// (ver comentário do campo valorAluguelReferencia no schema.prisma).
+const resolverAluguelReferencia = async (dados) => {
+  if (dados.contratoId) {
+    const contrato = await prisma.contrato.findUnique({
+      where: { id: dados.contratoId },
+      select: { valorAluguel: true },
+    });
+    if (contrato?.valorAluguel != null) return contrato.valorAluguel;
+  }
+  const kitnetId = await kitnetDaReceita(dados);
+  if (kitnetId) {
+    const kitnet = await prisma.kitnet.findUnique({
+      where: { id: kitnetId },
+      select: { aluguel: true },
+    });
+    if (kitnet?.aluguel != null) return kitnet.aluguel;
+  }
+  return null;
+};
+
 const kitnetDaReceita = async (dados) => {
   if (dados.contratoId) {
     const contrato = await prisma.contrato.findUnique({
@@ -484,6 +508,10 @@ const criar = async (dados, autor) => {
   const resolvido = await aplicarValorLiquidoPadrao(dados);
   dados = resolvido.dados;
   const contaDaReceita = resolvido.conta;
+
+  if (dados.valorAluguelReferencia === undefined) {
+    dados.valorAluguelReferencia = await resolverAluguelReferencia(dados);
+  }
 
   await campoObrigatorioService.validar(modulo, dados);
 

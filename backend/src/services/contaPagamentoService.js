@@ -330,6 +330,12 @@ const recebidoDoMes = async (id, mes) => {
       // confundir o "11" do mês com um valor em reais). Null só quando
       // não dá pra saber (receita avulsa sem contrato nem kitnet).
       valorAluguelContrato: r.contrato?.valorAluguel ?? kitnet?.aluguel ?? null,
+      // Snapshot travado no momento em que a receita foi criada -- ver
+      // Receita.valorAluguelReferencia no schema.prisma. Preferido por
+      // montarLinhaRelatorio sobre valorAluguelContrato (que é o valor
+      // ATUAL do contrato/kitnet, e pode já ter mudado desde então).
+      // Null em receitas de antes dessa coluna existir.
+      valorAluguelReferencia: r.valorAluguelReferencia ?? null,
       // jurosValor/multaValor NÃO são valor em reais -- são a TAXA (%)
       // configurada no boleto pro banco calcular se atrasar (multa:
       // percentual fixo aplicado uma vez só; jurosMora: taxa MENSAL,

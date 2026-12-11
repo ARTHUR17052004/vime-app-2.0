@@ -134,6 +134,12 @@ const gerarCobrancaParaContrato = async (contrato) => {
         categoria: "Aluguel",
         descricao: `Aluguel - ${mes + 1}/${ano}`,
         valor: contrato.valorAluguel,
+        // Snapshot do aluguel no momento da criação -- ver comentário
+        // do campo no schema.prisma. Sem isso, um reajuste de aluguel
+        // depois desse mês já ter sido cobrado contamina o relatório
+        // retroativamente (bug real: Vinicius Verissimo e Marcio da
+        // Silva Carvalho, achado em 11/12/2026).
+        valorAluguelReferencia: contrato.valorAluguel,
         vencimento,
         status: "PENDENTE",
         // Rede de segurança (pedido do usuário em 01/12/2026, depois de

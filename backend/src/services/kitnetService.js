@@ -48,7 +48,11 @@ const propagarAluguelParaContratoEReceitas = async (kitnetId, novoAluguel) => {
         { inquilinoId: contrato.inquilinoId },
       ],
     },
-    data: { valor },
+    // valorAluguelReferencia junto com valor: essas receitas ainda não
+    // foram pro banco, então não tem excedente embutido pra preservar
+    // -- o novo aluguel É o valor inteiro, os dois ficam iguais (ver
+    // comentário do campo no schema.prisma pro porquê de existir).
+    data: { valor, valorAluguelReferencia: valor },
   });
 
   console.log(

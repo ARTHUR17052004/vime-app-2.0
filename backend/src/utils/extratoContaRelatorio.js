@@ -28,19 +28,19 @@ function formatarData(valor) {
 
 function montarLinhaRelatorio(item, taxaBoletoValor) {
 
-  // valorAluguelContrato é o aluguel ATUAL do contrato/kitnet (campo
-  // vivo, sem histórico -- reajuste em massa sobrescreve direto, ver
-  // kitnetService.propagarAluguelParaContratoEReceitas). Pra uma
-  // receita antiga, já paga, de ANTES de um reajuste, isso fica maior
-  // que o valorBruto realmente cobrado/recebido naquele mês -- usar
-  // valorAluguelContrato como "Valor aluguel" nesse caso inventa
-  // dinheiro que nunca existiu (bug real encontrado em 11/12/2026: pós
-  // reajuste de R$730 pra R$800, o relatório de um mês já pago em
-  // R$730 passou a mostrar R$800). Por isso o excedente nunca pode
-  // deixar valorAluguel + excedentes diferente do valorBruto de
-  // verdade.
-  const excedentes = item.valorAluguelContrato != null
-    ? Math.max(0, item.valorBruto - item.valorAluguelContrato)
+  // valorAluguelReferencia é o snapshot do aluguel TRAVADO no momento
+  // em que a receita foi criada -- a fonte certa pra separar "Valor
+  // aluguel" de "Excedentes" (ver campo no schema.prisma). Só cai pro
+  // valorAluguelContrato (aluguel ATUAL do contrato/kitnet, campo vivo
+  // sem histórico) em receitas de ANTES dessa coluna existir -- nesse
+  // caso, se o aluguel mudou depois (reajuste, correção manual) isso
+  // ainda pode destoar do que foi cobrado de verdade naquele mês (bug
+  // real encontrado em 11/12/2026, casos Vinicius Verissimo e Marcio
+  // da Silva Carvalho). Por isso o excedente nunca pode deixar
+  // valorAluguel + excedentes diferente do valorBruto de verdade.
+  const aluguelBase = item.valorAluguelReferencia ?? item.valorAluguelContrato;
+  const excedentes = aluguelBase != null
+    ? Math.max(0, item.valorBruto - aluguelBase)
     : 0;
   const valorAluguel = item.valorBruto - excedentes;
 

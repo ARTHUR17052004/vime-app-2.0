@@ -584,6 +584,18 @@ model Receita {
   // essa receita (locador -> Locador.contaPagamentoId, senão a conta
   // padrão do sistema -- mesma resolução de gatewayPagamentoService).
   valorLiquido              Float?
+  // Snapshot do aluguel "puro" do contrato/kitnet NO MOMENTO em que
+  // essa receita foi criada -- usado pelo Relatório de Receitas pra
+  // separar "Valor aluguel" de "Excedentes" (valor - isso aqui) sem
+  // depender do valor ATUAL do contrato/kitnet, que muda com o tempo
+  // (reajuste, correção manual) e não tem histórico. Sem isso, um
+  // reajuste de aluguel depois do fato contaminava retroativamente o
+  // relatório de meses JÁ PAGOS de antes da mudança (bug real
+  // encontrado em 11/12/2026, casos Vinicius Verissimo -- reajuste pra
+  // cima -- e Marcio da Silva Carvalho -- reajuste pra baixo). Null em
+  // receitas criadas antes dessa coluna existir (sem como reconstruir
+  // o valor histórico de verdade pra elas).
+  valorAluguelReferencia     Float?
   // true = quando esta ficar PAGA, o job de recorrência gera
   // automaticamente a cobrança do mês seguinte (mesmo inquilino,
   // mesmo valor) -- ver gerarRecorrenciaReceitasJob.js.

@@ -164,6 +164,11 @@ module.exports = async () => {
           categoria: receita.categoria,
           descricao: descricaoProximoMes(receita.descricao, proximoVencimento),
           valor: receita.valor,
+          // Carrega o snapshot da receita anterior (mesmo esquema de
+          // "copiar o valor" que já faz) -- fallback pro próprio valor
+          // em receitas antigas, de antes dessa coluna existir. Ver
+          // comentário do campo no schema.prisma.
+          valorAluguelReferencia: receita.valorAluguelReferencia ?? receita.valor,
           valorLiquido,
           vencimento: proximoVencimento,
           status: "PENDENTE",
