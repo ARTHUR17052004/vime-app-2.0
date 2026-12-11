@@ -28,10 +28,21 @@ function formatarData(valor) {
 
 function montarLinhaRelatorio(item, taxaBoletoValor) {
 
-  const valorAluguel = item.valorAluguelContrato ?? item.valorBruto;
+  // valorAluguelContrato é o aluguel ATUAL do contrato/kitnet (campo
+  // vivo, sem histórico -- reajuste em massa sobrescreve direto, ver
+  // kitnetService.propagarAluguelParaContratoEReceitas). Pra uma
+  // receita antiga, já paga, de ANTES de um reajuste, isso fica maior
+  // que o valorBruto realmente cobrado/recebido naquele mês -- usar
+  // valorAluguelContrato como "Valor aluguel" nesse caso inventa
+  // dinheiro que nunca existiu (bug real encontrado em 11/12/2026: pós
+  // reajuste de R$730 pra R$800, o relatório de um mês já pago em
+  // R$730 passou a mostrar R$800). Por isso o excedente nunca pode
+  // deixar valorAluguel + excedentes diferente do valorBruto de
+  // verdade.
   const excedentes = item.valorAluguelContrato != null
     ? Math.max(0, item.valorBruto - item.valorAluguelContrato)
     : 0;
+  const valorAluguel = item.valorBruto - excedentes;
 
   const temValorConfirmado = item.valorMultaRecebida != null || item.valorJurosRecebido != null;
 
