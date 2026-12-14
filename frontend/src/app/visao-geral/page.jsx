@@ -305,7 +305,8 @@ export default function VisaoGeralPage() {
   const [financeiroAberto, setFinanceiroAberto] = useState(false);
   const [imoveisAberto, setImoveisAberto] = useState(false);
   const [contratosAberto, setContratosAberto] = useState(false);
-  const [solicVistAberto, setSolicVistAberto] = useState(false);
+  const [solicitacoesAberto, setSolicitacoesAberto] = useState(false);
+  const [vistoriasAberto, setVistoriasAberto] = useState(false);
 
   // Período (seletor de mês + indicadores "Nesse período") começa
   // escondido dentro do Financeiro -- o essencial ao abrir o módulo é
@@ -429,16 +430,33 @@ export default function VisaoGeralPage() {
         ? `${contratosVigentesInd.valor} vigente(s) -- ${contratosVencendoInd.valor} vencendo em breve`
         : "Toque para ver os indicadores.";
 
+  // Mesma chamada de API de antes (um resumo só, solicitações + vistorias
+  // juntas) -- só a exibição que separa em dois cards (pedido do usuário
+  // em 14/12/2026: no mobile os dois assuntos vinham misturados num card
+  // só, "Solicitações e Vistorias").
   const indicadoresSolicVist = resumoSolicVistDados?.indicadores || [];
-  const solicitacoesAbertasInd = indicadoresSolicVist.find((i) => i.chave === "solicitacoes_abertas");
-  const vistoriasAtrasadasInd = indicadoresSolicVist.find((i) => i.chave === "vistorias_atrasadas");
+  const indicadoresSolicitacoes = indicadoresSolicVist.filter((i) => i.chave.startsWith("solicitacoes_"));
+  const indicadoresVistorias = indicadoresSolicVist.filter((i) => !i.chave.startsWith("solicitacoes_"));
 
-  const resumoSolicVistTexto = erroSolicVist
+  const solicitacoesAbertasInd = indicadoresSolicVist.find((i) => i.chave === "solicitacoes_abertas");
+  const solicitacoesAtrasadasInd = indicadoresSolicVist.find((i) => i.chave === "solicitacoes_atrasadas");
+  const vistoriasAtrasadasInd = indicadoresSolicVist.find((i) => i.chave === "vistorias_atrasadas");
+  const vistoriasPendentesInd = indicadoresSolicVist.find((i) => i.chave === "vistorias_pendentes");
+
+  const resumoSolicitacoesTexto = erroSolicVist
     ? "Não foi possível carregar."
     : carregando && indicadoresSolicVist.length === 0
       ? "Calculando..."
-      : solicitacoesAbertasInd && vistoriasAtrasadasInd
-        ? `${solicitacoesAbertasInd.valor} solicitação(ões) aberta(s) -- ${vistoriasAtrasadasInd.valor} vistoria(s) atrasada(s)`
+      : solicitacoesAbertasInd && solicitacoesAtrasadasInd
+        ? `${solicitacoesAbertasInd.valor} aberta(s) -- ${solicitacoesAtrasadasInd.valor} atrasada(s)`
+        : "Toque para ver os indicadores.";
+
+  const resumoVistoriasTexto = erroSolicVist
+    ? "Não foi possível carregar."
+    : carregando && indicadoresSolicVist.length === 0
+      ? "Calculando..."
+      : vistoriasPendentesInd && vistoriasAtrasadasInd
+        ? `${vistoriasPendentesInd.valor} pendente(s) -- ${vistoriasAtrasadasInd.valor} atrasada(s)`
         : "Toque para ver os indicadores.";
 
   return (
@@ -754,12 +772,12 @@ export default function VisaoGeralPage() {
                 </LinhaModulo>
 
                 <LinhaModulo
-                  titulo="Solicitações e Vistorias"
-                  resumo={resumoSolicVistTexto}
+                  titulo="Solicitações"
+                  resumo={resumoSolicitacoesTexto}
                   icone={ClipboardList}
                   expansivel
-                  aberto={solicVistAberto}
-                  onToggle={() => setSolicVistAberto((v) => !v)}
+                  aberto={solicitacoesAberto}
+                  onToggle={() => setSolicitacoesAberto((v) => !v)}
                 >
 
                   {erroSolicVist && (
@@ -776,7 +794,43 @@ export default function VisaoGeralPage() {
                     </div>
                   )}
 
-                  {indicadoresSolicVist.map((ind) => (
+                  {indicadoresSolicitacoes.map((ind) => (
+                    <LinhaIndicador
+                      key={ind.chave}
+                      indicador={ind}
+                      expandido={expandidos.has(ind.chave)}
+                      onToggleInfo={toggleInfo}
+                      carregando={carregando}
+                      onClick={() => router.push(construirUrl(ind.navegacao))}
+                    />
+                  ))}
+
+                </LinhaModulo>
+
+                <LinhaModulo
+                  titulo="Vistorias"
+                  resumo={resumoVistoriasTexto}
+                  icone={ClipboardCheck}
+                  expansivel
+                  aberto={vistoriasAberto}
+                  onToggle={() => setVistoriasAberto((v) => !v)}
+                >
+
+                  {erroSolicVist && (
+                    <div className="px-6 pb-4 pt-1">
+                      <div className="flex items-center justify-between gap-3 flex-wrap rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-3">
+                        <span className="text-xs text-red-300">{erroSolicVist}</span>
+                        <button
+                          onClick={carregar}
+                          className="text-xs font-semibold text-red-200 hover:text-white underline shrink-0"
+                        >
+                          Tentar novamente
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {indicadoresVistorias.map((ind) => (
                     <LinhaIndicador
                       key={ind.chave}
                       indicador={ind}
