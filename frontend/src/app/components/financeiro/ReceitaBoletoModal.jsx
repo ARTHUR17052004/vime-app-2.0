@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Copy, Check, ExternalLink, FileWarning } from "lucide-react";
+import { API_URL } from "../../../config/api";
 
 // Boleto já enviado ao banco -- linkBoleto/linhaDigitavel/pixCopiaECola
 // só existem depois do "Enviar Cobrança" dar certo (ver
@@ -62,6 +63,17 @@ export default function ReceitaBoletoModal({ isOpen, onClose, receita }) {
 
   const temBoleto = Boolean(receita.linkBoleto || receita.linhaDigitavel || receita.pixCopiaECola);
 
+  // O link que o BB devolve (linkBoleto) é a página de "segunda via" dele
+  // -- interativa, não um PDF de verdade. Pra baixar o arquivo de
+  // verdade, usa o PDF que o próprio sistema gera com os mesmos dados
+  // (mesmo código de barras/linha digitável) -- ver boletoPdfService.js
+  // no backend. EFI e Asaas já devolvem um PDF real em linkBoleto, esses
+  // continuam abrindo direto.
+  const urlBoletoPdf =
+    receita.gatewayProvider === "BB"
+      ? `${API_URL}/boletos/${receita.id}.pdf`
+      : receita.linkBoleto;
+
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto bg-[var(--surface-inset)] p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
       <div className="min-h-full flex items-center justify-center">
@@ -103,9 +115,9 @@ export default function ReceitaBoletoModal({ isOpen, onClose, receita }) {
                 <CampoCopiavel rotulo="Linha digitável" valor={receita.linhaDigitavel} />
               )}
 
-              {receita.linkBoleto && (
+              {urlBoletoPdf && (
                 <a
-                  href={receita.linkBoleto}
+                  href={urlBoletoPdf}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="flex items-center justify-center gap-2 w-full bg-emerald-700 hover:bg-emerald-600 transition text-white font-semibold rounded-xl py-3"
