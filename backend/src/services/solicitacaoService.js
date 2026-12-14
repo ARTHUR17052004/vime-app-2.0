@@ -1,5 +1,6 @@
 const prisma = require('../config/prisma');
 
+const { paraChave: normalizarTelefoneChave } = require('../utils/telefoneWhatsapp');
 const logService = require('./logService');
 const auditoriaService = require('./auditoriaService');
 const notificacaoService = require('./notificacaoService');
@@ -41,6 +42,36 @@ const encontrarAprovadores = async (locadorId) => {
   });
 
   return usuarios.filter((u) => (u.perfil?.permissoes || []).includes('solicitacoes.aprovar'));
+
+};
+
+// Resolve QUAL usuário mandou "SIM"/"NÃO" pelo WhatsApp (ver
+// whatsappService.webhook) -- antes só reconhecia o aprovador fixo
+// global; agora reconhece qualquer aprovador de qualquer locador (todo
+// usuário ativo com telefone cadastrado e a permissão
+// "solicitacoes.aprovar", igual encontrarAprovadores acima, só que
+// buscando pelo telefone em vez de pelo locador). Pedido do usuário em
+// 14/12/2026.
+const encontrarAprovadorPorTelefone = async (numeroChave) => {
+
+  if (!numeroChave) return null;
+
+  const aprovadorFixo = await obterAprovador();
+
+  const candidatos = await prisma.usuario.findMany({
+    where: { ativo: true, telefone: { not: null } },
+    include: { perfil: true },
+  });
+
+  return candidatos.find((u) => {
+
+    if (normalizarTelefoneChave(u.telefone) !== numeroChave) return false;
+
+    if (aprovadorFixo && u.id === aprovadorFixo.id) return true;
+
+    return (u.perfil?.permissoes || []).includes('solicitacoes.aprovar');
+
+  }) || null;
 
 };
 
@@ -336,24 +367,28 @@ const responderAprovacao = async (id, resposta, autor) => {
 
 };
 
-// Chamado pelo webhook do WhatsApp quando o aprovador fixo responde
-// "SIM"/"NÃO" (ver whatsappService.webhook) -- não dá pra saber QUAL
-// solicitação ele está respondendo só pelo texto, então resolve
-// sempre a mais antiga ainda AGUARDANDO (fila FIFO); por isso a
-// resposta de confirmação (mandada de volta por quem chamou essa
-// função) sempre ecoa o número/título de qual solicitação foi
-// resolvida, pra nunca ficar na dúvida. `null` = não tinha nenhuma
-// aguardando (ex.: respondeu de novo depois de já ter resolvido).
-const responderAprovacaoPorWhatsapp = async (resposta) => {
+// Chamado pelo webhook do WhatsApp quando um aprovador responde
+// "SIM"/"NÃO" (ver whatsappService.webhook + encontrarAprovadorPorTelefone
+// acima) -- não dá pra saber QUAL solicitação ele está respondendo só
+// pelo texto, então resolve sempre a mais antiga ainda AGUARDANDO
+// dentro do que ESSE aprovador pode aprovar (locador dele, ou sem
+// locador se for o aprovador fixo global) -- fila FIFO por locador,
+// não mais global, já que agora pode ter vários aprovadores de
+// locadores diferentes respondendo ao mesmo tempo. A resposta de
+// confirmação (mandada de volta por quem chamou essa função) sempre
+// ecoa o número/título de qual solicitação foi resolvida, pra nunca
+// ficar na dúvida. `null` = não tinha nenhuma aguardando (ex.:
+// respondeu de novo depois de já ter resolvido).
+const responderAprovacaoPorWhatsapp = async (resposta, aprovador) => {
 
   const pendente = await prisma.solicitacao.findFirst({
-    where: { aprovacaoStatus: 'AGUARDANDO' },
+    where: { aprovacaoStatus: 'AGUARDANDO', locadorId: aprovador?.locadorId || null },
     orderBy: { createdAt: 'asc' },
   });
 
   if (!pendente) return null;
 
-  return responderAprovacao(pendente.id, resposta, { id: null, nome: 'WhatsApp (aprovador)' });
+  return responderAprovacao(pendente.id, resposta, aprovador || { id: null, nome: 'WhatsApp (aprovador)' });
 
 };
 
@@ -366,4 +401,5 @@ module.exports = {
   responderAprovacao,
   responderAprovacaoPorWhatsapp,
   obterAprovador,
+  encontrarAprovadorPorTelefone,
 };

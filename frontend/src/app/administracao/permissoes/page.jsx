@@ -60,6 +60,17 @@ const CATALOGO = [
     acoes: ["usar"],
   },
   {
+    // Assistente Vime -- diferente do SABADO (só explica número já
+    // calculado), este tem acesso de verdade ao código-fonte e ao banco
+    // (ver assistenteFerramentasService.js no backend). Permissão
+    // própria porque expõe mais informação (inclusive dado sensível de
+    // inquilino) do que qualquer outra tela. Pedido do usuário em
+    // 14/12/2026.
+    modulo: "Assistente Vime",
+    chave: "assistenteVime",
+    acoes: ["usar"],
+  },
+  {
     modulo: "Locadores",
     chave: "locadores",
     acoes: ["visualizar", "criar", "editar", "excluir"],

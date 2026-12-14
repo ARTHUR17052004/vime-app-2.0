@@ -23,6 +23,7 @@ import {
   CalendarDays,
   Lock,
   MessageSquare,
+  Terminal,
 } from "lucide-react";
 
 // `permissao` é a chave conferida contra usuario.permissoes (ver
@@ -68,6 +69,17 @@ const menuConfig = [
         href: "/agenda",
         icon: CalendarDays,
         permissao: "agenda.visualizar",
+      },
+      {
+        // Diferente do "Assistente VIME" (Insights/SABADO, só explica
+        // número já calculado) -- este tem acesso de verdade ao
+        // código-fonte e ao banco, pra investigar bug/dúvida técnica.
+        // Pedido do usuário em 14/12/2026.
+        label: "Assistente Técnico",
+        href: "/assistente",
+        icon: Terminal,
+        badge: "IA",
+        permissao: "assistenteVime.usar",
       },
     ],
   },

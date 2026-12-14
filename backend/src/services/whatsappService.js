@@ -2,6 +2,7 @@ const prisma = require("../config/prisma");
 const axios = require("axios");
 const metaWhatsappService = require("./metaWhatsappService");
 const assistenteWhatsappService = require("./assistenteWhatsappService");
+const assistenteService = require("./assistenteService");
 const solicitacaoService = require("./solicitacaoService");
 const notificacaoService = require("./notificacaoService");
 const { getIO } = require("../socket");
@@ -865,28 +866,29 @@ class WhatsappService {
 
         texto = texto || "[Mensagem não suportada]";
 
-        // Resposta do aprovador fixo de Solicitações (SIM/NÃO) -- ver
+        // Resposta de um aprovador de Solicitações (SIM/NÃO) -- ver
         // solicitacaoService.criar/responderAprovacaoPorWhatsapp.
         // Checado ANTES de virar uma conversa/contato normal: é um
         // comando interno da equipe, não uma mensagem de inquilino, e
         // nunca deveria acabar na tela de WhatsApp misturado com
         // conversas de verdade. Só reage a SIM/NÃO exatos (sem
-        // pontuação/espaço sobrando) vindos do número certo -- qualquer
-        // outra coisa desse mesmo número (ou SIM/NÃO de outro número
-        // qualquer) segue o fluxo normal abaixo.
+        // pontuação/espaço sobrando) vindos de um telefone que bate com
+        // ALGUM aprovador (fixo global ou por locador, ver
+        // encontrarAprovadorPorTelefone) -- qualquer outra coisa segue
+        // o fluxo normal abaixo.
         const comando = texto.trim().toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
         if (comando === 'SIM' || comando === 'NAO') {
 
           try {
 
-            const aprovador = await solicitacaoService.obterAprovador();
+            const aprovador = await solicitacaoService.encontrarAprovadorPorTelefone(numero);
 
-            if (aprovador?.telefone && normalizarTelefoneChave(aprovador.telefone) === numero) {
+            if (aprovador) {
 
               const resposta = comando === 'SIM' ? 'APROVADA' : 'REJEITADA';
 
-              const solicitacaoResolvida = await solicitacaoService.responderAprovacaoPorWhatsapp(resposta);
+              const solicitacaoResolvida = await solicitacaoService.responderAprovacaoPorWhatsapp(resposta, aprovador);
 
               const confirmacao = solicitacaoResolvida
                 ? `✅ Solicitação "${solicitacaoResolvida.titulo}" (${solicitacaoResolvida.numero}) marcada como ${resposta === 'APROVADA' ? 'APROVADA' : 'REJEITADA'}.`
@@ -903,6 +905,51 @@ class WhatsappService {
             console.error('[solicitacao] Falha ao processar resposta de aprovação por WhatsApp:', erroAprovacao.message);
 
           }
+
+        }
+
+        // Mensagem de um membro da equipe (Usuario ativo, com esse
+        // telefone cadastrado E a permissão "assistenteVime.usar" --
+        // mesma trava da tela /assistente, ver permissaoMiddleware em
+        // assistenteRoutes.js) -- cai direto no Assistente Vime (mesmo
+        // "cérebro" com acesso a código/banco), não no fluxo de
+        // inquilino/contato logo abaixo. Pedido do usuário em
+        // 14/12/2026: "quero que a claude esteja no whatsap ...
+        // funcione exatamente igual vc funciona". Sem a permissão, cai
+        // no fluxo normal (fica como contato comum). Erro aqui não
+        // derruba o webhook -- só avisa o remetente que algo falhou.
+        const candidatosStaff = await prisma.usuario.findMany({
+          where: { ativo: true, telefone: { not: null } },
+          include: { perfil: true },
+        });
+
+        const usuarioStaff = candidatosStaff.find((u) =>
+          normalizarTelefoneChave(u.telefone) === numero &&
+          (u.perfil?.permissoes || []).includes('assistenteVime.usar')
+        ) || null;
+
+        if (usuarioStaff) {
+
+          try {
+
+            const respostaAssistente = await assistenteService.responderChatWhatsapp(usuarioStaff, texto);
+
+            if (respostaAssistente) {
+              await metaWhatsappService.enviarMensagem(numero, respostaAssistente);
+            }
+
+          } catch (erroAssistente) {
+
+            console.error('[assistente] Falha ao responder membro da equipe por WhatsApp:', erroAssistente.message);
+
+            await metaWhatsappService.enviarMensagem(
+              numero,
+              `⚠️ ${erroAssistente.message || 'O Assistente Vime falhou ao responder. Tente de novo em instantes.'}`
+            ).catch(() => {});
+
+          }
+
+          continue;
 
         }
 
