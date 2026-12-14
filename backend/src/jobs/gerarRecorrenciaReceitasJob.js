@@ -44,8 +44,16 @@ module.exports = async () => {
 
   console.log("[JOB] Gerando recorrência de receitas...");
 
+  // contratoId: null é essencial -- esse motor é só pra recorrência SEM
+  // contrato (ver comentário acima). Sem esse filtro, ele também pegava
+  // receitas que JÁ são do motor de Contrato (cobrancaRecorrenteService)
+  // -- aí a cópia do mês seguinte saía sem contratoId (o create() below
+  // nunca setou esse campo) e virava uma receita órfã, sem contrato,
+  // inquilino ou locador algum, sumida de qualquer relatório filtrado
+  // por locador (bug real encontrado em 14/12/2026: 416 receitas assim,
+  // R$319 mil, inflando só o card "Pendente" com o filtro "Todos").
   const pagasRecorrentes = await prisma.receita.findMany({
-    where: { recorrente: true, status: "PAGA" },
+    where: { recorrente: true, status: "PAGA", contratoId: null },
   });
 
   let criadas = 0;
