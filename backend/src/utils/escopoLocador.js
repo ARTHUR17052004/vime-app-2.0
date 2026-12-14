@@ -45,13 +45,21 @@ const filtroDespesa = (usuario) => {
 };
 
 // Vistoria pode estar presa direto numa Unidade OU numa Kitnet (os
-// dois são opcionais e independentes) -- checa os dois caminhos.
+// dois são opcionais e independentes) -- checa os dois caminhos. Uma
+// vistoria "Geral" (unidadeId E kitnetId nulos) não bate em nenhum dos
+// dois -- ela só liga numa Unidade indiretamente, através das missões
+// (VistoriaMissao, uma por residência). Sem esse terceiro caminho, um
+// usuário restrito por locador nunca batia o dono(a) de uma vistoria
+// Geral e caía sempre em 404 em qualquer rota com :id (detalhe, fotos,
+// concluir missão etc) -- bug relatado em 14/12/2026 (Hebert sem ver
+// fotos de vistoria nenhuma na aba Realizadas).
 const filtroVistoria = (usuario) => {
   if (!usuario?.locadorId) return {};
   return {
     OR: [
       { unidade: { locadorId: usuario.locadorId } },
       { kitnet: { unidade: { locadorId: usuario.locadorId } } },
+      { missoes: { some: { unidade: { locadorId: usuario.locadorId } } } },
     ],
   };
 };
