@@ -14,6 +14,8 @@ export default function KitnetTable({
   kitnets,
   onEdit,
   onDelete,
+  ordenacao,
+  onOrdenar,
 }) {
 
   const router = useRouter();
@@ -42,6 +44,7 @@ export default function KitnetTable({
     {
       key: "unidadeNome",
       title: "Residência",
+      sortKey: "residencia-asc",
       render: (item) =>
         item.unidade?.nome || item.unidadeNome || "-",
     },
@@ -49,6 +52,7 @@ export default function KitnetTable({
     {
       key: "numero",
       title: "Número",
+      sortKeys: ["numero-asc", "numero-desc"],
     },
 
     {
@@ -60,12 +64,14 @@ export default function KitnetTable({
     {
       key: "aluguel",
       title: "Aluguel",
+      sortKeys: ["aluguel-menor", "aluguel-maior"],
       render: (item) => `R$ ${item.aluguel}`,
     },
 
     {
       key: "status",
       title: "Status",
+      sortKey: "status",
       render: (item) => {
 
         const statusLabel = {
@@ -135,6 +141,8 @@ export default function KitnetTable({
     <Table
       columns={columns}
       data={kitnets}
+      ordenacao={ordenacao}
+      onOrdenar={onOrdenar}
       onRowClick={(item) => {
         router.push(`/kitnets/${item.id}`);
       }}

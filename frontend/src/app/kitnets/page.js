@@ -622,6 +622,8 @@ function KitnetsPageConteudo() {
               kitnets={kitnetsFiltradas}
               onEdit={editarKitnet}
               onDelete={excluirKitnet}
+              ordenacao={ordenacao}
+              onOrdenar={setOrdenacao}
             />
 
           </PageSection>
