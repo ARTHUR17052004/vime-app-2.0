@@ -255,6 +255,7 @@ model Usuario {
   pushSubscriptions    PushSubscription[]
   credenciaisBiometria CredencialBiometria[]
   sabadoConversas      SabadoConversa[]
+  assistenteConversas  AssistenteConversa[]
   whatsappLeituras     WhatsappConversaLeitura[]
 }
 
@@ -1500,6 +1501,43 @@ model SabadoMensagem {
 
   conversaId String
   conversa   SabadoConversa @relation(fields: [conversaId], references: [id], onDelete: Cascade)
+
+  role     String // "user" ou "assistant"
+  conteudo String
+
+  createdAt DateTime @default(now())
+}
+
+// Histórico de conversas do Assistente Vime -- a IA com acesso real ao
+// código-fonte e ao banco (ver assistenteFerramentasService.js),
+// diferente do SABADO (só explica número já calculado). SEMPRE pessoal
+// (só usuarioId, nunca locadorId) -- mesma regra do SabadoConversa desde
+// o vazamento corrigido em 09/12/2026.
+model AssistenteConversa {
+  id String @id @default(uuid())
+
+  usuarioId String
+  usuario   Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  titulo String
+
+  // "WEB" (tela /assistente, várias conversas por usuário, uma por
+  // clique em "Nova conversa") ou "WHATSAPP" (uma só, fixa, por
+  // usuário -- é a thread contínua que ele usa puxando pelo WhatsApp,
+  // ver assistenteService.responderChatWhatsapp).
+  canal String @default("WEB")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  mensagens AssistenteMensagem[]
+}
+
+model AssistenteMensagem {
+  id String @id @default(uuid())
+
+  conversaId String
+  conversa   AssistenteConversa @relation(fields: [conversaId], references: [id], onDelete: Cascade)
 
   role     String // "user" ou "assistant"
   conteudo String
