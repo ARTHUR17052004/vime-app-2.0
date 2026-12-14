@@ -275,18 +275,30 @@ async function notificarNovaCobranca(receita, inquilino) {
 
 async function notificarLembreteVencimento(receita, inquilino) {
 
+  // Mesmo link/linha digitável que "nova cobrança" já manda -- sem
+  // isso, quem recebe só o lembrete precisa procurar a mensagem antiga
+  // pra conseguir pagar. Só entra no texto alternativo (o modelo
+  // aprovado da Meta tem as variáveis fixas, não dá pra acrescentar
+  // sem reaprovar lá) -- pedido do usuário em 14/12/2026.
+  const link = receita.linkBoleto || "";
+  const linhaDigitavel = receita.linhaDigitavel || "";
+
   return enviarTemplateParaInquilino({
     inquilino,
     nomeModelo: "lembrete_vencimento",
     parametros: [inquilino.nome, formatarMoeda(receita.valor), formatarData(receita.vencimento)],
     documentoUrl: null,
     resumoParaHistorico: `⏰ Lembrete de vencimento: R$ ${formatarMoeda(receita.valor)}, vence ${formatarData(receita.vencimento)}.`,
-    textoFallback: `Olá ${inquilino.nome}, tudo bem?\n\nPassando pra lembrar que sua cobrança vence em breve:\n\n💰 Valor: R$ ${formatarMoeda(receita.valor)}\n📅 Vencimento: ${formatarData(receita.vencimento)}\n\nEvite atrasos garantindo o pagamento até a data. Qualquer dúvida, é só responder aqui.`,
+    textoFallback: `Olá ${inquilino.nome}, tudo bem?\n\nPassando pra lembrar que sua cobrança vence em breve:\n\n💰 Valor: R$ ${formatarMoeda(receita.valor)}\n📅 Vencimento: ${formatarData(receita.vencimento)}${link ? `\n\n🔗 Link para pagamento (boleto/Pix): ${link}` : ""}${linhaDigitavel ? `\n\n🔢 Linha digitável (copie e cole no app do seu banco):\n${linhaDigitavel}` : ""}\n\nEvite atrasos garantindo o pagamento até a data. Qualquer dúvida, é só responder aqui.`,
   });
 
 }
 
 async function notificarCobrancaVencida(receita, inquilino) {
+
+  // Mesma ideia do lembrete acima -- ver comentário lá.
+  const link = receita.linkBoleto || "";
+  const linhaDigitavel = receita.linhaDigitavel || "";
 
   return enviarTemplateParaInquilino({
     inquilino,
@@ -294,7 +306,7 @@ async function notificarCobrancaVencida(receita, inquilino) {
     parametros: [inquilino.nome, formatarMoeda(receita.valor), formatarData(receita.vencimento)],
     documentoUrl: null,
     resumoParaHistorico: `⚠️ Cobrança vencida: R$ ${formatarMoeda(receita.valor)}, venceu ${formatarData(receita.vencimento)}.`,
-    textoFallback: `Olá ${inquilino.nome}, tudo bem?\n\nNotamos que sua cobrança venceu e ainda não identificamos o pagamento:\n\n💰 Valor: R$ ${formatarMoeda(receita.valor)}\n📅 Vencimento: ${formatarData(receita.vencimento)}\n\nSe já pagou, desconsidere esta mensagem. Caso contrário, regularize o quanto antes para evitar juros e multa. Qualquer dúvida, é só responder aqui.`,
+    textoFallback: `Olá ${inquilino.nome}, tudo bem?\n\nNotamos que sua cobrança venceu e ainda não identificamos o pagamento:\n\n💰 Valor: R$ ${formatarMoeda(receita.valor)}\n📅 Vencimento: ${formatarData(receita.vencimento)}${link ? `\n\n🔗 Link para pagamento (boleto/Pix): ${link}` : ""}${linhaDigitavel ? `\n\n🔢 Linha digitável (copie e cole no app do seu banco):\n${linhaDigitavel}` : ""}\n\nSe já pagou, desconsidere esta mensagem. Caso contrário, regularize o quanto antes para evitar juros e multa. Qualquer dúvida, é só responder aqui.`,
   });
 
 }
