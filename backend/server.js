@@ -68,6 +68,7 @@ const agendaRoutes = require("./src/routes/agendaRoutes");
 const kanbanRoutes = require("./src/routes/kanbanRoutes");
 const feedbackRoutes = require("./src/routes/feedbackRoutes");
 const feedbackPublicoRoutes = require("./src/routes/feedbackPublicoRoutes");
+const boletoPublicoRoutes = require("./src/routes/boletoPublicoRoutes");
 
 const errorMiddleware = require("./src/middlewares/errorMiddleware");
 
@@ -185,6 +186,7 @@ app.use("/agenda", agendaRoutes);
 app.use("/kanban", kanbanRoutes);
 app.use("/feedbacks", feedbackRoutes);
 app.use("/feedback-publico", feedbackPublicoRoutes);
+app.use("/boletos", boletoPublicoRoutes);
 
 app.use((req, res) => {
   return res.status(404).json({
