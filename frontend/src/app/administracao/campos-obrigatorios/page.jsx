@@ -110,6 +110,8 @@ const MODULOS = [
       { campo: "numero", label: "Número", travado: true },
       { campo: "titulo", label: "Título" },
       { campo: "descricao", label: "Descrição" },
+      { campo: "unidadeId", label: "Residência" },
+      { campo: "kitnetId", label: "Kitnet" },
       { campo: "prazo", label: "Prazo" },
       { campo: "categoria", label: "Categoria" },
       { campo: "valor", label: "Valor" },

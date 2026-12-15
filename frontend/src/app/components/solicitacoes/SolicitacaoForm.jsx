@@ -6,13 +6,17 @@ import { Paperclip, X, Camera } from "lucide-react";
 import Button from "../ui/Button";
 import Input from "../ui/Input";
 import Textarea from "../ui/Textarea";
+import SeletorBusca from "../ui/SeletorBusca";
 import CameraCapture, { cameraSuportada } from "../ui/CameraCapture";
 
 import { CamposObrigatoriosService } from "../../../services/camposObrigatorios.service";
+import { UnidadeService } from "../../../services/unidades.service";
+import { KitnetService } from "../../../services/kitnets.service";
 import { obterCamposFaltando, mensagemCamposFaltando } from "../../../utils/validacaoObrigatorios";
 import { lerArquivoComoDataUrl } from "../../../utils/arquivoMidia";
+import { ordenarPorNumero } from "../../../utils/ordenarKitnets";
 
-const CAMPOS = ["titulo", "descricao", "prazo", "observacoes", "categoria", "valor"];
+const CAMPOS = ["titulo", "descricao", "prazo", "observacoes", "categoria", "valor", "unidadeId", "kitnetId"];
 
 const ROTULOS = {
   titulo: "Título",
@@ -21,6 +25,8 @@ const ROTULOS = {
   observacoes: "Observações",
   categoria: "Categoria",
   valor: "Valor",
+  unidadeId: "Residência",
+  kitnetId: "Kitnet",
 };
 
 // Pedido do usuário em 10/12/2026: categorizar a compra/solicitação pra
@@ -64,6 +70,35 @@ export default function SolicitacaoForm({
 
   }, []);
 
+  const [unidades, setUnidades] = useState([]);
+  const [kitnets, setKitnets] = useState([]);
+
+  useEffect(() => {
+
+    async function carregarResidenciasEKitnets() {
+
+      try {
+
+        const [unidadesRes, kitnetsRes] = await Promise.all([
+          UnidadeService.listar(),
+          KitnetService.listar(),
+        ]);
+
+        setUnidades(Array.isArray(unidadesRes) ? unidadesRes : unidadesRes.data || []);
+        setKitnets(Array.isArray(kitnetsRes) ? kitnetsRes : kitnetsRes.data || []);
+
+      } catch (err) {
+
+        console.error(err);
+
+      }
+
+    }
+
+    carregarResidenciasEKitnets();
+
+  }, []);
+
   const [form, setForm] = useState({
 
     numero: "",
@@ -73,6 +108,8 @@ export default function SolicitacaoForm({
     observacoes: "",
     categoria: "",
     valor: "",
+    unidadeId: "",
+    kitnetId: "",
 
   });
 
@@ -106,6 +143,10 @@ export default function SolicitacaoForm({
 
         valor: solicitacaoEditando.valor ?? "",
 
+        unidadeId: solicitacaoEditando.unidadeId || "",
+
+        kitnetId: solicitacaoEditando.kitnetId || "",
+
       });
 
       return;
@@ -128,6 +169,10 @@ export default function SolicitacaoForm({
 
       valor: "",
 
+      unidadeId: "",
+
+      kitnetId: "",
+
     });
 
     setAnexo(null);
@@ -141,6 +186,18 @@ export default function SolicitacaoForm({
       [e.target.name]: e.target.value,
     }));
   }
+
+  // Trocar a Residência limpa a Kitnet escolhida -- mesmo padrão do
+  // ContratoForm/VistoriaForm, pra nunca deixar uma Kitnet de outra
+  // Residência selecionada por engano.
+  function alterarUnidade(unidadeId) {
+    setErro("");
+    setForm((prev) => ({ ...prev, unidadeId, kitnetId: "" }));
+  }
+
+  const kitnetsDaUnidade = ordenarPorNumero(
+    kitnets.filter((kitnet) => kitnet.unidadeId === form.unidadeId)
+  );
 
   async function selecionarArquivo(e) {
 
@@ -211,6 +268,8 @@ export default function SolicitacaoForm({
     onSave({
       ...form,
       valor: form.valor === "" ? null : Number(form.valor),
+      unidadeId: form.unidadeId || null,
+      kitnetId: form.kitnetId || null,
       anexo,
     });
 
@@ -289,6 +348,45 @@ export default function SolicitacaoForm({
           `}
           required={obrigatorios.has("descricao")}
         />
+
+      </div>
+
+      <div className="grid sm:grid-cols-2 gap-6">
+
+        <div>
+
+          <label className="block text-sm font-semibold text-[var(--text-muted)] mb-2">
+            Residência{obrigatorios.has("unidadeId") && <span className="text-red-400"> *</span>}
+          </label>
+
+          <SeletorBusca
+            opcoes={unidades.map((u) => ({ value: u.id, label: u.nome }))}
+            value={form.unidadeId}
+            onChange={alterarUnidade}
+            placeholder="Busque a residência (VIME)"
+            className={input}
+            required={obrigatorios.has("unidadeId")}
+          />
+
+        </div>
+
+        <div>
+
+          <label className="block text-sm font-semibold text-[var(--text-muted)] mb-2">
+            Kitnet{obrigatorios.has("kitnetId") && <span className="text-red-400"> *</span>}
+          </label>
+
+          <SeletorBusca
+            opcoes={kitnetsDaUnidade.map((k) => ({ value: k.id, label: k.nome || `Kitnet ${k.numero}` }))}
+            value={form.kitnetId}
+            onChange={(value) => { setErro(""); setForm((prev) => ({ ...prev, kitnetId: value })); }}
+            placeholder={form.unidadeId ? "Busque a kitnet" : "Selecione uma residência primeiro"}
+            className={input}
+            disabled={!form.unidadeId}
+            required={obrigatorios.has("kitnetId")}
+          />
+
+        </div>
 
       </div>
 

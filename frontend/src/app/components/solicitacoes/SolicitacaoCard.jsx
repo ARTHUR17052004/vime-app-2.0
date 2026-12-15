@@ -181,6 +181,12 @@ export default function SolicitacaoCard({
                   <p className="text-[var(--text)] font-semibold mt-1">
                     {item.titulo}
                   </p>
+                  {(item.unidade || item.kitnet) && (
+                    <p className="text-[var(--text-faint)] text-xs mt-0.5">
+                      🏢 {item.unidade?.nome || "-"}
+                      {item.kitnet && ` · ${item.kitnet.nome || `Kitnet ${item.kitnet.numero}`}`}
+                    </p>
+                  )}
                   {item.valor != null && (
                     <p className="text-emerald-400 text-sm font-semibold mt-0.5">
                       R$ {Number(item.valor).toFixed(2)}

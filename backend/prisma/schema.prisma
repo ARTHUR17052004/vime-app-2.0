@@ -51,6 +51,7 @@ model Unidade {
   vistorias           Vistoria[]
   vistoriaMissoes     VistoriaMissao[]
   vistoriaProgressos  VistoriaProgresso[]
+  solicitacoes        Solicitacao[]
 
   @@index([locadorId])
 }
@@ -97,6 +98,7 @@ model Kitnet {
   unidade             Unidade         @relation(fields: [unidadeId], references: [id], onDelete: Cascade)
   vistorias           Vistoria[]
   feedbacks           FeedbackInquilino[]
+  solicitacoes        Solicitacao[]
 
   // Rede de Energia (disjuntor Tuya por kitnet) -- pedido do usuário em
   // 02/12/2026. Null = ainda sem disjuntor físico conectado nessa
@@ -856,6 +858,18 @@ model Solicitacao {
   categoria String?
   valor     Float?
 
+  // Pra qual residência/kitnet essa solicitação é -- pedido do usuário
+  // em 15/12/2026 ("vincular a solicitação a vime e kitnet"). Kitnet
+  // opcional (uma solicitação pode ser da residência inteira, sem
+  // mexer em nenhuma kitnet específica -- mesmo padrão da Vistoria
+  // "Geral"), Residência também opcional pra não quebrar quem não usa
+  // esse vínculo.
+  unidadeId String?
+  unidade   Unidade? @relation(fields: [unidadeId], references: [id], onDelete: Cascade)
+
+  kitnetId String?
+  kitnet   Kitnet? @relation(fields: [kitnetId], references: [id], onDelete: Cascade)
+
   mensagens SolicitacaoMensagem[]
 
   createdAt DateTime @default(now())
@@ -867,6 +881,8 @@ model Solicitacao {
   @@index([locadorId])
   @@index([criadoPorId])
   @@index([aprovacaoStatus])
+  @@index([unidadeId])
+  @@index([kitnetId])
 }
 
 model SolicitacaoMensagem {

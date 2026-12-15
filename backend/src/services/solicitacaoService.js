@@ -87,6 +87,7 @@ const CAMPOS_SOLICITACAO = {
 const listar = (usuario) => {
   return prisma.solicitacao.findMany({
     where: filtroSolicitacao(usuario),
+    include: { unidade: true, kitnet: true },
     orderBy: {
       createdAt: 'desc'
     }
@@ -95,7 +96,8 @@ const listar = (usuario) => {
 
 const buscarPorId = (id) => {
   return prisma.solicitacao.findUnique({
-    where: { id }
+    where: { id },
+    include: { unidade: true, kitnet: true },
   });
 };
 
@@ -327,6 +329,10 @@ const responderAprovacao = async (id, resposta, autor) => {
     throw erro;
   }
 
+  // Pedido do usuário em 15/12/2026: aprovar já "manda pra compra"
+  // sozinho (status), sem precisar de um segundo passo manual na tela
+  // de Responder -- mesmo padrão que rejeitar já fazia com `status:
+  // REJEITADA`.
   const atualizada = await prisma.solicitacao.update({
     where: { id },
     data: {
@@ -334,6 +340,7 @@ const responderAprovacao = async (id, resposta, autor) => {
       aprovacaoEm: new Date(),
       aprovacaoPor: autor?.nome || 'Sistema',
       ...(resposta === 'REJEITADA' ? { status: 'REJEITADA' } : {}),
+      ...(resposta === 'APROVADA' ? { status: 'AGUARDANDO COMPRA' } : {}),
     },
   });
 
