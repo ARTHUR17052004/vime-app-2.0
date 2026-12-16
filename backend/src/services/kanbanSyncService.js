@@ -99,7 +99,10 @@ async function contratosAtivosComBucket(locadorId) {
     else if (diasAtraso >= 5) bucket = "CONTRATOS_ATRASADO_5D";
     else if (diasAtraso >= 3) bucket = "CONTRATOS_ATRASADO_3D";
     else bucket = "CONTRATOS_ATRASADO";
-    return { ...contrato, diasAtraso, bucket };
+    // Categoria (Aluguel/Taxa/Multa/Excedente/Outros) da MESMA cobrança
+    // que decidiu o bucket -- usada abaixo pra etiquetar o cartão com o
+    // tipo de cobrança, não só o status de atraso.
+    return { ...contrato, diasAtraso, bucket, categoriaAtraso: maisAntiga?.categoria || null };
   });
 
 }
@@ -118,6 +121,7 @@ function fonteBucket(bucket) {
       return itens.filter((item) => item.bucket === bucket);
     },
     titulo: tituloContrato,
+    etiquetaPorRegistro: (item) => item.categoriaAtraso,
   };
 }
 
@@ -156,6 +160,8 @@ const FONTES = {
       const venc = receita.vencimento ? new Date(receita.vencimento).toLocaleDateString("pt-BR") : "sem data";
       return `${inquilino} -- R$ ${Number(receita.valor).toFixed(2)} (venceu em ${venc})${local ? ` -- ${local}` : ""}`;
     },
+
+    etiquetaPorRegistro: (receita) => receita.categoria,
 
   },
 
@@ -203,6 +209,38 @@ async function obterOuCriarEtiqueta({ nome, cor }) {
   return etiqueta;
 
 }
+
+// Tipo de cobrança (Aluguel/Taxa/Multa/Excedente/Outros, mesmas opções
+// do <select> de Receita.categoria -- pedido do usuário em 16/12/2026)
+// SÓ busca etiqueta já existente, nunca cria: essas etiquetas são
+// mantidas na mão pelo usuário (nome e cor escolhidos por ele), aqui só
+// automatiza o vínculo. Sem etiqueta com esse nome ainda -- ignora
+// silenciosamente, não é erro de sincronização.
+const cacheEtiquetasPorNome = new Map();
+
+async function obterEtiquetaExistente(nome) {
+
+  if (!nome) return null;
+
+  const chave = nome.trim().toLowerCase();
+  if (cacheEtiquetasPorNome.has(chave)) return cacheEtiquetasPorNome.get(chave);
+
+  const etiqueta = await prisma.kanbanEtiqueta.findFirst({
+    where: { nome: { equals: chave, mode: "insensitive" } },
+  });
+
+  cacheEtiquetasPorNome.set(chave, etiqueta || null);
+
+  return etiqueta || null;
+
+}
+
+// Nomes que Receita.categoria pode assumir (ver <select> em
+// ReceitaForm.jsx) -- usado só pra saber quais etiquetas de um cartão
+// são "de categoria" (geridas por aqui) e podem ser trocadas quando a
+// cobrança mais antiga em atraso de um contrato muda, sem mexer em
+// etiquetas que o usuário tenha colocado na mão por outro motivo.
+const CATEGORIAS_RECEITA = ["Aluguel", "Multa", "Taxa", "Excedente", "Outros"];
 
 const sincronizarLista = async (lista) => {
 
@@ -264,6 +302,36 @@ const sincronizarLista = async (lista) => {
       if (!jaTemEtiqueta) {
         await prisma.kanbanCartaoEtiqueta.create({
           data: { cartaoId, etiquetaId: etiqueta.id },
+        });
+      }
+
+    }
+
+    // Etiqueta de tipo de cobrança (Aluguel/Taxa/Multa/...) -- pedido
+    // do usuário em 16/12/2026. Troca sozinha se a cobrança mais antiga
+    // em atraso mudar de categoria entre uma sincronização e outra (ex:
+    // a de Aluguel foi paga e agora a mais antiga em aberto é uma
+    // Taxa) -- por isso remove qualquer etiqueta de categoria antiga
+    // antes de garantir a atual, em vez de só adicionar.
+    if (fonte.etiquetaPorRegistro && cartaoId) {
+
+      const etiquetaAlvo = await obterEtiquetaExistente(fonte.etiquetaPorRegistro(registro));
+
+      const vinculosDeCategoria = await prisma.kanbanCartaoEtiqueta.findMany({
+        where: { cartaoId, etiqueta: { nome: { in: CATEGORIAS_RECEITA, mode: "insensitive" } } },
+      });
+
+      for (const vinculo of vinculosDeCategoria) {
+        if (!etiquetaAlvo || vinculo.etiquetaId !== etiquetaAlvo.id) {
+          await prisma.kanbanCartaoEtiqueta.delete({
+            where: { cartaoId_etiquetaId: { cartaoId, etiquetaId: vinculo.etiquetaId } },
+          });
+        }
+      }
+
+      if (etiquetaAlvo && !vinculosDeCategoria.some((v) => v.etiquetaId === etiquetaAlvo.id)) {
+        await prisma.kanbanCartaoEtiqueta.create({
+          data: { cartaoId, etiquetaId: etiquetaAlvo.id },
         });
       }
 
