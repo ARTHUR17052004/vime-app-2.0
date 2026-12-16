@@ -7,6 +7,7 @@ import EmptyState from "../ui/EmptyState";
 
 import KitnetActionsMenu from "./KitnetActionsMenu";
 import VacanciaKitnet from "./VacanciaKitnet";
+import VistoriaEntregaKitnet from "./VistoriaEntregaKitnet";
 
 import { House } from "lucide-react";
 
@@ -118,6 +119,12 @@ export default function KitnetTable({
       key: "vacancia",
       title: "Vacância",
       render: (item) => <VacanciaKitnet kitnet={item} />,
+    },
+
+    {
+      key: "vistoriaEntrega",
+      title: "Vistoria",
+      render: (item) => <VistoriaEntregaKitnet kitnet={item} />,
     },
 
     {

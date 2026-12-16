@@ -17,6 +17,7 @@ import ResidenciaFiltro from "../../common/ResidenciaFiltro";
 import SearchInput from "../../common/SearchInput";
 import KitnetActionsMenu from "../KitnetActionsMenu";
 import VacanciaKitnet from "../VacanciaKitnet";
+import VistoriaEntregaKitnet from "../VistoriaEntregaKitnet";
 import EmptyState from "../../ui/EmptyState";
 
 // Versão mobile da tela de Kitnets -- o desktop usa KitnetTable (uma
@@ -294,9 +295,10 @@ export default function KitnetsMobile({
                 {kitnet.status === "DISPONIVEL" && (
                   <div
                     onClick={(e) => e.stopPropagation()}
-                    className="mt-3 pt-3 border-t border-[var(--border-token)]"
+                    className="mt-3 pt-3 border-t border-[var(--border-token)] flex flex-wrap items-center gap-2"
                   >
                     <VacanciaKitnet kitnet={kitnet} />
+                    <VistoriaEntregaKitnet kitnet={kitnet} />
                   </div>
                 )}
 

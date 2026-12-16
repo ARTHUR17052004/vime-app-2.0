@@ -89,11 +89,29 @@ const listar = (usuario) => {
         take: 1,
         select: { id: true, dataFim: true },
       },
+      // Selo "Vistoria realizada/em aberto/em atraso" ao lado da
+      // Vacância na lista (pedido do usuário em 16/12/2026) -- a mais
+      // recente NÃO CANCELADA é sempre a que importa pra essa
+      // vacância (Realizada ou ainda aberta); sem excluir CANCELADA
+      // aqui, uma duplicata cancelada (sobra do bug corrigido em
+      // kitnetOcupacao.js -- fica no histórico de propósito) aparecia
+      // por cima da Realizada de verdade só por ser mais recente.
+      vistorias: {
+        where: { categoria: 'Entrega de kitnet vazia', status: { not: 'CANCELADA' } },
+        orderBy: { createdAt: 'desc' },
+        take: 1,
+        select: { id: true, status: true, dataProxima: true },
+      },
     },
     orderBy: {
       createdAt: 'desc'
     }
-  });
+  }).then((kitnets) =>
+    kitnets.map(({ vistorias, ...kitnet }) => ({
+      ...kitnet,
+      vistoriaEntrega: vistorias[0] || null,
+    }))
+  );
 };
 
 const buscarPorId = (id) => {
