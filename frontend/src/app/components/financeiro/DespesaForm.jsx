@@ -11,7 +11,7 @@ import { obterCamposFaltando, mensagemCamposFaltando } from "@/utils/validacaoOb
 // tem como ficarem em branco independente do que for configurado.
 const SEMPRE_OBRIGATORIOS = new Set(["categoria", "descricao", "valor"]);
 
-const CAMPOS = ["categoria", "descricao", "valor", "unidadeId", "contaPagamentoId", "status", "vencimento", "dataPagamento"];
+const CAMPOS = ["categoria", "descricao", "valor", "unidadeId", "contaPagamentoId", "status", "dataPagamento"];
 
 const ROTULOS = {
   categoria: "Categoria",
@@ -20,7 +20,6 @@ const ROTULOS = {
   unidadeId: "Residência",
   contaPagamentoId: "Conta",
   status: "Status",
-  vencimento: "Vencimento",
   dataPagamento: "Data de Pagamento",
 };
 
@@ -37,15 +36,13 @@ export default function DespesaForm({
   const [formData, setFormData] =
     useState({
       categoria:
-        "Manutenção e Reparos",
+        "Manutenção e Reparo",
 
       descricao: "",
 
       valor: "",
 
       status: "PAGO",
-
-      vencimento: "",
 
       dataPagamento: "",
 
@@ -163,30 +160,28 @@ export default function DespesaForm({
             required
             className={inputStyle}
           >
-            <option>Manutenção e Reparos</option>
+            <option>Internet</option>
+            <option>Manutenção e Reparo</option>
             <option>Impostos e Taxas</option>
-            <option>Seguros</option>
-            <option>Pessoal</option>
-            <option>Condomínio</option>
-            <option>Administrativo</option>
-            <option>Marketing</option>
-            <option>Reformas</option>
-            <option>Financeiras</option>
-            <option>Depreciação</option>
-            <option>Devolução de Caução</option>
+            <option>Água</option>
+            <option>Energia</option>
+            <option>Sistema</option>
+            <option>Salário da Manutenção</option>
+            <option>Serasa</option>
+            <option>Outros</option>
           </select>
         </div>
 
-        <div>
+        <div className="md:col-span-2">
           <label className="block text-xs text-[var(--text-faint)] mb-1.5">
             Descrição<span className="ml-1 text-red-400">*</span>
           </label>
-          <input
+          <textarea
             name="descricao"
             placeholder="Descrição"
             value={formData.descricao}
             onChange={handleChange}
-            className={inputStyle}
+            className={`${inputStyle} min-h-[160px] resize-none`}
             required
           />
         </div>
@@ -259,20 +254,6 @@ export default function DespesaForm({
               </option>
             ))}
           </select>
-        </div>
-
-        <div>
-          <label className="block text-xs text-[var(--text-faint)] mb-1.5">
-            Vencimento{obrigatorios.has("vencimento") && <span className="text-red-400"> *</span>}
-          </label>
-          <input
-            type="date"
-            name="vencimento"
-            value={formData.vencimento}
-            onChange={handleChange}
-            required={obrigatorios.has("vencimento")}
-            className={`${inputStyle} w-full`}
-          />
         </div>
 
         <div>

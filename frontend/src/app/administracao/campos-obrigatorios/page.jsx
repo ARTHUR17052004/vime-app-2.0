@@ -154,7 +154,6 @@ const MODULOS = [
       { campo: "unidadeId", label: "Residência" },
       { campo: "contaPagamentoId", label: "Conta" },
       { campo: "status", label: "Status" },
-      { campo: "vencimento", label: "Vencimento" },
       { campo: "dataPagamento", label: "Data de Pagamento" },
     ],
   },
