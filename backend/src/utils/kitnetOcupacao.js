@@ -70,25 +70,30 @@ const gerarVistoriaDeEntrega = async (kitnetId) => {
       include: { unidade: true },
     });
 
-    if (!kitnet || kitnet.status !== "DISPONIVEL") return;
+    if (!kitnet || kitnet.status !== "DISPONIVEL") return false;
 
-    // Evita duplicar: já existe uma vistoria de entrega em aberto pra
-    // essa kitnet (ex.: dois gatilhos quase juntos, tipo editar e
-    // excluir o mesmo inquilino em sequência)? Só conta se ela for
-    // dessa MESMA vacância (criada depois de vazioDesde) -- senão uma
-    // vistoria antiga nunca realizada (de um inquilino anterior que já
-    // saiu, kitnet foi ocupada de novo e esvaziou outra vez) calava o
-    // aviso novo pra sempre, mesmo a kitnet tendo ficado vazia de novo.
+    // Evita duplicar: já existe QUALQUER vistoria de entrega pra essa
+    // MESMA vacância (criada depois de vazioDesde), aberta OU já
+    // REALIZADA? De propósito sem filtrar por status -- bug encontrado
+    // em 16/12/2026 (VIME VII 01, VIME V 14, VIME VI 06): filtrar só as
+    // abertas aqui fazia o job de segurança (verificarVistoriasOrfasJob,
+    // de hora em hora) gerar uma vistoria NOVA toda vez que a anterior
+    // virava REALIZADA mas a kitnet continuava vazia esperando inquilino
+    // -- a VIME VII 01 chegou a acumular 8 vistorias de entrega pra uma
+    // vacância só, cada uma com seu próprio prazo de 72h contado da
+    // hora que foi criada, nada a ver com a vacância real (vazioDesde),
+    // dando a impressão de "vistoria mais recente que a vacância". Uma
+    // inspeção de entrega só precisa acontecer 1x por vacância -- feita
+    // ou não, não nasce outra até a kitnet ocupar e esvaziar de novo.
     const jaExiste = await prisma.vistoria.findFirst({
       where: {
         kitnetId,
         categoria: "Entrega de kitnet vazia",
-        status: { notIn: ["REALIZADA", "CANCELADA"] },
         ...(kitnet.vazioDesde ? { createdAt: { gte: kitnet.vazioDesde } } : {}),
       },
     });
 
-    if (jaExiste) return;
+    if (jaExiste) return false;
 
     const nomeKitnet = kitnet.nome || `Kitnet ${kitnet.numero}`;
     const nomeUnidade = kitnet.unidade?.nome || "residência";
@@ -153,11 +158,14 @@ const gerarVistoriaDeEntrega = async (kitnetId) => {
       link: `/vistorias/${vistoria.id}`,
     });
 
+    return true;
+
   } catch (erro) {
 
     // Nunca pode travar o fluxo (encerrar contrato, excluir inquilino...)
     // por causa disso -- só loga.
     console.error("[vistoria-automatica] Falha ao gerar vistoria de entrega:", erro.message);
+    return false;
 
   }
 
