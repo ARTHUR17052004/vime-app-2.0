@@ -172,17 +172,17 @@ export default function DespesaForm({
           </select>
         </div>
 
-        <div className="md:col-span-2">
+        <div>
           <label className="block text-xs text-[var(--text-faint)] mb-1.5">
-            Descrição<span className="ml-1 text-red-400">*</span>
+            Data de Pagamento{obrigatorios.has("dataPagamento") && <span className="text-red-400"> *</span>}
           </label>
-          <textarea
-            name="descricao"
-            placeholder="Descrição"
-            value={formData.descricao}
+          <input
+            type="date"
+            name="dataPagamento"
+            required={obrigatorios.has("dataPagamento")}
+            value={formData.dataPagamento}
             onChange={handleChange}
-            className={`${inputStyle} min-h-[160px] resize-none`}
-            required
+            className={`${inputStyle} w-full`}
           />
         </div>
 
@@ -256,17 +256,17 @@ export default function DespesaForm({
           </select>
         </div>
 
-        <div>
+        <div className="md:col-span-2">
           <label className="block text-xs text-[var(--text-faint)] mb-1.5">
-            Data de Pagamento{obrigatorios.has("dataPagamento") && <span className="text-red-400"> *</span>}
+            Descrição<span className="ml-1 text-red-400">*</span>
           </label>
-          <input
-            type="date"
-            name="dataPagamento"
-            required={obrigatorios.has("dataPagamento")}
-            value={formData.dataPagamento}
+          <textarea
+            name="descricao"
+            placeholder="Descrição"
+            value={formData.descricao}
             onChange={handleChange}
-            className={`${inputStyle} w-full`}
+            className={`${inputStyle} min-h-[160px] resize-none`}
+            required
           />
         </div>
 
