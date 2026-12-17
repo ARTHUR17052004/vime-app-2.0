@@ -424,6 +424,13 @@ const remover = async (id, autor, opcoes = {}) => {
 
   const gerarVistoriaEntrega = opcoes.gerarVistoriaEntrega !== false;
 
+  // "Correção de cadastro" (ver exigirConfirmacaoTerminoAntecipado,
+  // permitirCorrecaoCadastro): exclusão pra desfazer um inquilino
+  // cadastrado errado -- não é o inquilino saindo de verdade, então
+  // NÃO esvazia a kitnet (nem gera vistoria, que já fica de fora
+  // nesse caso -- ver middleware). Pedido do usuário em 17/12/2026.
+  const encerrarOcupacao = opcoes.encerrarOcupacao !== false;
+
   const inquilino = await prisma.inquilino.findUnique({
     where: { id },
     include: { receitas: true }
@@ -450,7 +457,7 @@ const remover = async (id, autor, opcoes = {}) => {
     throw erro;
   }
 
-  if (!(await kitnetAindaOcupada(inquilino.kitnetId, { ignorarInquilinoId: id }))) {
+  if (encerrarOcupacao && !(await kitnetAindaOcupada(inquilino.kitnetId, { ignorarInquilinoId: id }))) {
     await prisma.kitnet.update({
       where: {
         id: inquilino.kitnetId
@@ -484,7 +491,9 @@ const remover = async (id, autor, opcoes = {}) => {
     usuarioNome: autor?.nome || "Sistema",
     modulo: "INQUILINOS",
     acao: "EXCLUIR",
-    descricao: `Inquilino "${inquilino.nome}" excluído por ${autor?.nome || "Sistema"}.`
+    descricao: opcoes.motivoExclusao === 'CORRECAO_CADASTRO'
+      ? `Inquilino "${inquilino.nome}" excluído por ${autor?.nome || "Sistema"} (correção de cadastro${opcoes.observacaoExclusao ? `: ${opcoes.observacaoExclusao}` : ""}) -- kitnet mantida como estava.`
+      : `Inquilino "${inquilino.nome}" excluído por ${autor?.nome || "Sistema"}.`
   });
 
   return removido;

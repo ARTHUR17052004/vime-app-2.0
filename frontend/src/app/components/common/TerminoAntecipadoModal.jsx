@@ -147,27 +147,33 @@ export default function TerminoAntecipadoModal({ isOpen, onClose, titulo, contex
               : "Isso conta como quebra de contrato -- selecione o motivo e escreva uma observação pra continuar."}
           </p>
 
-          <div>
-            <label className="block text-xs text-[var(--text-faint)] mb-1.5">
-              Motivo
-            </label>
-            <select
-              value={motivo}
-              onChange={(e) => setMotivo(e.target.value)}
-              className="border border-[var(--border-token)] bg-[var(--surface-2)] text-[var(--text)] rounded-xl p-3 w-full"
-            >
-              <option value="" className="bg-[#1b2430]">Selecione...</option>
-              {permitirFimNormal && (
-                <option value={MOTIVO_FIM_NORMAL} className="bg-[#1b2430]">Fim do contrato (encerramento normal)</option>
-              )}
-              <option value="ABANDONO" className="bg-[#1b2430]">Abandono</option>
-              <option value="INADIMPLENCIA" className="bg-[#1b2430]">Inadimplência</option>
-              <option value="QUEBRA_DO_INQUILINO" className="bg-[#1b2430]">{rotuloQuebra}</option>
-              {permitirCorrecaoCadastro && (
-                <option value={MOTIVO_CORRECAO_CADASTRO} className="bg-[#1b2430]">Corrigir cadastro (não esvazia a kitnet, não gera vistoria)</option>
-              )}
-            </select>
-          </div>
+          {/* Quem chama já escolheu o motivo de antemão (motivoInicial,
+              ex.: botão "Corrigir cadastro" na tela anterior) -- não faz
+              sentido perguntar de novo, só confunde. Pedido do usuário
+              em 17/12/2026. */}
+          {!motivoInicial && (
+            <div>
+              <label className="block text-xs text-[var(--text-faint)] mb-1.5">
+                Motivo
+              </label>
+              <select
+                value={motivo}
+                onChange={(e) => setMotivo(e.target.value)}
+                className="border border-[var(--border-token)] bg-[var(--surface-2)] text-[var(--text)] rounded-xl p-3 w-full"
+              >
+                <option value="" className="bg-[#1b2430]">Selecione...</option>
+                {permitirFimNormal && (
+                  <option value={MOTIVO_FIM_NORMAL} className="bg-[#1b2430]">Fim do contrato (encerramento normal)</option>
+                )}
+                <option value="ABANDONO" className="bg-[#1b2430]">Abandono</option>
+                <option value="INADIMPLENCIA" className="bg-[#1b2430]">Inadimplência</option>
+                <option value="QUEBRA_DO_INQUILINO" className="bg-[#1b2430]">{rotuloQuebra}</option>
+                {permitirCorrecaoCadastro && (
+                  <option value={MOTIVO_CORRECAO_CADASTRO} className="bg-[#1b2430]">Corrigir cadastro (não esvazia a kitnet, não gera vistoria)</option>
+                )}
+              </select>
+            </div>
+          )}
 
           <div>
             <label className="block text-xs text-[var(--text-faint)] mb-1.5">
@@ -178,7 +184,7 @@ export default function TerminoAntecipadoModal({ isOpen, onClose, titulo, contex
               autoComplete="off"
               rows={3}
               value={observacao}
-              onChange={(e) => setObservacao(e.target.value)}
+              onChange={(e) => { setObservacao(e.target.value); setErro(""); }}
               placeholder="Descreva o que aconteceu..."
               className="border border-[var(--border-token)] bg-[var(--surface-2)] text-[var(--text)] rounded-xl p-3 w-full resize-none"
             />

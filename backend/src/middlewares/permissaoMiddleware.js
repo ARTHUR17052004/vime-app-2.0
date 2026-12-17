@@ -704,31 +704,28 @@ const exigirConfirmacaoTerminoAntecipado = (obterContrato, opcoes = {}) => async
       });
     }
 
+    // "Correção de cadastro" é a única exceção: NÃO conta como quebra
+    // de contrato de verdade (ninguém saiu, nada mudou na prática) --
+    // deixa a exclusão ORIGINAL continuar (next(), nunca chama
+    // encerrar()), só avisando pro controller/serviço de quem chamou
+    // (contratoService.remover ou inquilinoService.remover, rota que
+    // for) pra não esvaziar kitnet nem gerar vistoria. Genérico de
+    // propósito -- funciona tanto pra excluir Contrato quanto excluir
+    // Inquilino, sem precisar saber qual dos dois é aqui.
+    if (motivo === MOTIVO_CORRECAO_CADASTRO) {
+
+      req.body.encerrarOcupacao = false;
+      req.body.gerarVistoriaEntrega = false;
+      req.body.motivoExclusao = motivo;
+      req.body.observacaoExclusao = req.body.observacaoTerminoAntecipado;
+
+      return next();
+
+    }
+
     // require() aqui dentro (não no topo do arquivo) só pra não criar
     // um ciclo de require entre os dois módulos.
     const contratoService = require("../services/contratoService");
-
-    // "Correção de cadastro" é a única exceção: exclui o contrato de
-    // verdade (nunca encerra), sem esvaziar a kitnet nem desativar o
-    // inquilino nem gerar vistoria -- não foi um inquilino saindo, foi
-    // um cadastro errado sendo desfeito.
-    if (motivo === MOTIVO_CORRECAO_CADASTRO) {
-
-      const removido = await contratoService.remover(contrato.id, req.usuario, {
-        encerrarOcupacao: false,
-        gerarVistoriaEntrega: false,
-        motivoExclusao: motivo,
-        observacaoExclusao: req.body.observacaoTerminoAntecipado,
-      });
-
-      return res.json({
-        success: true,
-        correcaoCadastro: true,
-        message: "Contrato excluído (correção de cadastro) -- kitnet e inquilino continuam como estavam.",
-        data: removido,
-      });
-
-    }
 
     // Qualquer outro motivo -- vira um encerrar de verdade, nunca a
     // exclusão original.

@@ -37,7 +37,7 @@ router.put('/:id', permissaoMiddleware('inquilinos.editar'), inquilinoController
 router.delete(
   '/:id',
   permissaoMiddleware('inquilinos.excluir'),
-  exigirConfirmacaoTerminoAntecipado(obterContratoDoInquilino),
+  exigirConfirmacaoTerminoAntecipado(obterContratoDoInquilino, { permitirCorrecaoCadastro: true }),
   inquilinoController.remover
 );
 

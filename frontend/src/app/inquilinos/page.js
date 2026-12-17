@@ -262,6 +262,23 @@ export default function InquilinosPage() {
 
   };
 
+  // Pulando direto pro motivo "Corrigir cadastro" -- inquilino
+  // cadastrado errado nem chega a perguntar sobre vistoria (não faz
+  // sentido: a kitnet nem vai ser esvaziada). Vai certeiro pro 2º
+  // modal já com o motivo escolhido; o usuário só escreve a observação
+  // e confirma com a senha.
+  const corrigirCadastroInquilino = () => {
+
+    const pendente = vistoriaPendente;
+
+    setVistoriaPendente(null);
+
+    if (!pendente) return;
+
+    setTerminoAntecipado({ id: pendente.id, motivoInicial: "CORRECAO_CADASTRO" });
+
+  };
+
   const abrirExplicacao = () => {
 
     setInquilinoEditando(null);
@@ -500,13 +517,20 @@ export default function InquilinosPage() {
               isOpen={!!vistoriaPendente}
               nomeKitnet={vistoriaPendente?.kitnetNome}
               onEscolher={confirmarExclusaoInquilino}
+              onCorrigirCadastro={corrigirCadastroInquilino}
             />
 
             <TerminoAntecipadoModal
               isOpen={!!terminoAntecipado}
               onClose={() => setTerminoAntecipado(null)}
               titulo="Quebra de contrato -- excluir inquilino"
-              contexto="O contrato desse inquilino ainda não chegou no fim. O inquilino não será excluído -- o contrato vai ser encerrado, a kitnet liberada, e tudo fica registrado no histórico."
+              contexto={
+                terminoAntecipado?.motivoInicial === "CORRECAO_CADASTRO"
+                  ? "Esse inquilino vai ser excluído de verdade, sem esvaziar a kitnet nem gerar vistoria."
+                  : 'O contrato desse inquilino ainda não chegou no fim. O inquilino não será excluído -- o contrato vai ser encerrado, a kitnet liberada, e tudo fica registrado no histórico. Se foi só um erro de cadastro (inquilino errado), selecione "Corrigir cadastro" pra excluir de verdade sem mexer na kitnet.'
+              }
+              permitirCorrecaoCadastro
+              motivoInicial={terminoAntecipado?.motivoInicial}
               acao={async (extra) => {
                 await InquilinoService.excluir(terminoAntecipado.id, {
                   gerarVistoriaEntrega: terminoAntecipado.gerarVistoriaEntrega,
@@ -762,13 +786,20 @@ export default function InquilinosPage() {
             isOpen={!!vistoriaPendente}
             nomeKitnet={vistoriaPendente?.kitnetNome}
             onEscolher={confirmarExclusaoInquilino}
+            onCorrigirCadastro={corrigirCadastroInquilino}
           />
 
           <TerminoAntecipadoModal
             isOpen={!!terminoAntecipado}
             onClose={() => setTerminoAntecipado(null)}
             titulo="Quebra de contrato -- excluir inquilino"
-            contexto="O contrato desse inquilino ainda não chegou no fim. O inquilino não será excluído -- o contrato vai ser encerrado, a kitnet liberada, e tudo fica registrado no histórico."
+            contexto={
+              terminoAntecipado?.motivoInicial === "CORRECAO_CADASTRO"
+                ? "Esse inquilino vai ser excluído de verdade, sem esvaziar a kitnet nem gerar vistoria."
+                : 'O contrato desse inquilino ainda não chegou no fim. O inquilino não será excluído -- o contrato vai ser encerrado, a kitnet liberada, e tudo fica registrado no histórico. Se foi só um erro de cadastro (inquilino errado), selecione "Corrigir cadastro" pra excluir de verdade sem mexer na kitnet.'
+            }
+            permitirCorrecaoCadastro
+            motivoInicial={terminoAntecipado?.motivoInicial}
             acao={async (extra) => {
               await InquilinoService.excluir(terminoAntecipado.id, {
                 gerarVistoriaEntrega: terminoAntecipado.gerarVistoriaEntrega,
