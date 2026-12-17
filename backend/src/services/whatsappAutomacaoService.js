@@ -342,17 +342,29 @@ async function notificarSistemaWhatsapp(usuario, titulo, mensagem) {
 
   try {
 
-    // Direto na mensagem livre (sem tentar modelo antes): confirmado em
-    // produção em 17/12/2026 que o modelo "aviso_sistema" nunca existiu
-    // aprovado no WhatsApp Manager da Meta (erro 132001, "Template name
-    // does not exist in the translation") -- toda tentativa falhava,
-    // só gerando log de erro, e caía nessa mesma mensagem livre de
-    // qualquer forma. Só funciona se o usuário já escreveu pro número
-    // da VIME nas últimas 24h (regra da própria Meta) -- se não, a
-    // notificação por WhatsApp fica só no sino mesmo. Quando/se um
-    // modelo "aviso_sistema" for criado e aprovado na Meta, voltar a
-    // tentar metaWhatsappService.enviarTemplate(...) antes desta linha.
-    await metaWhatsappService.enviarMensagem(usuario.telefone, texto);
+    try {
+
+      // Modelo "aviso_sistema" (2 parâmetros: título e mensagem) --
+      // CONFIRMADO aprovado no WhatsApp Manager da Meta em 17/12/2026
+      // (testado direto contra a API: aceito, status "accepted"). Antes
+      // disso tinha sido removido daqui (ver commit "para de tentar
+      // modelo aviso_sistema inexistente") por causa do erro 132001 --
+      // mas isso foi ENQUANTO o modelo ainda não tinha sido aprovado,
+      // não porque o modelo não existia pra sempre. Com modelo
+      // aprovado, funciona pra QUALQUER número, mesmo sem o usuário ter
+      // escrito pra gente nas últimas 24h -- é o jeito de resolver a
+      // trava da janela de 24h (pedido do usuário em 17/12/2026).
+      await metaWhatsappService.enviarTemplate(usuario.telefone, "aviso_sistema", [titulo, mensagem]);
+
+    } catch (erroTemplate) {
+
+      if (!erroEhDeModelo(erroTemplate.message)) throw erroTemplate;
+
+      // Modelo rejeitado/desaprovado de novo por algum motivo -- cai na
+      // mensagem livre (só funciona dentro da janela de 24h).
+      await metaWhatsappService.enviarMensagem(usuario.telefone, texto);
+
+    }
 
     return { success: true };
 
