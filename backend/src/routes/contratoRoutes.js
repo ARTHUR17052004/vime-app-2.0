@@ -89,7 +89,7 @@ router.put(
 router.delete(
   '/:id',
   podeContrato('excluir'),
-  exigirConfirmacaoTerminoAntecipado(obterContratoDoContrato),
+  exigirConfirmacaoTerminoAntecipado(obterContratoDoContrato, { permitirCorrecaoCadastro: true }),
   contratoController.remover
 );
 

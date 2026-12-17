@@ -596,6 +596,14 @@ const remover = async (id, autor, opcoes = {}) => {
 
   const gerarVistoriaEntrega = opcoes.gerarVistoriaEntrega !== false;
 
+  // "Correção de cadastro" (ver exigirConfirmacaoTerminoAntecipado,
+  // permitirCorrecaoCadastro): exclusão pra desfazer um contrato
+  // cadastrado errado (kitnet/data trocada, duplicado...) -- não é um
+  // inquilino saindo de verdade, então NÃO esvazia a kitnet nem
+  // desativa o inquilino (nem gera vistoria, que também fica de fora
+  // nesse caso -- ver controller). Pedido do usuário em 17/12/2026.
+  const encerrarOcupacao = opcoes.encerrarOcupacao !== false;
+
   const contrato = await prisma.contrato.findUnique({
     where: { id },
     include: {
@@ -628,7 +636,9 @@ const remover = async (id, autor, opcoes = {}) => {
     usuarioNome: autor?.nome || "Sistema",
     modulo: "CONTRATOS",
     acao: "EXCLUIR",
-    descricao: `Contrato ${contrato.id} excluído por ${autor?.nome || "Sistema"}.`
+    descricao: opcoes.motivoExclusao === 'CORRECAO_CADASTRO'
+      ? `Contrato ${contrato.id} excluído por ${autor?.nome || "Sistema"} (correção de cadastro${opcoes.observacaoExclusao ? `: ${opcoes.observacaoExclusao}` : ""}) -- kitnet e inquilino mantidos como estavam.`
+      : `Contrato ${contrato.id} excluído por ${autor?.nome || "Sistema"}.`
   });
 
   // Só esvazia a kitnet/desativa o inquilino se não sobrou outro
@@ -637,7 +647,7 @@ const remover = async (id, autor, opcoes = {}) => {
   // ignorarInquilinoId é necessário aqui: nesse ponto o inquilino desse
   // próprio contrato ainda está com ativo:true (só é desativado abaixo),
   // então sem isso ele sempre contava como "sobrou morador".
-  if (!(await kitnetAindaOcupada(contrato.kitnetId, { ignorarContratoId: id, ignorarInquilinoId: contrato.inquilinoId }))) {
+  if (encerrarOcupacao && !(await kitnetAindaOcupada(contrato.kitnetId, { ignorarContratoId: id, ignorarInquilinoId: contrato.inquilinoId }))) {
     await prisma.kitnet.update({
       where: {
         id: contrato.kitnetId
@@ -652,7 +662,7 @@ const remover = async (id, autor, opcoes = {}) => {
     }
   }
 
-  if (!(await inquilinoTemOutroContratoAtivo(contrato.inquilinoId, { ignorarContratoId: id }))) {
+  if (encerrarOcupacao && !(await inquilinoTemOutroContratoAtivo(contrato.inquilinoId, { ignorarContratoId: id }))) {
     await prisma.inquilino.update({
       where: {
         id: contrato.inquilinoId

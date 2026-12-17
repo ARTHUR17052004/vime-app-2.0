@@ -267,10 +267,18 @@ const criar = async (dados, autor) => {
 
       if (aprovador.telefone) {
 
+        // Pedido do usuário em 17/12/2026: mensagem só com título e
+        // valor (os dois que ele preenche na hora de criar), sem o
+        // texto da descrição -- quem quiser mais detalhe já sabe que
+        // precisa abrir o sistema.
+        const linhaValor = solicitacao.valor != null
+          ? `\nValor: R$ ${Number(solicitacao.valor).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+          : '';
+
         await whatsappAutomacaoService.notificarSistemaWhatsapp(
           aprovador,
           'Nova solicitação aguardando aprovação',
-          `${solicitacao.criadoPorNome || 'Alguém'} abriu a solicitação "${solicitacao.titulo}" (${solicitacao.numero}).\n\n${solicitacao.descricao || 'Sem descrição.'}\n\nResponda SIM para aprovar ou NÃO para recusar.`
+          `Título: ${solicitacao.titulo}${linhaValor}\n\nPara mais informações, olhar no sistema.\n\nResponda SIM para aprovar ou NÃO para recusar.`
         ).catch((erro) => console.error('[solicitacao] Falha ao avisar aprovador por WhatsApp:', erro.message));
 
       }

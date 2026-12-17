@@ -27,7 +27,17 @@ const ROTULO_PADRAO_QUEBRA = "Quebra do inquilino";
 // que permissaoMiddleware.MOTIVO_FIM_NORMAL no backend.
 const MOTIVO_FIM_NORMAL = "FIM_DE_CONTRATO";
 
-export default function TerminoAntecipadoModal({ isOpen, onClose, titulo, contexto, acao, rotuloQuebra = ROTULO_PADRAO_QUEBRA, permitirFimNormal = false }) {
+// "Corrigir cadastro" -- pra quando o contrato foi cadastrado errado
+// (kitnet/data/inquilino trocado por engano) e precisa ser excluído
+// sem contar como o inquilino saindo de verdade: não esvazia a
+// kitnet, não desativa o inquilino, não gera vistoria de entrega. Só
+// liberado por quem chama (hoje: excluir Contrato) via
+// `permitirCorrecaoCadastro`. Mesmo valor que
+// permissaoMiddleware.MOTIVO_CORRECAO_CADASTRO no backend. Pedido do
+// usuário em 17/12/2026.
+const MOTIVO_CORRECAO_CADASTRO = "CORRECAO_CADASTRO";
+
+export default function TerminoAntecipadoModal({ isOpen, onClose, titulo, contexto, acao, rotuloQuebra = ROTULO_PADRAO_QUEBRA, permitirFimNormal = false, permitirCorrecaoCadastro = false }) {
 
   const [passo, setPasso] = useState(1);
   const [motivo, setMotivo] = useState("");
@@ -118,7 +128,9 @@ export default function TerminoAntecipadoModal({ isOpen, onClose, titulo, contex
 
           <p className="text-sm text-[var(--text-muted)]">
             {contexto || "Essa ação acontece antes do fim do contrato (dataFim)."}{" "}
-            {permitirFimNormal
+            {motivo === MOTIVO_CORRECAO_CADASTRO
+              ? "Esse contrato vai ser excluído de verdade, sem esvaziar a kitnet nem gerar vistoria -- escreva uma observação e confirme com sua senha."
+              : permitirFimNormal
               ? 'Selecione "Fim do contrato" pra um encerramento normal, sem problema, ou um dos outros motivos se foi uma quebra de contrato -- escreva uma observação e confirme com sua senha.'
               : "Isso conta como quebra de contrato -- selecione o motivo e escreva uma observação pra continuar."}
           </p>
@@ -139,6 +151,9 @@ export default function TerminoAntecipadoModal({ isOpen, onClose, titulo, contex
               <option value="ABANDONO" className="bg-[#1b2430]">Abandono</option>
               <option value="INADIMPLENCIA" className="bg-[#1b2430]">Inadimplência</option>
               <option value="QUEBRA_DO_INQUILINO" className="bg-[#1b2430]">{rotuloQuebra}</option>
+              {permitirCorrecaoCadastro && (
+                <option value={MOTIVO_CORRECAO_CADASTRO} className="bg-[#1b2430]">Corrigir cadastro (não esvazia a kitnet, não gera vistoria)</option>
+              )}
             </select>
           </div>
 
@@ -199,6 +214,8 @@ export default function TerminoAntecipadoModal({ isOpen, onClose, titulo, contex
           <p className="text-sm text-[var(--text-muted)]">
             {motivo === MOTIVO_FIM_NORMAL
               ? "Digite sua senha pra confirmar o encerramento."
+              : motivo === MOTIVO_CORRECAO_CADASTRO
+              ? "Digite sua senha pra confirmar a exclusão do contrato."
               : "Digite sua senha pra confirmar a quebra de contrato."}
           </p>
 

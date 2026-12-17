@@ -454,6 +454,18 @@ const MOTIVOS_TERMINO_ANTECIPADO = ["ABANDONO", "INADIMPLENCIA", "QUEBRA_DO_INQU
 // continua exigindo um motivo "de verdade").
 const MOTIVO_FIM_NORMAL = "FIM_DE_CONTRATO";
 
+// Motivo "corrigir cadastro" -- diferente dos outros, NÃO é uma
+// quebra de contrato de verdade (inquilino não saiu, nada mudou na
+// prática): serve pra desfazer um contrato cadastrado errado (kitnet,
+// data, inquilino trocado por engano...). Por isso NUNCA chama
+// contratoService.encerrar() como os outros motivos -- chama
+// contratoService.remover() de verdade, com encerrarOcupacao:false e
+// gerarVistoriaEntrega:false (ver exigirConfirmacaoTerminoAntecipado
+// abaixo), pra kitnet continuar ocupada e nenhuma vistoria ser gerada.
+// Só aceito onde a rota passar `permitirCorrecaoCadastro: true` (hoje
+// só excluir Contrato). Pedido do usuário em 17/12/2026.
+const MOTIVO_CORRECAO_CADASTRO = "CORRECAO_CADASTRO";
+
 // Classificar uma Receita como inadimplência de verdade (botão
 // "Inadimplência" nos 3 pontinhos do Financeiro) -- mesmo motivo fixo +
 // observação + senha de exigirConfirmacaoTerminoAntecipado, só que aqui
@@ -640,19 +652,24 @@ const exigirConfirmacaoTerminoAntecipado = (obterContrato, opcoes = {}) => async
       return next();
     }
 
-    const motivosAceitos = opcoes.permitirFimNormal
-      ? [...MOTIVOS_TERMINO_ANTECIPADO, MOTIVO_FIM_NORMAL]
-      : MOTIVOS_TERMINO_ANTECIPADO;
+    const motivosAceitos = [
+      ...MOTIVOS_TERMINO_ANTECIPADO,
+      ...(opcoes.permitirFimNormal ? [MOTIVO_FIM_NORMAL] : []),
+      ...(opcoes.permitirCorrecaoCadastro ? [MOTIVO_CORRECAO_CADASTRO] : []),
+    ];
 
     const motivo = String(req.body?.motivoTerminoAntecipado || "").toUpperCase();
 
     if (!motivosAceitos.includes(motivo)) {
+
+      const partes = ["Abandono", "Inadimplência", "Quebra do inquilino"];
+      if (opcoes.permitirFimNormal) partes.unshift("Fim do contrato");
+      if (opcoes.permitirCorrecaoCadastro) partes.push("Correção de cadastro");
+
       return res.status(400).json({
         success: false,
         requerConfirmacaoTerminoAntecipado: true,
-        message: opcoes.permitirFimNormal
-          ? "Selecione o motivo (Fim do contrato, Abandono, Inadimplência ou Quebra do inquilino)."
-          : "Selecione o motivo (Abandono, Inadimplência ou Quebra do inquilino).",
+        message: `Selecione o motivo (${partes.join(", ")}).`,
       });
     }
 
@@ -687,11 +704,34 @@ const exigirConfirmacaoTerminoAntecipado = (obterContrato, opcoes = {}) => async
       });
     }
 
-    // Confirmado -- vira um encerrar de verdade, nunca a exclusão
-    // original. require() aqui dentro (não no topo do arquivo) só pra
-    // não criar um ciclo de require entre os dois módulos.
+    // require() aqui dentro (não no topo do arquivo) só pra não criar
+    // um ciclo de require entre os dois módulos.
     const contratoService = require("../services/contratoService");
 
+    // "Correção de cadastro" é a única exceção: exclui o contrato de
+    // verdade (nunca encerra), sem esvaziar a kitnet nem desativar o
+    // inquilino nem gerar vistoria -- não foi um inquilino saindo, foi
+    // um cadastro errado sendo desfeito.
+    if (motivo === MOTIVO_CORRECAO_CADASTRO) {
+
+      const removido = await contratoService.remover(contrato.id, req.usuario, {
+        encerrarOcupacao: false,
+        gerarVistoriaEntrega: false,
+        motivoExclusao: motivo,
+        observacaoExclusao: req.body.observacaoTerminoAntecipado,
+      });
+
+      return res.json({
+        success: true,
+        correcaoCadastro: true,
+        message: "Contrato excluído (correção de cadastro) -- kitnet e inquilino continuam como estavam.",
+        data: removido,
+      });
+
+    }
+
+    // Qualquer outro motivo -- vira um encerrar de verdade, nunca a
+    // exclusão original.
     const contratoEncerrado = await contratoService.encerrar(contrato.id, req.usuario, {
       motivoEncerramento: motivo,
       observacaoEncerramento: req.body.observacaoTerminoAntecipado,
@@ -1046,3 +1086,4 @@ module.exports.exigirConfirmacaoExcluirCredencialFechadura = exigirConfirmacaoEx
 module.exports.exigirConfirmacaoAtivarCredencialFechadura = exigirConfirmacaoAtivarCredencialFechadura;
 module.exports.MOTIVOS_TERMINO_ANTECIPADO = MOTIVOS_TERMINO_ANTECIPADO;
 module.exports.MOTIVO_FIM_NORMAL = MOTIVO_FIM_NORMAL;
+module.exports.MOTIVO_CORRECAO_CADASTRO = MOTIVO_CORRECAO_CADASTRO;
