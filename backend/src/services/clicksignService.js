@@ -274,6 +274,46 @@ const confirmarContratoAssinado = async (documento, origemLog) => {
 
 };
 
+// Registra se o INQUILINO enviou foto de documento oficial e/ou selfie
+// na hora de assinar -- único jeito de confirmar isso é o evento "sign"
+// do webhook (um por signatário que assina), que traz selfie_hash e
+// official_document_front_hash/back_hash preenchidos quando o arquivo
+// foi enviado de verdade (confirmado contra a documentação oficial da
+// Clicksign em 17/12/2026 -- os GETs de requirement/signer da API v3
+// não trazem esse dado, só o webhook). Nunca mexe no signatário fixo
+// (representante da empresa) -- só nos importa a verificação do
+// inquilino. Usa "||" com o valor atual pra nunca voltar de true pra
+// false (webhooks podem chegar fora de ordem).
+const registrarEvidenciaAssinaturaInquilino = async (documento, evento) => {
+
+  const signer = evento.event?.data?.signer;
+
+  if (!signer?.email) return;
+
+  const ehInquilino = signer.email.toLowerCase() === (documento.inquilino?.email || "").toLowerCase();
+
+  if (!ehInquilino) return;
+
+  const selfieEnviada = Boolean(signer.selfie_hash);
+  const documentoEnviado = Boolean(signer.official_document_front_hash || signer.official_document_back_hash);
+
+  if (!selfieEnviada && !documentoEnviado) return;
+
+  await prisma.contrato.update({
+    where: { id: documento.id },
+    data: {
+      assinaturaSelfieVerificada: selfieEnviada || documento.assinaturaSelfieVerificada,
+      assinaturaDocumentoVerificado: documentoEnviado || documento.assinaturaDocumentoVerificado,
+      assinaturaVerificadaEm: new Date(),
+    },
+  });
+
+  console.log(`[Clicksign Webhook] Evidência de assinatura do inquilino registrada p/ contrato ${documento.id} (selfie=${selfieEnviada}, documento=${documentoEnviado}).`);
+
+  emitirAtualizacao("contrato");
+
+};
+
 const confirmarContratoCancelado = async (documento, origemLog) => {
 
   if (documento.status === "CANCELADO") return;
@@ -357,6 +397,10 @@ const processarWebhook = async (evento) => {
 
     case nomeEvento === "cancel":
       await confirmarContratoCancelado(documento, "Clicksign Webhook");
+      break;
+
+    case nomeEvento === "sign":
+      await registrarEvidenciaAssinaturaInquilino(documento, evento);
       break;
 
   }

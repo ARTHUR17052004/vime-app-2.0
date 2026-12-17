@@ -180,7 +180,7 @@ const CATALOGO = [
   {
     modulo: "Solicitações",
     chave: "solicitacoes",
-    acoes: ["visualizar", "criar", "editar", "excluir", "classificar", "aprovar"],
+    acoes: ["visualizar", "criar", "editar", "excluir", "classificar", "aprovar", "configurar"],
   },
   {
     modulo: "Vistorias",

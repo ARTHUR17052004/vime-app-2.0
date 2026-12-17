@@ -69,11 +69,32 @@ const responderAprovacao = async (req, res) => {
 
 };
 
+const obterConfigAprovador = async (req, res) => {
+
+  const configuracao = await solicitacaoService.obterConfigAprovador();
+
+  res.json(configuracao);
+
+};
+
+const definirAprovador = async (req, res) => {
+
+  const configuracao = await solicitacaoService.definirAprovador(
+    req.body.usuarioId || null,
+    req.usuario
+  );
+
+  res.json(configuracao);
+
+};
+
 module.exports = {
   listar,
   buscarPorId,
   criar,
   atualizar,
   remover,
-  responderAprovacao
+  responderAprovacao,
+  obterConfigAprovador,
+  definirAprovador,
 };

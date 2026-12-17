@@ -4,6 +4,7 @@
 
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { Settings } from "lucide-react";
 
 import MainLayout from "../components/layout/MainLayout";
 
@@ -27,6 +28,7 @@ import SemPermissao from "../components/ui/SemPermissao";
 import SolicitacaoModal from "../components/solicitacoes/SolicitacaoModal";
 import SolicitacaoForm from "../components/solicitacoes/SolicitacaoForm";
 import SolicitacaoRelatorios from "../components/solicitacoes/SolicitacaoRelatorios";
+import SolicitacaoConfigAprovadorModal from "../components/solicitacoes/SolicitacaoConfigAprovadorModal";
 
 import { usePermissao } from "../../hooks/usePermissao";
 import { normalizarBusca } from "../../utils/busca";
@@ -46,8 +48,12 @@ function SolicitacoesPageConteudo() {
 
   const podeVisualizar = usePermissao("solicitacoes.visualizar");
   const podeCriar = usePermissao("solicitacoes.criar");
+  const podeConfigurar = usePermissao("solicitacoes.configurar");
 
   const [modalOpen, setModalOpen] =
+    useState(false);
+
+  const [configAprovadorOpen, setConfigAprovadorOpen] =
     useState(false);
 
   const [solicitacoes, setSolicitacoes] =
@@ -280,11 +286,25 @@ function SolicitacoesPageConteudo() {
             count={solicitacoes.length}
             countLabel="solicitação(ões) cadastrada(s)"
             actions={
-              podeCriar && (
-                <Button onClick={novaSolicitacao}>
-                  + Nova Solicitação
-                </Button>
-              )
+              <>
+
+                {podeConfigurar && (
+                  <Button
+                    variant="secondary"
+                    leftIcon={<Settings size={16} />}
+                    onClick={() => setConfigAprovadorOpen(true)}
+                  >
+                    Aprovação por WhatsApp
+                  </Button>
+                )}
+
+                {podeCriar && (
+                  <Button onClick={novaSolicitacao}>
+                    + Nova Solicitação
+                  </Button>
+                )}
+
+              </>
             }
           >
 
@@ -363,6 +383,11 @@ function SolicitacoesPageConteudo() {
           />
 
         </SolicitacaoModal>
+
+        <SolicitacaoConfigAprovadorModal
+          isOpen={configAprovadorOpen}
+          onClose={() => setConfigAprovadorOpen(false)}
+        />
 
       </PageContainer>
 

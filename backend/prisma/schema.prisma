@@ -259,6 +259,10 @@ model Usuario {
   sabadoConversas      SabadoConversa[]
   assistenteConversas  AssistenteConversa[]
   whatsappLeituras     WhatsappConversaLeitura[]
+
+  // Lado inverso de Configuracao.aprovadorSolicitacao -- lista vazia ou
+  // com 1 item só (Configuracao é singleton), nunca usada diretamente.
+  configuracoesComoAprovadorSolicitacao Configuracao[]
 }
 
 // Uma inscrição de push por navegador/aparelho -- o mesmo usuário pode
@@ -358,6 +362,19 @@ model Contrato {
   clicksignEnvelopeId    String?
   clicksignSigningUrl    String?
   clicksignEnviadoEm     DateTime?
+  // Evidência de que o INQUILINO (nunca o signatário fixo/empresa) enviou
+  // foto de documento oficial e/ou selfie na hora de assinar -- só dá pra
+  // saber isso pelo webhook "sign" da Clicksign (campos selfie_hash e
+  // official_document_front_hash/back_hash do signatário, não-nulos quando
+  // o arquivo foi enviado de verdade); os GETs de requirement/signer da API
+  // v3 não devolvem esse dado (confirmado contra a documentação oficial em
+  // 17/12/2026). Por isso só é preenchido daqui pra frente, nunca
+  // retroativo pra contratos já assinados antes dessa coluna existir. Pedido
+  // do usuário em 17/12/2026: "contrato precisa ser assinado com foto ou
+  // documento do inquilino".
+  assinaturaSelfieVerificada   Boolean   @default(false)
+  assinaturaDocumentoVerificado Boolean  @default(false)
+  assinaturaVerificadaEm       DateTime?
   // "DIGITAL" (padrão, assinado pela Clicksign) ou "MANUAL" (contrato que já
   // existia em papel/PDF e só foi cadastrado aqui pra ficar organizado --
   // ver "Arquivo de Contratos"). arquivoDados é o PDF/foto anexado, como
@@ -1402,6 +1419,16 @@ model Configuracao {
 
   whatsappToken  String?
   whatsappNumero String?
+
+  // Quem recebe no WhatsApp o aviso "Responda SIM ou NÃO" de cada nova
+  // Solicitacao sem locador (ver solicitacaoService.obterAprovador) --
+  // escolhido na própria tela de Solicitações (botão "Configurar
+  // aprovação", exige a permissão solicitacoes.configurar), entre os
+  // usuários ativos com telefone cadastrado. Null = cai no e-mail fixo
+  // antigo (EMAIL_APROVADOR_SOLICITACAO em solicitacaoService.js), só
+  // até alguém escolher um aqui. Pedido do usuário em 17/12/2026.
+  aprovadorSolicitacaoId String?
+  aprovadorSolicitacao   Usuario? @relation(fields: [aprovadorSolicitacaoId], references: [id])
 
   // Serasa -- ainda sem contrato/API real (pedido do usuário em
   // 03/12/2026): esses 3 campos só guardam quem é o provedor/parceiro

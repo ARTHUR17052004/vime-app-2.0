@@ -48,4 +48,15 @@ export const SolicitacaoService = {
     });
   },
 
+  obterConfigAprovador() {
+    return api("/solicitacoes/configuracao-aprovador");
+  },
+
+  definirAprovador(usuarioId) {
+    return api("/solicitacoes/configuracao-aprovador", {
+      method: "PUT",
+      body: JSON.stringify({ usuarioId }),
+    });
+  },
+
 };

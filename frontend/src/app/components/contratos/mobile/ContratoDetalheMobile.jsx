@@ -152,6 +152,31 @@ export default function ContratoDetalheMobile({ contrato }) {
             </span>
           </div>
 
+          {contrato.clicksignEnviadoEm && (
+            <div className="py-3">
+              <p className="text-[12px] text-[var(--text-subtle)] mb-1">
+                Verificação de identidade na assinatura (inquilino)
+              </p>
+              <span
+                className={`inline-block px-3 py-1 rounded-full text-[11px] font-semibold ${
+                  contrato.assinaturaSelfieVerificada && contrato.assinaturaDocumentoVerificado
+                    ? "bg-emerald-500/15 text-emerald-400"
+                    : contrato.assinaturaSelfieVerificada || contrato.assinaturaDocumentoVerificado
+                    ? "bg-yellow-500/15 text-yellow-400"
+                    : "bg-red-500/15 text-red-400"
+                }`}
+              >
+                {contrato.assinaturaSelfieVerificada && contrato.assinaturaDocumentoVerificado
+                  ? "Documento + selfie confirmados"
+                  : contrato.assinaturaDocumentoVerificado
+                  ? "Documento confirmado (sem selfie)"
+                  : contrato.assinaturaSelfieVerificada
+                  ? "Selfie confirmada (sem documento)"
+                  : "Nenhuma verificação confirmada"}
+              </span>
+            </div>
+          )}
+
           {contrato.status === "ENCERRADO" && contrato.motivoEncerramento && (
             <div className="py-3">
               <p className="text-[12px] text-[var(--text-subtle)]">

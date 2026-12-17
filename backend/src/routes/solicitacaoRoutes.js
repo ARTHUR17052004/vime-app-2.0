@@ -16,6 +16,13 @@ router.param('id', escopoRegistro('solicitacao', filtroSolicitacao));
 
 router.get('/', permissaoMiddleware('solicitacoes.visualizar'), solicitacaoController.listar);
 
+// Rotas estáticas ANTES de '/:id' -- senão "configuracao-aprovador"
+// seria lido como um :id de solicitação (escopoRegistro no param 'id'
+// acima tentaria achar uma Solicitacao com esse "id" e daria 404).
+router.get('/configuracao-aprovador', permissaoMiddleware('solicitacoes.configurar'), solicitacaoController.obterConfigAprovador);
+
+router.put('/configuracao-aprovador', permissaoMiddleware('solicitacoes.configurar'), solicitacaoController.definirAprovador);
+
 router.get('/:id', permissaoMiddleware('solicitacoes.visualizar'), solicitacaoController.buscarPorId);
 
 router.post('/', permissaoMiddleware('solicitacoes.criar'), solicitacaoController.criar);

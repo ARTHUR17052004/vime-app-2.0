@@ -11,15 +11,100 @@ const { diffCampos } = require('../utils/diffCampos');
 
 // Aprovador fixo de solicitações -- só usado quando a solicitação NÃO
 // tem locador (criada por quem vê o sistema inteiro, sem escolher um
-// "locador de trabalho" no seletor do topo). É um e-mail (não o
+// "locador de trabalho" no seletor do topo). Fallback antigo, só pra
+// quem nunca escolheu um aprovador na tela de Solicitações (ver
+// Configuracao.aprovadorSolicitacaoId abaixo) -- É um e-mail (não o
 // telefone cru) de propósito -- se ele trocar de celular, só precisa
 // atualizar o telefone no cadastro dele (Configurações > Usuários) que
 // isso aqui continua funcionando sozinho.
 const EMAIL_APROVADOR_SOLICITACAO = 'arthurbezerra1705@gmail.com';
 
-const obterAprovador = () => prisma.usuario.findUnique({
-  where: { email: EMAIL_APROVADOR_SOLICITACAO },
+// Pedido do usuário em 17/12/2026: escolher QUEM recebe esse aviso
+// direto na tela de Solicitações (botão "Configurar aprovação"), em
+// vez de depender de trocar e-mail no código. Configuracao é singleton
+// -- sempre a primeira linha. Sem ninguém escolhido ainda, cai no
+// e-mail fixo de sempre.
+const obterAprovador = async () => {
+
+  const configuracao = await prisma.configuracao.findFirst({
+    orderBy: { id: 'asc' },
+  });
+
+  if (configuracao?.aprovadorSolicitacaoId) {
+
+    const escolhido = await prisma.usuario.findUnique({
+      where: { id: configuracao.aprovadorSolicitacaoId },
+    });
+
+    if (escolhido) return escolhido;
+
+  }
+
+  return prisma.usuario.findUnique({
+    where: { email: EMAIL_APROVADOR_SOLICITACAO },
+  });
+
+};
+
+// Usuários que podem ser escolhidos como aprovador fixo (tela de
+// Solicitações > Configurar aprovação) -- precisa de telefone
+// cadastrado, senão a mensagem de WhatsApp nunca sairia.
+const listarCandidatosAprovador = () => prisma.usuario.findMany({
+  where: { ativo: true, telefone: { not: null } },
+  select: { id: true, nome: true, telefone: true, email: true },
+  orderBy: { nome: 'asc' },
 });
+
+const obterConfigAprovador = async () => {
+
+  const [configuracao, candidatos] = await Promise.all([
+    prisma.configuracao.findFirst({
+      orderBy: { id: 'asc' },
+      include: { aprovadorSolicitacao: true },
+    }),
+    listarCandidatosAprovador(),
+  ]);
+
+  return {
+    aprovadorId: configuracao?.aprovadorSolicitacaoId || null,
+    aprovadorNome: configuracao?.aprovadorSolicitacao?.nome || null,
+    candidatos,
+  };
+
+};
+
+const definirAprovador = async (usuarioId, autor) => {
+
+  const configuracao = await prisma.configuracao.findFirst({
+    orderBy: { id: 'asc' },
+  });
+
+  if (!configuracao) {
+    throw new Error('Configuração do sistema não encontrada.');
+  }
+
+  const atualizado = await prisma.configuracao.update({
+    where: { id: configuracao.id },
+    data: { aprovadorSolicitacaoId: usuarioId || null },
+    include: { aprovadorSolicitacao: true },
+  });
+
+  await logService.registrar({
+    usuarioId: autor?.id || null,
+    usuarioNome: autor?.nome || 'Sistema',
+    modulo: 'SOLICITACOES',
+    acao: 'CONFIGURAR',
+    descricao: atualizado.aprovadorSolicitacao
+      ? `Aprovador de solicitações por WhatsApp definido como "${atualizado.aprovadorSolicitacao.nome}" por ${autor?.nome || 'Sistema'}.`
+      : `Aprovador de solicitações por WhatsApp removido por ${autor?.nome || 'Sistema'} (volta pro padrão).`,
+  });
+
+  return {
+    aprovadorId: atualizado.aprovadorSolicitacaoId,
+    aprovadorNome: atualizado.aprovadorSolicitacao?.nome || null,
+  };
+
+};
 
 // Pedido do usuário em 10/12/2026: solicitação de um locador específico
 // (ver authMiddleware.js -- "locador de trabalho" no seletor do topo,
@@ -409,4 +494,6 @@ module.exports = {
   responderAprovacaoPorWhatsapp,
   obterAprovador,
   encontrarAprovadorPorTelefone,
+  obterConfigAprovador,
+  definirAprovador,
 };

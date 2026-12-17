@@ -210,6 +210,32 @@ export default function DetalhesContratoPage() {
 
           </div>
 
+          {contrato.clicksignEnviadoEm && (
+            <div className="md:col-span-2">
+              <p className="text-[var(--text-subtle)]">
+                Verificação de identidade na assinatura (inquilino)
+              </p>
+
+              <span
+                className={`inline-block mt-1 px-4 py-2 rounded-xl text-sm font-medium ${
+                  contrato.assinaturaSelfieVerificada && contrato.assinaturaDocumentoVerificado
+                    ? "bg-green-100 text-green-700"
+                    : contrato.assinaturaSelfieVerificada || contrato.assinaturaDocumentoVerificado
+                    ? "bg-yellow-100 text-yellow-700"
+                    : "bg-red-100 text-red-700"
+                }`}
+              >
+                {contrato.assinaturaSelfieVerificada && contrato.assinaturaDocumentoVerificado
+                  ? "Documento + selfie confirmados"
+                  : contrato.assinaturaDocumentoVerificado
+                  ? "Documento confirmado (sem selfie)"
+                  : contrato.assinaturaSelfieVerificada
+                  ? "Selfie confirmada (sem documento)"
+                  : "Nenhuma verificação confirmada"}
+              </span>
+            </div>
+          )}
+
           {contrato.status === "ENCERRADO" && contrato.motivoEncerramento && (
             <div className="md:col-span-2">
               <p className="text-[var(--text-subtle)]">
