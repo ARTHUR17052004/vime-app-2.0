@@ -216,6 +216,23 @@ export default function ContratosArquivoPage() {
 
   }
 
+  // Pulando direto pro motivo "Corrigir cadastro" -- contrato cadastrado
+  // errado nem chega a perguntar sobre vistoria (não faz sentido: a
+  // kitnet nem vai ser esvaziada). Vai certeiro pro 2º modal já com o
+  // motivo escolhido; o usuário só escreve a observação e confirma com
+  // a senha.
+  function corrigirCadastroContrato() {
+
+    const pendente = vistoriaPendente;
+
+    setVistoriaPendente(null);
+
+    if (!pendente) return;
+
+    setTerminoAntecipado({ id: pendente.id, tipo: "excluir", motivoInicial: "CORRECAO_CADASTRO" });
+
+  }
+
   async function encerrarContrato(id) {
 
     const confirmar = window.confirm("Encerrar este contrato agora?");
@@ -427,6 +444,7 @@ export default function ContratosArquivoPage() {
               isOpen={!!vistoriaPendente}
               nomeKitnet={vistoriaPendente?.kitnetNome}
               onEscolher={confirmarExclusaoContrato}
+              onCorrigirCadastro={corrigirCadastroContrato}
             />
 
             <TerminoAntecipadoModal
@@ -438,6 +456,7 @@ export default function ContratosArquivoPage() {
                   ? "Esse contrato ainda não chegou no fim (dataFim). Ele não será excluído -- vai ser encerrado, com o motivo registrado, pra manter o histórico."
                   : 'Esse contrato ainda não chegou no fim (dataFim). Ele não será excluído -- vai ser encerrado, com o motivo registrado, pra manter o histórico. Se foi só um erro de cadastro (contrato errado), selecione "Corrigir cadastro" pra excluir de verdade sem mexer na kitnet.'
               }
+              motivoInicial={terminoAntecipado?.motivoInicial}
               permitirCorrecaoCadastro={terminoAntecipado?.tipo === "excluir"}
               acao={async (extra) => {
                 if (terminoAntecipado.tipo === "encerrar") {
@@ -605,12 +624,14 @@ export default function ContratosArquivoPage() {
             isOpen={!!vistoriaPendente}
             nomeKitnet={vistoriaPendente?.kitnetNome}
             onEscolher={confirmarExclusaoContrato}
+            onCorrigirCadastro={corrigirCadastroContrato}
           />
 
           <TerminoAntecipadoModal
             isOpen={!!terminoAntecipado}
             onClose={() => setTerminoAntecipado(null)}
             titulo={`Quebra de contrato -- ${terminoAntecipado?.tipo === "encerrar" ? "encerrar" : "excluir"} contrato`}
+            motivoInicial={terminoAntecipado?.motivoInicial}
             contexto={
               terminoAntecipado?.tipo === "encerrar"
                 ? "Esse contrato ainda não chegou no fim (dataFim). Ele não será excluído -- vai ser encerrado, com o motivo registrado, pra manter o histórico."

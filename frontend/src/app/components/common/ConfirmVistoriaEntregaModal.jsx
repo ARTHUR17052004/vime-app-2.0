@@ -8,7 +8,13 @@ import Button from "../ui/Button";
 // (excluir inquilino, editar kitnet de Ocupada pra Vazia, etc.) --
 // evita vistoria de entrega órfã quando a kitnet já tem locação
 // marcada pro mesmo dia (o locador sabe disso, o sistema não).
-export default function ConfirmVistoriaEntregaModal({ isOpen, nomeKitnet, onEscolher }) {
+//
+// `onCorrigirCadastro` é opcional -- só quem exclui Contrato passa
+// (contrato cadastrado errado não esvazia kitnet nenhuma, então nem
+// faz sentido perguntar sobre vistoria pra esse caso). Pedido do
+// usuário em 17/12/2026: ele queria essa opção já nessa primeira tela,
+// sem precisar passar pelo modal de quebra de contrato antes.
+export default function ConfirmVistoriaEntregaModal({ isOpen, nomeKitnet, onEscolher, onCorrigirCadastro }) {
 
   if (!isOpen) return null;
 
@@ -27,9 +33,21 @@ export default function ConfirmVistoriaEntregaModal({ isOpen, nomeKitnet, onEsco
 
           <p className="text-sm text-[var(--text-subtle)] mb-8">
             {nomeKitnet ? `A kitnet "${nomeKitnet}" vai` : "A kitnet vai"} ficar vazia. Se já tiver outra locação marcada pro mesmo dia, escolha &quot;Não&quot; pra não gerar uma vistoria órfã.
+            {onCorrigirCadastro && ' Se foi só um erro de cadastro (contrato errado), escolha "Corrigir cadastro" -- a kitnet nem fica vazia.'}
           </p>
 
-          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-3">
+          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-3 flex-wrap">
+
+            {onCorrigirCadastro && (
+              <Button
+                type="button"
+                variant="secondary"
+                className="w-full sm:w-auto"
+                onClick={onCorrigirCadastro}
+              >
+                Corrigir cadastro
+              </Button>
+            )}
 
             <Button
               type="button"

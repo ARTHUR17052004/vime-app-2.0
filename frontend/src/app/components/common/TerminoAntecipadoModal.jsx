@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 // Trava de "quebra de contrato" -- esvaziar a kitnet (excluir
 // inquilino), excluir/encerrar contrato ou excluir kitnet ANTES do
@@ -37,7 +37,7 @@ const MOTIVO_FIM_NORMAL = "FIM_DE_CONTRATO";
 // usuário em 17/12/2026.
 const MOTIVO_CORRECAO_CADASTRO = "CORRECAO_CADASTRO";
 
-export default function TerminoAntecipadoModal({ isOpen, onClose, titulo, contexto, acao, rotuloQuebra = ROTULO_PADRAO_QUEBRA, permitirFimNormal = false, permitirCorrecaoCadastro = false }) {
+export default function TerminoAntecipadoModal({ isOpen, onClose, titulo, contexto, acao, rotuloQuebra = ROTULO_PADRAO_QUEBRA, permitirFimNormal = false, permitirCorrecaoCadastro = false, motivoInicial = "" }) {
 
   const [passo, setPasso] = useState(1);
   const [motivo, setMotivo] = useState("");
@@ -45,6 +45,18 @@ export default function TerminoAntecipadoModal({ isOpen, onClose, titulo, contex
   const [senha, setSenha] = useState("");
   const [erro, setErro] = useState("");
   const [enviando, setEnviando] = useState(false);
+
+  // Quem chama já sabe o motivo de antemão (ex.: botão "Corrigir
+  // cadastro" na tela anterior) -- pula a escolha manual, usuário só
+  // escreve a observação e confirma. Componente nunca desmonta
+  // (isOpen só esconde), por isso precisa desse efeito em vez de um
+  // useState inicial -- senão o modal reabriria sempre com o motivo da
+  // vez anterior.
+  useEffect(() => {
+    if (isOpen && motivoInicial) {
+      setMotivo(motivoInicial);
+    }
+  }, [isOpen, motivoInicial]);
 
   if (!isOpen) return null;
 
