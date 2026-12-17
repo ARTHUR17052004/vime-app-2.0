@@ -539,7 +539,14 @@ function ContratoCard({
 
       <div className="mt-3 flex items-center gap-4 text-[12px] text-[var(--text-muted)]">
         <span>R$ {Number(contrato.valorAluguel || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</span>
-        <span>{formatarProximoVencimento(contrato.diaVencimento)}</span>
+        {/* "Próximo vencimento" só faz sentido pro contrato que está
+            cobrando aluguel de verdade agora -- ver mesmo comentário
+            em ContratoTable.jsx (desktop). */}
+        <span>
+          {contrato.status === "ATIVO" || contrato.status === "ASSINADO"
+            ? formatarProximoVencimento(contrato.diaVencimento)
+            : "-"}
+        </span>
       </div>
 
       <ActionMenu open={open} position={position} onClose={() => setOpen(false)}>

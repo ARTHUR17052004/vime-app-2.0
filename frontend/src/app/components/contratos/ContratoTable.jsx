@@ -265,7 +265,16 @@ export default function ContratoTable({
 
             <td className="px-6 py-5">
 
-              {formatarProximoVencimento(contrato.diaVencimento)}
+              {/* "Próximo vencimento" só faz sentido pra contrato que
+                  está cobrando aluguel de verdade agora -- mostrar isso
+                  pra PENDENTE (ainda nem assinado) ou CANCELADO/
+                  ENCERRADO (não vai cobrar mais nada) parecia um erro
+                  de exibição (o dia do mês cai igual pra vários
+                  contratos, mesmo sem relação nenhuma entre eles).
+                  Pedido do usuário em 17/12/2026. */}
+              {contrato.status === "ATIVO" || contrato.status === "ASSINADO"
+                ? formatarProximoVencimento(contrato.diaVencimento)
+                : "-"}
 
             </td>
 
