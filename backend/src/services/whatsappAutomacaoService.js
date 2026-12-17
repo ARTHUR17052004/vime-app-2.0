@@ -342,22 +342,17 @@ async function notificarSistemaWhatsapp(usuario, titulo, mensagem) {
 
   try {
 
-    try {
-
-      // Modelo genérico ("aviso_sistema", 2 parâmetros: título e
-      // mensagem) -- precisa existir aprovado no WhatsApp Manager da
-      // Meta. Enquanto não existir/aprovar, cai na mensagem livre
-      // abaixo (só funciona se o usuário já escreveu pro número da
-      // VIME nas últimas 24h).
-      await metaWhatsappService.enviarTemplate(usuario.telefone, "aviso_sistema", [titulo, mensagem]);
-
-    } catch (erroTemplate) {
-
-      if (!erroEhDeModelo(erroTemplate.message)) throw erroTemplate;
-
-      await metaWhatsappService.enviarMensagem(usuario.telefone, texto);
-
-    }
+    // Direto na mensagem livre (sem tentar modelo antes): confirmado em
+    // produção em 17/12/2026 que o modelo "aviso_sistema" nunca existiu
+    // aprovado no WhatsApp Manager da Meta (erro 132001, "Template name
+    // does not exist in the translation") -- toda tentativa falhava,
+    // só gerando log de erro, e caía nessa mesma mensagem livre de
+    // qualquer forma. Só funciona se o usuário já escreveu pro número
+    // da VIME nas últimas 24h (regra da própria Meta) -- se não, a
+    // notificação por WhatsApp fica só no sino mesmo. Quando/se um
+    // modelo "aviso_sistema" for criado e aprovado na Meta, voltar a
+    // tentar metaWhatsappService.enviarTemplate(...) antes desta linha.
+    await metaWhatsappService.enviarMensagem(usuario.telefone, texto);
 
     return { success: true };
 
