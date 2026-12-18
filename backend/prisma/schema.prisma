@@ -910,6 +910,18 @@ model Solicitacao {
   categoria String?
   valor     Float?
 
+  // Pedido do usuário em 18/12/2026: cadastrar vários produtos numa só
+  // solicitação (descrição, quantidade, valor unitário -- calculados e
+  // somados automaticamente no front, ver SolicitacaoForm.jsx), mais
+  // desconto, fornecedor e condição de pagamento da compra. Lista de
+  // itens guardada como JSON (mesmo padrão de Vistoria.checklist) em
+  // vez de uma tabela própria -- não precisa ser consultada
+  // separadamente, só exibida/editada junto com a solicitação.
+  itens            Json?
+  valorDesconto    Float?
+  fornecedor       String?
+  condicaoPagamento String?
+
   // Pra qual residência/kitnet essa solicitação é -- pedido do usuário
   // em 15/12/2026 ("vincular a solicitação a vime e kitnet"). Kitnet
   // opcional (uma solicitação pode ser da residência inteira, sem

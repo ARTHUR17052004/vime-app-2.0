@@ -114,6 +114,8 @@ const MODULOS = [
       { campo: "kitnetId", label: "Kitnet" },
       { campo: "prazo", label: "Prazo" },
       { campo: "categoria", label: "Categoria" },
+      { campo: "fornecedor", label: "Fornecedor" },
+      { campo: "condicaoPagamento", label: "Condição de Pagamento" },
       { campo: "valor", label: "Valor" },
       { campo: "centroCustoId", label: "Centro de Custo" },
     ],

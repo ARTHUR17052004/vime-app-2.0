@@ -375,6 +375,30 @@ export default function DetalhesSolicitacaoPage() {
           <div>
 
             <p className="text-[var(--text-subtle)]">
+              Fornecedor
+            </p>
+
+            <h3 className="font-semibold text-[var(--text)]">
+              {solicitacao.fornecedor || "-"}
+            </h3>
+
+          </div>
+
+          <div>
+
+            <p className="text-[var(--text-subtle)]">
+              Condição de Pagamento
+            </p>
+
+            <h3 className="font-semibold text-[var(--text)]">
+              {solicitacao.condicaoPagamento || "-"}
+            </h3>
+
+          </div>
+
+          <div>
+
+            <p className="text-[var(--text-subtle)]">
               Valor
             </p>
 
@@ -387,6 +411,52 @@ export default function DetalhesSolicitacaoPage() {
         </div>
 
       </div>
+
+      {Array.isArray(solicitacao.itens) && solicitacao.itens.length > 0 && (
+
+        <div className="bg-[var(--surface)] backdrop-blur-xl border border-[var(--border-token)] rounded-3xl p-8">
+
+          <h2 className="text-2xl font-bold text-[var(--text)] mb-6">
+            Produtos
+          </h2>
+
+          <div className="overflow-x-auto">
+
+            <table className="w-full text-sm">
+
+              <thead>
+                <tr className="text-left text-[var(--text-faint)] uppercase text-xs tracking-wide border-b border-[var(--border-token)]">
+                  <th className="py-2 pr-4">Produto / Descrição</th>
+                  <th className="py-2 pr-4">Qtde</th>
+                  <th className="py-2 pr-4">Valor Unit. (R$)</th>
+                  <th className="py-2 pr-4">Total (R$)</th>
+                </tr>
+              </thead>
+
+              <tbody>
+                {solicitacao.itens.map((item, index) => (
+                  <tr key={index} className="border-b border-[var(--border-token)] last:border-0">
+                    <td className="py-3 pr-4 text-[var(--text)]">{item.descricao || "-"}</td>
+                    <td className="py-3 pr-4 text-[var(--text-muted)]">{item.quantidade}</td>
+                    <td className="py-3 pr-4 text-[var(--text-muted)]">{Number(item.valorUnitario).toFixed(2)}</td>
+                    <td className="py-3 pr-4 text-[var(--text)] font-semibold">{Number(item.valorTotal).toFixed(2)}</td>
+                  </tr>
+                ))}
+              </tbody>
+
+            </table>
+
+          </div>
+
+          {solicitacao.valorDesconto != null && (
+            <p className="text-[var(--text-subtle)] text-sm mt-4">
+              Desconto aplicado: R$ {Number(solicitacao.valorDesconto).toFixed(2)}
+            </p>
+          )}
+
+        </div>
+
+      )}
 
       <div className="bg-[var(--surface)] backdrop-blur-xl border border-[var(--border-token)] rounded-3xl p-8">
 

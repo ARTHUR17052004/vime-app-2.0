@@ -187,6 +187,8 @@ const CAMPOS_SOLICITACAO = {
   status: 'status',
   prazo: { rotulo: 'prazo', tipo: 'data' },
   categoria: 'categoria',
+  fornecedor: 'fornecedor',
+  condicaoPagamento: 'condição de pagamento',
   valor: 'valor',
   centroCustoId: 'centro de custo',
 };

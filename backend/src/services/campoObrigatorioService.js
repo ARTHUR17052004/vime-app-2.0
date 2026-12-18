@@ -87,6 +87,8 @@ const rotulosPadrao = {
   dataFimContrato: 'Data Final do Contrato',
   valor: 'Valor',
   categoria: 'Categoria',
+  fornecedor: 'Fornecedor',
+  condicaoPagamento: 'Condição de Pagamento',
   contratoId: 'Contrato',
   dataPagamento: 'Data de Pagamento',
   criticidade: 'Criticidade',
