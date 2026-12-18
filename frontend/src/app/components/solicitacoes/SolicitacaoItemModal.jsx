@@ -10,10 +10,21 @@ import MidiaRemota from "../ui/MidiaRemota";
 import { SolicitacaoService } from "../../../services/solicitacao.service";
 import { lerArquivoComoDataUrl } from "../../../utils/arquivoMidia";
 
-// Tempo máximo de gravação (segundos) -- vídeo em base64 cresce rápido
-// (mesmo motivo de Vistoria, ver schema.prisma), e pra "prova de
-// serviço feito" não precisa de mais que isso.
-const DURACAO_MAXIMA_VIDEO = 15;
+// Pedido do usuário em 18/12/2026: até 5 minutos de vídeo por produto.
+// Vídeo em base64 cresce rápido (mesmo motivo de Vistoria, ver
+// schema.prisma) -- pra um vídeo de 5min não estourar o limite de
+// anexo (ver LIMITE_MIDIA_MB em arquivoMidia.js) nem ficar gigante,
+// trava a GRAVAÇÃO em 1 Mbps (`videoBitsPerSecond` abaixo), suficiente
+// pra "prova de serviço feito" -- 5min nesse bitrate dá uns 35-40MB.
+const DURACAO_MAXIMA_VIDEO = 300;
+const VIDEO_BITS_POR_SEGUNDO = 1_000_000;
+const LIMITE_MIDIA_VIDEO_MB = 80;
+
+function formatarTempo(segundosTotais) {
+  const min = Math.floor(segundosTotais / 60);
+  const seg = String(segundosTotais % 60).padStart(2, "0");
+  return `${min}:${seg}`;
+}
 
 function tituloItem(item) {
   const partes = [item?.produto || "Produto"];
@@ -162,7 +173,7 @@ export default function SolicitacaoItemModal({
 
     pedacosRef.current = [];
 
-    const gravador = new MediaRecorder(stream, { mimeType: mime });
+    const gravador = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: VIDEO_BITS_POR_SEGUNDO });
 
     gravador.ondataavailable = (e) => {
       if (e.data.size > 0) pedacosRef.current.push(e.data);
@@ -231,7 +242,10 @@ export default function SolicitacaoItemModal({
 
     try {
 
-      const midiaDados = await lerArquivoComoDataUrl(capturado.arquivo);
+      const midiaDados = await lerArquivoComoDataUrl(
+        capturado.arquivo,
+        capturado.tipo === "video" ? { limiteMB: LIMITE_MIDIA_VIDEO_MB, limiteTotalMB: LIMITE_MIDIA_VIDEO_MB } : undefined
+      );
 
       const atualizada = await SolicitacaoService.concluirItem(solicitacaoId, index, {
         midiaDados,
@@ -357,7 +371,7 @@ export default function SolicitacaoItemModal({
               {gravando && (
                 <div className="absolute top-3 left-3 flex items-center gap-1.5 rounded-full bg-black/60 px-3 py-1 text-xs font-semibold text-red-400">
                   <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
-                  {segundos}s / {DURACAO_MAXIMA_VIDEO}s
+                  {formatarTempo(segundos)} / {formatarTempo(DURACAO_MAXIMA_VIDEO)}
                 </div>
               )}
 
