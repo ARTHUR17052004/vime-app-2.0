@@ -55,6 +55,20 @@ const authMiddleware = async (req, res, next) => {
     const podeEscolherLocador = !usuarioAtual.locadorId && ["ADMINISTRADOR", "GERENCIA", "OPERADOR"].includes(perfilSemEspaco);
     const locadorEscolhido = req.headers["x-locador-filtro"];
 
+    // Configuracao é singleton (uma linha só) -- buscada aqui sempre (não só
+    // no bloco de manutenção abaixo) porque também guarda QUEM é o aprovador
+    // fixo de Solicitações por WhatsApp (ver solicitacaoService.js). Esse
+    // aprovador pode ter um locadorId próprio no cadastro dele (ex.: HEBERT,
+    // que é DIRETORIA de um locador específico) e ainda assim precisa
+    // enxergar/aprovar as solicitações SEM locador (criadas por quem vê o
+    // sistema inteiro) que caem pra ele -- sem esse flag, filtroSolicitacao
+    // (escopoLocador.js) nunca batia nelas e a solicitação sumia pro
+    // aprovador, mesmo tendo chegado o aviso dele por WhatsApp certinho. Bug
+    // relatado pelo usuário em 18/12/2026.
+    const configuracao = await prisma.configuracao.findFirst({
+      orderBy: { id: "asc" },
+    });
+
     // Guardado à parte (não dá pra reconstruir depois de locadorId já ter
     // sido sobrescrito abaixo) -- usado pelo SABADO (ver
     // sabadoFerramentasService.js) pra saber se pode trocar de locador
@@ -69,6 +83,7 @@ const authMiddleware = async (req, res, next) => {
       ativo: usuarioAtual.ativo,
       locadorId: usuarioAtual.locadorId || null,
       podeEscolherLocador,
+      aprovadorFixoSolicitacao: Boolean(configuracao?.aprovadorSolicitacaoId && configuracao.aprovadorSolicitacaoId === usuarioAtual.id),
     };
 
     if (podeEscolherLocador && locadorEscolhido) {
@@ -78,10 +93,6 @@ const authMiddleware = async (req, res, next) => {
     // Modo manutenção: só o Administrador continua passando -- todo o
     // resto (mesmo já logado) é barrado até ele desligar de novo.
     if (perfilSemEspaco !== "ADMINISTRADOR") {
-
-      const configuracao = await prisma.configuracao.findFirst({
-        orderBy: { id: "asc" },
-      });
 
       if (configuracao?.manutencaoAtiva) {
         return res.status(503).json({

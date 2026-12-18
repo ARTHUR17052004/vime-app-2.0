@@ -65,10 +65,18 @@ const filtroVistoria = (usuario) => {
 };
 
 // Solicitação não liga a kitnet: vale o locador de quem criou (gravado na
-// criação) ou a própria autoria.
+// criação) ou a própria autoria. O aprovador fixo de Solicitações por
+// WhatsApp (ver authMiddleware.js e solicitacaoService.js) também precisa
+// enxergar as solicitações SEM locador (locadorId null) que caem pra ele,
+// mesmo tendo um locadorId próprio no cadastro -- sem essa terceira
+// condição, a solicitação chegava por WhatsApp mas sumia da tela dele
+// (bug relatado pelo usuário em 18/12/2026, HEBERT sem ver a solicitação
+// nº 00001).
 const filtroSolicitacao = (usuario) => {
   if (!usuario?.locadorId) return {};
-  return { OR: [{ locadorId: usuario.locadorId }, { criadoPorId: usuario.id }] };
+  const condicoes = [{ locadorId: usuario.locadorId }, { criadoPorId: usuario.id }];
+  if (usuario.aprovadorFixoSolicitacao) condicoes.push({ locadorId: null });
+  return { OR: condicoes };
 };
 
 // locadorId já vem gravado direto no FeedbackInquilino (resolvido a

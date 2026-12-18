@@ -510,8 +510,20 @@ const responderAprovacao = async (id, resposta, autor) => {
 // respondeu de novo depois de já ter resolvido).
 const responderAprovacaoPorWhatsapp = async (resposta, aprovador) => {
 
+  // Mesmo problema do filtroSolicitacao (ver escopoLocador.js): o
+  // aprovador fixo pode ter um locadorId próprio no cadastro (ex.: HEBERT)
+  // e mesmo assim precisa poder responder SIM/NÃO pras solicitações SEM
+  // locador que caem pra ele como aprovador fixo -- não só as do locador
+  // dele. Bug relatado pelo usuário em 18/12/2026.
+  const aprovadorFixo = await obterAprovador();
+  const ehAprovadorFixo = Boolean(aprovadorFixo && aprovador?.id === aprovadorFixo.id);
+
+  const condicoesLocador = ehAprovadorFixo && aprovador?.locadorId
+    ? [{ locadorId: aprovador.locadorId }, { locadorId: null }]
+    : [{ locadorId: aprovador?.locadorId || null }];
+
   const pendente = await prisma.solicitacao.findFirst({
-    where: { aprovacaoStatus: 'AGUARDANDO', locadorId: aprovador?.locadorId || null },
+    where: { aprovacaoStatus: 'AGUARDANDO', OR: condicoesLocador },
     orderBy: { createdAt: 'asc' },
   });
 
