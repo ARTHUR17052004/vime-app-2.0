@@ -61,7 +61,14 @@ export default function AjustarVencimentoModal({
 
       const atualizado = resposta?.data || resposta;
 
-      setSucesso(`Pronto -- dia de vencimento atualizado pra ${atualizado?.diaVencimento ?? dia}.`);
+      const receitasAtualizadas = atualizado?.receitasAtualizadas || 0;
+
+      setSucesso(
+        `Pronto -- dia de vencimento atualizado pra ${atualizado?.diaVencimento ?? dia}` +
+        (receitasAtualizadas > 0
+          ? `. ${receitasAtualizadas} cobrança(s) em aberto também foram ajustadas pra esse dia.`
+          : ".")
+      );
 
       onSalvo?.(atualizado);
 

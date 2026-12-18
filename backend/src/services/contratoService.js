@@ -14,6 +14,7 @@ const { filtroContrato } = require("../utils/escopoLocador");
 const { kitnetAindaOcupada, inquilinoTemOutroContratoAtivo, gerarVistoriaDeEntrega } = require("../utils/kitnetOcupacao");
 const { diffCampos } = require("../utils/diffCampos");
 const { calcularFimCicloAtual } = require("../utils/cicloContrato");
+const diaUtil = require("../utils/diaUtil");
 
 // Mesmo problema do vistoriaService.semMidia -- arquivoDados é o
 // PDF/foto do contrato em base64 (às vezes alguns MB), que não precisa
@@ -1324,6 +1325,51 @@ const ajustarVencimento = async (id, novoDia, autor) => {
 
   console.log(`[ajustarVencimento] update no banco OK -- diaVencimento agora=${contrato.diaVencimento}`);
 
+  // Regra imutável (pedido do usuário em 18/12/2026): a receita de
+  // Aluguel ainda em aberto (PENDENTE/ATRASADA) desse contrato tem que
+  // vencer no dia que estiver cadastrado AGORA no contrato, nunca num
+  // dia congelado de quando ela foi criada. Sem isso, ajustar o dia de
+  // vencimento aqui não tinha efeito nenhum na próxima cobrança --
+  // só valia pra uma que o job de recorrência ainda nem tinha gerado.
+  // Só mexe em receita que ainda não foi paga/cancelada; a sincronização
+  // com o banco (Asaas, se já enviada) já é feita sozinha dentro de
+  // receitaService.atualizar.
+  const receitasAbertas = await prisma.receita.findMany({
+    where: {
+      contratoId: id,
+      categoria: "Aluguel",
+      status: { in: ["PENDENTE", "ATRASADA"] },
+      vencimento: { not: null },
+    },
+  });
+
+  let receitasAtualizadas = 0;
+
+  for (const receitaAberta of receitasAbertas) {
+
+    const anoVencimento = receitaAberta.vencimento.getFullYear();
+    const mesVencimento = receitaAberta.vencimento.getMonth();
+    const ultimoDiaDoMes = new Date(anoVencimento, mesVencimento + 1, 0).getDate();
+    const novoDiaClampado = Math.min(dia, ultimoDiaDoMes);
+
+    const feriadosSet = await diaUtil.obterFeriadosSet([anoVencimento, anoVencimento + 1]);
+    const novoVencimento = diaUtil.proximoDiaUtil(
+      new Date(anoVencimento, mesVencimento, novoDiaClampado),
+      feriadosSet
+    );
+
+    if (novoVencimento.getTime() === receitaAberta.vencimento.getTime()) continue;
+
+    try {
+      await receitaService.atualizar(receitaAberta.id, { vencimento: novoVencimento }, autor);
+      receitasAtualizadas++;
+      console.log(`[ajustarVencimento] receita ${receitaAberta.id} ajustada pro novo dia -- vencimento agora=${novoVencimento.toISOString()}`);
+    } catch (erroReceita) {
+      console.error(`[ajustarVencimento] falha ao ajustar receita ${receitaAberta.id}:`, erroReceita.message);
+    }
+
+  }
+
   await auditoriaService.registrar({
     usuarioId: autor?.id || null,
     usuarioNome: autor?.nome || "Sistema",
@@ -1339,12 +1385,12 @@ const ajustarVencimento = async (id, novoDia, autor) => {
     usuarioNome: autor?.nome || "Sistema",
     modulo: "CONTRATOS",
     acao: "ATUALIZAR",
-    descricao: `Dia de vencimento do contrato ${contrato.id} alterado de ${anterior.diaVencimento} para ${contrato.diaVencimento} por ${autor?.nome || "Sistema"}.`,
+    descricao: `Dia de vencimento do contrato ${contrato.id} alterado de ${anterior.diaVencimento} para ${contrato.diaVencimento} por ${autor?.nome || "Sistema"}${receitasAtualizadas > 0 ? ` (${receitasAtualizadas} receita(s) em aberto também ajustada(s))` : ""}.`,
   });
 
   console.log(`[ajustarVencimento] concluído com sucesso -- contrato=${id}`);
 
-  return contrato;
+  return { ...contrato, receitasAtualizadas };
 
 };
 
