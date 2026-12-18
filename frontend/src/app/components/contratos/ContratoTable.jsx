@@ -265,7 +265,7 @@ export default function ContratoTable({
             <td className="px-6 py-5">
 
               {contrato.dataFim
-                ? new Date(contrato.dataFim).toLocaleDateString("pt-BR")
+                ? new Date(contrato.dataFim).toLocaleDateString("pt-BR", { timeZone: "UTC" })
                 : "-"}
 
             </td>

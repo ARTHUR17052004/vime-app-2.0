@@ -91,7 +91,7 @@ export default function ContratoDetalhesModal({
 
             <p className="font-semibold text-[var(--text)]">
               {contrato.dataInicio
-                ? new Date(contrato.dataInicio).toLocaleDateString("pt-BR")
+                ? new Date(contrato.dataInicio).toLocaleDateString("pt-BR", { timeZone: "UTC" })
                 : "-"}
             </p>
           </div>
@@ -103,7 +103,7 @@ export default function ContratoDetalhesModal({
 
             <p className="font-semibold text-[var(--text)]">
               {contrato.dataFim
-                ? new Date(contrato.dataFim).toLocaleDateString("pt-BR")
+                ? new Date(contrato.dataFim).toLocaleDateString("pt-BR", { timeZone: "UTC" })
                 : "Indeterminado"}
             </p>
           </div>

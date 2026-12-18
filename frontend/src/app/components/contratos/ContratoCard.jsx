@@ -354,11 +354,11 @@ export default function ContratoCard({
                 <span>
 
                   {contrato.dataInicio
-                    ? new Date(contrato.dataInicio).toLocaleDateString("pt-BR")
+                    ? new Date(contrato.dataInicio).toLocaleDateString("pt-BR", { timeZone: "UTC" })
                     : "-"}
                   {" "}até{" "}
                   {contrato.dataFim
-                    ? new Date(contrato.dataFim).toLocaleDateString("pt-BR")
+                    ? new Date(contrato.dataFim).toLocaleDateString("pt-BR", { timeZone: "UTC" })
                     : "indeterminado"}
 
                 </span>

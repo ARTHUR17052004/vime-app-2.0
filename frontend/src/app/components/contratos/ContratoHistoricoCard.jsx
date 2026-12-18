@@ -1,5 +1,9 @@
 "use client";
 
+function formatarData(data) {
+  return data ? new Date(data).toLocaleDateString("pt-BR", { timeZone: "UTC" }) : "-";
+}
+
 export default function ContratoHistoricoCard({
   contrato,
 }) {
@@ -18,7 +22,7 @@ export default function ContratoHistoricoCard({
           </p>
 
           <div className="font-semibold text-[var(--text)]">
-            {contrato.dataInicio}
+            {formatarData(contrato.dataInicio)}
           </div>
         </div>
 
@@ -28,7 +32,7 @@ export default function ContratoHistoricoCard({
           </p>
 
           <div className="font-semibold text-[var(--text)]">
-            {contrato.dataFim}
+            {contrato.dataFim ? formatarData(contrato.dataFim) : "Indeterminado"}
           </div>
         </div>
 

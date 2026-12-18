@@ -540,7 +540,7 @@ function ContratoCard({
         <span>R$ {Number(contrato.valorAluguel || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</span>
         <span>
           {contrato.dataFim
-            ? new Date(contrato.dataFim).toLocaleDateString("pt-BR")
+            ? new Date(contrato.dataFim).toLocaleDateString("pt-BR", { timeZone: "UTC" })
             : "-"}
         </span>
       </div>
