@@ -3,8 +3,8 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
   // "prisma migrate deploy" trava com erro P1002 ("Timed out trying to
   // acquire a postgres advisory lock") quando roda pela URL com
   // pgbouncer=true -- o PgBouncer em modo transaction não garante a
@@ -57,20 +57,20 @@ model Unidade {
 }
 
 model Kitnet {
-  id                  String          @id @default(uuid())
+  id                  String              @id @default(uuid())
   numero              String
   metragem            Float
   aluguel             Float
-  ocupada             Boolean         @default(false)
-  status              String          @default("DISPONIVEL")
+  ocupada             Boolean             @default(false)
+  status              String              @default("DISPONIVEL")
   unidadeId           String
-  createdAt           DateTime        @default(now())
-  updatedAt           DateTime        @updatedAt
+  createdAt           DateTime            @default(now())
+  updatedAt           DateTime            @updatedAt
   nome                String?
   observacoes         String?
   // true depois que o aluguel dessa kitnet é editado individualmente --
   // a partir daí, mudar o valor da Residência não sobrescreve mais ela.
-  aluguelManual       Boolean         @default(false)
+  aluguelManual       Boolean             @default(false)
   // Dia de vencimento FIXO dessa kitnet -- pedido do usuário em
   // 27/11/2026: cada kitnet tem seu próprio dia de cobrança, em vez de
   // herdar sempre o mesmo dia de toda a Residência (Unidade.vencimento)
@@ -79,7 +79,7 @@ model Kitnet {
   // vencimento da Residência, mas para de seguir depois que é editada
   // na própria kitnet.
   diaVencimento       Int?
-  diaVencimentoManual Boolean         @default(false)
+  diaVencimentoManual Boolean             @default(false)
   // Desde quando o status é DISPONIVEL, ininterruptamente -- mantido
   // sozinho pela extensão do Prisma Client (ver config/prisma.js), não
   // por cada service que muda o status. Null enquanto não é DISPONIVEL.
@@ -92,10 +92,10 @@ model Kitnet {
   // recebendo de kitnets diferentes). Sem nenhuma aqui, usa a conta
   // padrão do locador (Locador.contaPagamentoId), igual sempre foi.
   contaPagamentoId    String?
-  contaPagamento      ContaPagamento? @relation(fields: [contaPagamentoId], references: [id])
+  contaPagamento      ContaPagamento?     @relation(fields: [contaPagamentoId], references: [id])
   contratos           Contrato[]
   inquilinos          Inquilino[]
-  unidade             Unidade         @relation(fields: [unidadeId], references: [id], onDelete: Cascade)
+  unidade             Unidade             @relation(fields: [unidadeId], references: [id], onDelete: Cascade)
   vistorias           Vistoria[]
   feedbacks           FeedbackInquilino[]
   solicitacoes        Solicitacao[]
@@ -113,15 +113,15 @@ model Kitnet {
   // mês é sempre (leitura atual - leituraBaseEnergiaKwh). Ver
   // verificarConsumoEnergiaJob.js, que lê isso todo dia e gera a
   // cobrança quando passa do limite.
-  disjuntorDeviceId      String?
-  limiteEnergiaKwh       Float?
-  leituraBaseEnergiaKwh  Float?
-  energiaCicloDesde      DateTime?
+  disjuntorDeviceId     String?
+  limiteEnergiaKwh      Float?
+  leituraBaseEnergiaKwh Float?
+  energiaCicloDesde     DateTime?
 
   // Fechadura digital Tuya por kitnet (mesma ideia do disjuntor acima) --
   // pedido do usuário em 08/12/2026. Null = ainda sem fechadura física
   // conectada nessa kitnet.
-  fechaduraDeviceId      String?
+  fechaduraDeviceId String?
 
   @@index([status])
   @@index([unidadeId])
@@ -135,9 +135,9 @@ model Kitnet {
 // automaticamente -- é a reação do inquilino, não necessariamente um
 // pedido de compra/manutenção que precise seguir aquele fluxo.
 model FeedbackInquilino {
-  id        String   @id @default(uuid())
+  id        String  @id @default(uuid())
   kitnetId  String
-  kitnet    Kitnet   @relation(fields: [kitnetId], references: [id], onDelete: Cascade)
+  kitnet    Kitnet  @relation(fields: [kitnetId], references: [id], onDelete: Cascade)
   // Resolvido a partir do locador da kitnet na criação (kitnet nunca
   // muda de locador depois, mas evita precisar de um join toda vez só
   // pra escopar a listagem por conta).
@@ -337,32 +337,32 @@ model Perfil {
 }
 
 model Contrato {
-  id                     String    @id @default(uuid())
-  locadorId              String
-  unidadeId              String
-  kitnetId               String
-  inquilinoId            String
-  dataInicio             DateTime
-  dataFim                DateTime?
-  valorAluguel           Float
-  diaVencimento          Int
-  tipoGarantia           String?
-  valorCaucao            Float?
-  indiceReajuste         String?
-  status                 String    @default("PENDENTE")
-  observacoes            String?
+  id                            String            @id @default(uuid())
+  locadorId                     String
+  unidadeId                     String
+  kitnetId                      String
+  inquilinoId                   String
+  dataInicio                    DateTime
+  dataFim                       DateTime?
+  valorAluguel                  Float
+  diaVencimento                 Int
+  tipoGarantia                  String?
+  valorCaucao                   Float?
+  indiceReajuste                String?
+  status                        String            @default("PENDENTE")
+  observacoes                   String?
   // Preenchido só quando o contrato foi quebrado ANTES do dataFim
   // (excluir inquilino, excluir contrato, excluir kitnet ou encerrar
   // manualmente, tudo antes do fim de verdade) -- null quando o
   // encerramento foi no fim natural do contrato. motivoEncerramento é
   // um dos 3 fixos (ABANDONO/INADIMPLENCIA/QUEBRA_DO_INQUILINO), ver
   // permissaoMiddleware.exigirConfirmacaoTerminoAntecipado.
-  motivoEncerramento     String?
-  observacaoEncerramento String?
-  clicksignDocumentKey   String?
-  clicksignEnvelopeId    String?
-  clicksignSigningUrl    String?
-  clicksignEnviadoEm     DateTime?
+  motivoEncerramento            String?
+  observacaoEncerramento        String?
+  clicksignDocumentKey          String?
+  clicksignEnvelopeId           String?
+  clicksignSigningUrl           String?
+  clicksignEnviadoEm            DateTime?
   // Evidência de que o INQUILINO (nunca o signatário fixo/empresa) enviou
   // foto de documento oficial e/ou selfie na hora de assinar -- só dá pra
   // saber isso pelo webhook "sign" da Clicksign (campos selfie_hash e
@@ -373,26 +373,26 @@ model Contrato {
   // retroativo pra contratos já assinados antes dessa coluna existir. Pedido
   // do usuário em 17/12/2026: "contrato precisa ser assinado com foto ou
   // documento do inquilino".
-  assinaturaSelfieVerificada   Boolean   @default(false)
-  assinaturaDocumentoVerificado Boolean  @default(false)
-  assinaturaVerificadaEm       DateTime?
+  assinaturaSelfieVerificada    Boolean           @default(false)
+  assinaturaDocumentoVerificado Boolean           @default(false)
+  assinaturaVerificadaEm        DateTime?
   // "DIGITAL" (padrão, assinado pela Clicksign) ou "MANUAL" (contrato que já
   // existia em papel/PDF e só foi cadastrado aqui pra ficar organizado --
   // ver "Arquivo de Contratos"). arquivoDados é o PDF/foto anexado, como
   // data URL base64 (mesmo padrão de Usuario.foto/Inquilino.foto -- sem
   // precisar de disco/volume próprio na VPS).
-  origem                 String    @default("DIGITAL")
-  arquivoDados           String?
-  arquivoTipo            String?
-  arquivoNomeOriginal    String?
-  createdAt              DateTime  @default(now())
-  updatedAt              DateTime  @updatedAt
-  inquilino              Inquilino @relation(fields: [inquilinoId], references: [id], onDelete: Cascade)
-  kitnet                 Kitnet    @relation(fields: [kitnetId], references: [id], onDelete: Cascade)
-  locador                Locador   @relation(fields: [locadorId], references: [id], onDelete: Cascade)
-  unidade                Unidade   @relation(fields: [unidadeId], references: [id], onDelete: Cascade)
-  receitas               Receita[]
-  aditivos               ContratoAditivo[]
+  origem                        String            @default("DIGITAL")
+  arquivoDados                  String?
+  arquivoTipo                   String?
+  arquivoNomeOriginal           String?
+  createdAt                     DateTime          @default(now())
+  updatedAt                     DateTime          @updatedAt
+  inquilino                     Inquilino         @relation(fields: [inquilinoId], references: [id], onDelete: Cascade)
+  kitnet                        Kitnet            @relation(fields: [kitnetId], references: [id], onDelete: Cascade)
+  locador                       Locador           @relation(fields: [locadorId], references: [id], onDelete: Cascade)
+  unidade                       Unidade           @relation(fields: [unidadeId], references: [id], onDelete: Cascade)
+  receitas                      Receita[]
+  aditivos                      ContratoAditivo[]
 
   @@index([status])
   @@index([dataFim])
@@ -616,7 +616,7 @@ model Receita {
   // cima -- e Marcio da Silva Carvalho -- reajuste pra baixo). Null em
   // receitas criadas antes dessa coluna existir (sem como reconstruir
   // o valor histórico de verdade pra elas).
-  valorAluguelReferencia     Float?
+  valorAluguelReferencia    Float?
   // true = quando esta ficar PAGA, o job de recorrência gera
   // automaticamente a cobrança do mês seguinte (mesmo inquilino,
   // mesmo valor) -- ver gerarRecorrenciaReceitasJob.js.
@@ -705,28 +705,28 @@ model Receita {
   // relatórios de inadimplência; o selo "Corte de Água e Energia"/
   // "Esvaziar Kitnet" no Financeiro é só visual, calculado a partir
   // destes campos (ver statusReceita.js).
-  corteRealizadoEm            DateTime?
+  corteRealizadoEm DateTime?
 
   // Etapa do meio da escalada (pedido do usuário em 27/11/2026): corte
   // realizado, cobrança continua sem resolver -> "FECHAR PORTA COM
   // GRADE" -> só depois disso sem resolver é que escala pra "esvaziar
   // kitnet" (ver verificarFecharPortaCorteJob.js). Mesmo padrão de
   // vistoriaCorteAtrasoCriadaEm/vistoriaCorteId.
-  vistoriaPortaCriadaEm       DateTime?
-  vistoriaPortaId             String?   @unique
-  vistoriaPorta               Vistoria? @relation("VistoriaPorta", fields: [vistoriaPortaId], references: [id], onDelete: SetNull)
+  vistoriaPortaCriadaEm DateTime?
+  vistoriaPortaId       String?   @unique
+  vistoriaPorta         Vistoria? @relation("VistoriaPorta", fields: [vistoriaPortaId], references: [id], onDelete: SetNull)
 
   // Quando a vistoria de "fechar porta com grade" foi marcada Realizada
   // -- começa a contar as 48h pra escalar pra "esvaziar kitnet" (antes
   // esse relógio começava direto de corteRealizadoEm; agora espera essa
   // etapa do meio também).
-  portaFechadaEm              DateTime?
+  portaFechadaEm DateTime?
 
   // Mesma ideia de vistoriaCorteAtrasoCriadaEm/vistoriaCorteId, pra
   // escalada seguinte.
-  vistoriaEsvaziarCriadaEm    DateTime?
-  vistoriaEsvaziarId          String?   @unique
-  vistoriaEsvaziar            Vistoria? @relation("VistoriaEsvaziar", fields: [vistoriaEsvaziarId], references: [id], onDelete: SetNull)
+  vistoriaEsvaziarCriadaEm DateTime?
+  vistoriaEsvaziarId       String?   @unique
+  vistoriaEsvaziar         Vistoria? @relation("VistoriaEsvaziar", fields: [vistoriaEsvaziarId], references: [id], onDelete: SetNull)
 
   // Quando a vistoria de "esvaziar kitnet" foi marcada Realizada --
   // nesse momento o contrato já foi encerrado e a kitnet já foi
@@ -734,7 +734,7 @@ model Receita {
   // contratoService.encerrar, o mesmo mecanismo da Quebra de Contrato).
   // Começa a contar as 72h de "aguardando classificação de
   // inadimplência" (botão Inadimplência no Financeiro).
-  kitnetEsvaziadaEm            DateTime?
+  kitnetEsvaziadaEm DateTime?
 
   // Classificação final de uma receita que virou inadimplência de
   // verdade (botão "Inadimplência" nos 3 pontinhos do Financeiro) --
@@ -742,10 +742,10 @@ model Receita {
   // só um registro da RECEITA (não mexe em contrato/kitnet, isso já
   // aconteceu antes). Uma vez classificada, sai da lista normal do
   // Financeiro e só aparece em /inadimplentes.
-  classificacaoInadimplencia     String?
-  observacaoInadimplencia        String?
-  classificadaInadimplenciaEm    DateTime?
-  classificadaInadimplenciaPor   String?
+  classificacaoInadimplencia   String?
+  observacaoInadimplencia      String?
+  classificadaInadimplenciaEm  DateTime?
+  classificadaInadimplenciaPor String?
 
   // Negativação no Serasa (botão "Enviar ao Serasa" nos 3 pontinhos do
   // Financeiro, pedido do usuário em 03/12/2026). Ainda não existe
@@ -756,17 +756,17 @@ model Receita {
   // "Negativada agora" = enviadaSerasaEm preenchido e removidaSerasaEm
   // vazio (ver receitaService.estaNegativadaSerasa) -- remover não
   // apaga o histórico do envio, só marca quando foi retirado.
-  enviadaSerasaEm                DateTime?
-  enviadaSerasaPor               String?
-  motivoSerasa                   String?
+  enviadaSerasaEm   DateTime?
+  enviadaSerasaPor  String?
+  motivoSerasa      String?
   // Quanto a Serasa (ou o parceiro usado) cobra PELO SERVIÇO de
   // negativar -- digitado na hora do envio (ver ReceitaSerasaModal.jsx),
   // já que ainda não tem API pra isso vir automático. Separado de
   // "valor" (a dívida do inquilino) de propósito -- são números
   // completamente diferentes. Pedido do usuário em 03/12/2026.
-  taxaServicoSerasa              Float?
-  removidaSerasaEm               DateTime?
-  removidaSerasaPor              String?
+  taxaServicoSerasa Float?
+  removidaSerasaEm  DateTime?
+  removidaSerasaPor String?
 
   // Quando (e quem) cancelou de verdade -- sem isso, a tela usava
   // updatedAt como aproximação do "quando foi cancelada", mas
@@ -775,8 +775,8 @@ model Receita {
   // errada. canceladaPor = "Asaas" pros 2 casos automáticos (webhook/
   // encerramento de contrato), nome de verdade só quando sair uma
   // ação manual de cancelar no futuro. Pedido do usuário em 26/11/2026.
-  canceladaEm                    DateTime?
-  canceladaPor                   String?
+  canceladaEm  DateTime?
+  canceladaPor String?
 
   // Dedupe (um por dia, não um só pra sempre -- ver lembreteEnviadoEm)
   // do aviso INTERNO (sino/WhatsApp da equipe, não do inquilino) de
@@ -1442,10 +1442,10 @@ model Configuracao {
   asaasWebhookToken      String?
   asaasTaxaAdministracao Float?  @default(0)
 
-  clicksignToken         String?
-  clicksignAmbiente      String? @default("sandbox")
-  clicksignTemplateKey   String?
-  clicksignWebhookSecret String?
+  clicksignToken                String?
+  clicksignAmbiente             String? @default("sandbox")
+  clicksignTemplateKey          String?
+  clicksignWebhookSecret        String?
   // Exige validação de identidade do INQUILINO na hora de assinar --
   // null/"nenhum" (só token por e-mail, como sempre foi), "official_document"
   // (foto do documento oficial) ou "selfie_document" (documento + selfie).
@@ -1471,6 +1471,12 @@ model Configuracao {
   // até alguém escolher um aqui. Pedido do usuário em 17/12/2026.
   aprovadorSolicitacaoId String?
   aprovadorSolicitacao   Usuario? @relation(fields: [aprovadorSolicitacaoId], references: [id])
+
+  // Próximo "número do pedido" sequencial a usar (00001, 00002, ...) --
+  // incrementado a cada Solicitacao criada (ver solicitacaoService.criar).
+  // Pedido do usuário em 18/12/2026, pra numeração previsível em vez do
+  // "SOL-" + timestamp aleatório de antes.
+  proximoNumeroSolicitacao Int @default(1)
 
   // Serasa -- ainda sem contrato/API real (pedido do usuário em
   // 03/12/2026): esses 3 campos só guardam quem é o provedor/parceiro
@@ -1688,23 +1694,23 @@ model Feriado {
 // data/hora/destinatário -- por isso cada linha aqui é o
 // histórico/fila inteiro, não só a configuração.
 model RelatorioAgendado {
-  id                 String    @id @default(uuid())
-  relatorioChave     String
-  relatorioTitulo    String
-  formato            String // "pdf" | "excel"
-  destinatarioEmail  String
-  dataAgendada       DateTime
-  status             String    @default("PENDENTE") // PENDENTE | ENVIADO | ERRO | CANCELADO
-  enviadoEm          DateTime?
-  erro               String?
+  id                String    @id @default(uuid())
+  relatorioChave    String
+  relatorioTitulo   String
+  formato           String // "pdf" | "excel"
+  destinatarioEmail String
+  dataAgendada      DateTime
+  status            String    @default("PENDENTE") // PENDENTE | ENVIADO | ERRO | CANCELADO
+  enviadoEm         DateTime?
+  erro              String?
   // Só preenchidos quando relatorioChave = "EXTRATO_CONTA" (o Relatório
   // de Receitas por conta/mês de FinanceiroAsaas.jsx, fora do catálogo
   // genérico de utils/tiposRelatorio.js porque precisa de conta+mês pra
   // existir -- ver extratoContaRelatorio.js). Null nos outros.
-  contaPagamentoId   String?
-  mesReferencia      String? // "AAAA-MM"
-  criadoPorId        String?
-  criadoPorNome      String?
+  contaPagamentoId  String?
+  mesReferencia     String? // "AAAA-MM"
+  criadoPorId       String?
+  criadoPorNome     String?
 
   // Guarda o PDF/Excel de verdade que foi mandado (base64), só depois
   // de ENVIADO -- pedido do usuário em 27/11/2026: botão "Baixar" na
@@ -1719,10 +1725,10 @@ model RelatorioAgendado {
   // e-mail/relatório, 1 mês depois), copiando recorrente:true de novo.
   // Cancelar o próximo PENDENTE da fila encerra a série (não tem envio
   // bem-sucedido pra gerar o seguinte). Pedido do usuário em 27/11/2026.
-  recorrente         Boolean   @default(false)
+  recorrente Boolean @default(false)
 
-  createdAt          DateTime  @default(now())
-  updatedAt          DateTime  @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([status])
   @@index([dataAgendada])
@@ -1754,14 +1760,14 @@ model AgendaNota {
 // Sem locadorId -- mesmo critério do AgendaNota, é ferramenta
 // compartilhada da equipe.
 model KanbanLista {
-  id        String        @id @default(uuid())
+  id        String         @id @default(uuid())
   titulo    String
   cor       String?
-  posicao   Int           @default(0)
-  fixada    Boolean       @default(false)
-  arquivada Boolean       @default(false)
-  createdAt DateTime      @default(now())
-  updatedAt DateTime      @updatedAt
+  posicao   Int            @default(0)
+  fixada    Boolean        @default(false)
+  arquivada Boolean        @default(false)
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
   cartoes   KanbanCartao[]
 
   // Dono da lista -- null = lista global, visível pra quem vê o sistema
@@ -1780,22 +1786,22 @@ model KanbanLista {
 }
 
 model KanbanCartao {
-  id             String                @id @default(uuid())
-  listaId        String
-  lista          KanbanLista           @relation(fields: [listaId], references: [id], onDelete: Cascade)
-  titulo         String
-  descricao      String?
-  posicao        Int                   @default(0)
-  concluido      Boolean               @default(false)
-  dataInicio     DateTime?
-  dataEntrega    DateTime?
-  arquivado      Boolean               @default(false)
-  criadoPorNome  String?
-  createdAt      DateTime              @default(now())
-  updatedAt      DateTime              @updatedAt
-  etiquetas      KanbanCartaoEtiqueta[]
-  checklists     KanbanChecklist[]
-  atividades     KanbanAtividade[]
+  id            String                 @id @default(uuid())
+  listaId       String
+  lista         KanbanLista            @relation(fields: [listaId], references: [id], onDelete: Cascade)
+  titulo        String
+  descricao     String?
+  posicao       Int                    @default(0)
+  concluido     Boolean                @default(false)
+  dataInicio    DateTime?
+  dataEntrega   DateTime?
+  arquivado     Boolean                @default(false)
+  criadoPorNome String?
+  createdAt     DateTime               @default(now())
+  updatedAt     DateTime               @updatedAt
+  etiquetas     KanbanCartaoEtiqueta[]
+  checklists    KanbanChecklist[]
+  atividades    KanbanAtividade[]
 
   // Link pro registro real (Receita/Contrato) que gerou este cartão
   // sozinho, numa lista com fonteAutomatica -- permite sincronizar
@@ -1803,9 +1809,9 @@ model KanbanCartao {
   origemTipo String?
   origemId   String?
 
+  @@unique([origemTipo, origemId])
   @@index([listaId])
   @@index([posicao])
-  @@unique([origemTipo, origemId])
 }
 
 model KanbanEtiqueta {

@@ -9,6 +9,8 @@ const { filtroSolicitacao } = require('../utils/escopoLocador');
 const campoObrigatorioService = require('./campoObrigatorioService');
 const { diffCampos } = require('../utils/diffCampos');
 
+const FRONTEND_URL = process.env.FRONTEND_URL || 'https://vimesistema.online';
+
 // Aprovador fixo de solicitações -- só usado quando a solicitação NÃO
 // tem locador (criada por quem vê o sistema inteiro, sem escolher um
 // "locador de trabalho" no seletor do topo). Fallback antigo, só pra
@@ -160,6 +162,25 @@ const encontrarAprovadorPorTelefone = async (numeroChave) => {
 
 };
 
+// "Número do Pedido" sequencial (00001, 00002, ...) -- substitui o
+// "SOL-" + timestamp aleatório de antes (pedido do usuário em
+// 18/12/2026, "melhora a gestão das solicitações"). Guarda o próximo
+// valor em Configuracao (singleton) e incrementa atomicamente num
+// único UPDATE, pra nunca repetir número mesmo com duas solicitações
+// criadas ao mesmo tempo.
+const gerarProximoNumeroSolicitacao = async () => {
+
+  const configuracao = await prisma.configuracao.findFirst({ orderBy: { id: 'asc' } });
+
+  const atualizado = await prisma.configuracao.update({
+    where: { id: configuracao.id },
+    data: { proximoNumeroSolicitacao: { increment: 1 } },
+  });
+
+  return String(atualizado.proximoNumeroSolicitacao - 1).padStart(5, '0');
+
+};
+
 const CAMPOS_SOLICITACAO = {
   titulo: 'título',
   responsavel: 'responsável',
@@ -194,6 +215,8 @@ const criar = async (dados, autor) => {
   dados.data = new Date();
 
   if (dados.prazo) dados.prazo = new Date(dados.prazo);
+
+  dados.numero = await gerarProximoNumeroSolicitacao();
 
   delete dados.responsavel;
   delete dados.anexo;
@@ -271,7 +294,9 @@ const criar = async (dados, autor) => {
         // Pedido do usuário em 17/12/2026: mensagem só com título e
         // valor (os dois que ele preenche na hora de criar), sem o
         // texto da descrição -- quem quiser mais detalhe já sabe que
-        // precisa abrir o sistema.
+        // precisa abrir o sistema. Pedido do usuário em 18/12/2026:
+        // incluir o número do pedido e um link que abre direto a
+        // solicitação em questão (não só a lista).
         const linhaValor = solicitacao.valor != null
           ? `\nValor: R$ ${Number(solicitacao.valor).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
           : '';
@@ -279,7 +304,7 @@ const criar = async (dados, autor) => {
         await whatsappAutomacaoService.notificarSistemaWhatsapp(
           aprovador,
           'Nova solicitação aguardando aprovação',
-          `Título: ${solicitacao.titulo}${linhaValor}\n\nPara mais informações, olhar no sistema.\n\nResponda SIM para aprovar ou NÃO para recusar.`
+          `Numero: ${solicitacao.numero}\nTítulo: ${solicitacao.titulo}${linhaValor}\n\nPara mais informações, olhar no sistema: ${FRONTEND_URL}/solicitacoes/${solicitacao.id}\n\nResponda SIM para aprovar ou NÃO para recusar.`
         ).catch((erro) => console.error('[solicitacao] Falha ao avisar aprovador por WhatsApp:', erro.message));
 
       }
@@ -315,6 +340,7 @@ const atualizar = async (id, dados, autor) => {
   delete dados.criadoPorNome;
   delete dados.criadoPorPerfil;
   delete dados.anexo;
+  delete dados.numero;
 
   const anterior = await prisma.solicitacao.findUnique({
     where: { id }

@@ -340,6 +340,15 @@ async function notificarSistemaWhatsapp(usuario, titulo, mensagem) {
 
   const texto = `🔔 *VIME* — ${titulo}\n\n${mensagem}`;
 
+  // Parâmetro de template da Meta não aceita quebra de linha (erro
+  // 132018, "Param text cannot have new-line/tab characters") --
+  // mensagens com várias linhas (ex.: aprovação de Solicitação, com
+  // Numero/Título/Valor cada um na sua linha) sempre falhavam aqui e
+  // caíam no fallback de mensagem livre (só funciona dentro da janela
+  // de 24h). Vira um separador " — " só pra esse envio -- o `texto`
+  // livre acima continua com as quebras de linha normais.
+  const mensagemTemplate = mensagem.replace(/[\t\n]+/g, ' — ').replace(/ {5,}/g, '    ');
+
   try {
 
     try {
@@ -354,7 +363,7 @@ async function notificarSistemaWhatsapp(usuario, titulo, mensagem) {
       // aprovado, funciona pra QUALQUER número, mesmo sem o usuário ter
       // escrito pra gente nas últimas 24h -- é o jeito de resolver a
       // trava da janela de 24h (pedido do usuário em 17/12/2026).
-      await metaWhatsappService.enviarTemplate(usuario.telefone, "aviso_sistema", [titulo, mensagem]);
+      await metaWhatsappService.enviarTemplate(usuario.telefone, "aviso_sistema", [titulo, mensagemTemplate]);
 
     } catch (erroTemplate) {
 

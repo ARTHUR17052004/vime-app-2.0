@@ -172,7 +172,9 @@ export default function SolicitacaoForm({
 
     setForm({
 
-      numero: `SOL-${Date.now().toString().slice(-6)}`,
+      // Gerado pelo backend na hora de salvar (número do pedido
+      // sequencial -- 00001, 00002... -- ver solicitacaoService.criar).
+      numero: "",
 
       titulo: "",
 
@@ -324,13 +326,14 @@ export default function SolicitacaoForm({
       <div>
 
         <label className="block text-sm font-semibold text-[var(--text-muted)] mb-2">
-          Número
+          Número do Pedido
         </label>
 
         <Input
           readOnly
           name="numero"
           value={form.numero}
+          placeholder="Gerado automaticamente ao salvar"
           className={`${input} bg-[var(--surface-3)]`}
         />
 
