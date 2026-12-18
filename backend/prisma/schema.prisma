@@ -922,6 +922,17 @@ model Solicitacao {
   fornecedor       String?
   condicaoPagamento String?
 
+  // Pedido do usuário em 18/12/2026: zelador dá baixa produto por
+  // produto (foto/vídeo tirado na hora, só pela câmera -- ver
+  // SolicitacaoItemModal.jsx) até todos ficarem concluídos, e a
+  // solicitação vira "FINALIZADA" sozinha (ver concluirItem em
+  // solicitacaoService.js). A mídia de cada item fica à parte de
+  // `itens` (array paralelo, mesmo índice) -- mesmo motivo de
+  // Vistoria.fotos/fotosConclusao: um vídeo só já passa de 15-25MB em
+  // base64, então listar()/buscarPorId() nunca trazem isso junto (ver
+  // omit), só a rota .../midia abaixo busca uma mídia de cada vez.
+  itensMidia Json?
+
   // Pra qual residência/kitnet essa solicitação é -- pedido do usuário
   // em 15/12/2026 ("vincular a solicitação a vime e kitnet"). Kitnet
   // opcional (uma solicitação pode ser da residência inteira, sem

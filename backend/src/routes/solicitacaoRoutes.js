@@ -33,6 +33,15 @@ router.put('/:id/aprovacao', permissaoMiddleware('solicitacoes.aprovar'), solici
 
 router.delete('/:id', permissaoMiddleware('solicitacoes.excluir'), solicitacaoController.remover);
 
+// Zelador dá baixa produto por produto (foto/vídeo tirado na hora) --
+// mesma permissão de editar a solicitação (pedido do usuário em
+// 18/12/2026: não criar perfil/permissão nova só pra isso).
+router.patch('/:id/itens/:index/concluir', permissaoMiddleware('solicitacoes.editar'), solicitacaoController.concluirItem);
+
+// Mídia de um produto só, servida como arquivo de verdade -- ver
+// comentário em solicitacaoService.obterMidiaItem.
+router.get('/:id/itens/:index/midia', permissaoMiddleware('solicitacoes.visualizar'), solicitacaoController.midiaItem);
+
 router.get('/:id/mensagens', permissaoMiddleware('solicitacoes.visualizar'), solicitacaoMensagemController.listar);
 
 // A permissão de "classificar" (mudar status via mensagem) já é

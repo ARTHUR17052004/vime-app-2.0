@@ -50,6 +50,15 @@ const STATUS_CONFIG = {
     badge: "emerald",
     borda: "border-emerald-500/40",
   },
+  // Pedido do usuário em 18/12/2026: além de "Atendida" (comprada), o
+  // zelador dá baixa produto por produto com foto/vídeo até todos
+  // ficarem feitos -- aí sim a solicitação vira "Finalizada" sozinha
+  // (ver concluirItem em solicitacaoService.js). Cor própria (roxo) pra
+  // não confundir com "Atendida".
+  FINALIZADA: {
+    badge: "purple",
+    borda: "border-purple-500/40",
+  },
   REJEITADA: {
     badge: "red",
     borda: "border-red-500/40",

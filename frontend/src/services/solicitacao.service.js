@@ -1,4 +1,5 @@
 import { api } from "./api";
+import { API_URL } from "../config/api";
 
 export const SolicitacaoService = {
 
@@ -57,6 +58,22 @@ export const SolicitacaoService = {
       method: "PUT",
       body: JSON.stringify({ usuarioId }),
     });
+  },
+
+  // Zelador dá baixa num produto só (foto/vídeo tirado na hora) -- ver
+  // SolicitacaoItemModal.jsx.
+  concluirItem(id, index, dados) {
+    return api(`/solicitacoes/${id}/itens/${index}/concluir`, {
+      method: "PATCH",
+      body: JSON.stringify(dados),
+    });
+  },
+
+  // Endereço de UMA mídia (foto/vídeo) de um produto só -- precisa de
+  // Authorization, então não dá pra usar direto num <img src>/<video
+  // src> (ver MidiaRemota.jsx, mesmo padrão de VistoriaService.midiaUrl).
+  midiaItemUrl(id, index) {
+    return `${API_URL}/solicitacoes/${id}/itens/${index}/midia`;
   },
 
 };

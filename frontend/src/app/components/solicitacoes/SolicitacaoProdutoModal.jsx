@@ -6,6 +6,11 @@ import Modal from "../ui/Modal";
 import Button from "../ui/Button";
 import Input from "../ui/Input";
 import Textarea from "../ui/Textarea";
+import { ordenarPorNumero } from "../../../utils/ordenarKitnets";
+
+// Mesmo sentinel de SolicitacaoForm/VistoriaForm -- "Geral" (sem
+// residência/kitnet específica desse produto).
+const GERAL = "GERAL";
 
 function formularioVazio() {
   return {
@@ -15,6 +20,8 @@ function formularioVazio() {
     valorUnitario: "",
     valorDesconto: "",
     centroCustoId: "",
+    unidadeId: "",
+    kitnetId: "",
   };
 }
 
@@ -33,6 +40,8 @@ export default function SolicitacaoProdutoModal({
   onSalvar,
   itemEditando,
   centrosCusto = [],
+  unidades = [],
+  kitnets = [],
 }) {
 
   const [form, setForm] = useState(formularioVazio());
@@ -51,6 +60,8 @@ export default function SolicitacaoProdutoModal({
             valorUnitario: itemEditando.valorUnitario ?? "",
             valorDesconto: itemEditando.valorDesconto ?? "",
             centroCustoId: itemEditando.centroCustoId || "",
+            unidadeId: itemEditando.unidadeId || "",
+            kitnetId: itemEditando.kitnetId || "",
           }
         : formularioVazio()
     );
@@ -60,6 +71,22 @@ export default function SolicitacaoProdutoModal({
   function alterarCampo(e) {
     setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
   }
+
+  // Trocar a Residência limpa a Kitnet escolhida -- mesmo padrão de
+  // SolicitacaoForm/VistoriaForm/ContratoForm, pra nunca deixar uma
+  // Kitnet de outra Residência selecionada por engano.
+  function alterarUnidade(e) {
+    const unidadeId = e.target.value;
+    setForm((prev) => ({
+      ...prev,
+      unidadeId,
+      kitnetId: unidadeId === GERAL || unidadeId === "" ? "" : prev.kitnetId,
+    }));
+  }
+
+  const kitnetsDaUnidade = ordenarPorNumero(
+    kitnets.filter((kitnet) => kitnet.unidadeId === form.unidadeId)
+  );
 
   const valorProdutos = (Number(form.quantidade) || 0) * (Number(form.valorUnitario) || 0);
   const valorTotal = valorProdutos - (Number(form.valorDesconto) || 0);
@@ -72,8 +99,17 @@ export default function SolicitacaoProdutoModal({
     }
 
     const centroCusto = centrosCusto.find((c) => c.id === form.centroCustoId);
+    const unidade = unidades.find((u) => u.id === form.unidadeId);
+    const kitnet = kitnets.find((k) => k.id === form.kitnetId);
 
     onSalvar({
+      // Baixa do zelador (ver SolicitacaoItemModal.jsx) -- editar um
+      // produto aqui (Pencil na lista) não pode apagar "feito" de quem
+      // já tinha sido concluído.
+      concluido: itemEditando?.concluido || false,
+      concluidoPor: itemEditando?.concluidoPor || null,
+      concluidoEm: itemEditando?.concluidoEm || null,
+      midiaTipo: itemEditando?.midiaTipo || null,
       produto: form.produto.trim(),
       descricao: form.descricao.trim(),
       quantidade: Number(form.quantidade) || 0,
@@ -83,6 +119,14 @@ export default function SolicitacaoProdutoModal({
       valorTotal,
       centroCustoId: form.centroCustoId || null,
       centroCustoNome: centroCusto?.nome || null,
+      // Pra qual residência/kitnet esse produto específico é -- usado
+      // pelo zelador na hora de dar baixa (ver SolicitacaoItemModal.jsx,
+      // título "Produto - Residência - Kitnet"). Opcional, mesmo padrão
+      // do vínculo unidade/kitnet lá em cima da solicitação inteira.
+      unidadeId: form.unidadeId && form.unidadeId !== GERAL ? form.unidadeId : null,
+      unidadeNome: form.unidadeId && form.unidadeId !== GERAL ? unidade?.nome || null : null,
+      kitnetId: form.kitnetId ? form.kitnetId : null,
+      kitnetNumero: form.kitnetId ? kitnet?.numero || null : null,
     });
 
     onClose();
@@ -158,6 +202,51 @@ export default function SolicitacaoProdutoModal({
               <option value="">Selecione (opcional)</option>
               {centrosCusto.map((c) => (
                 <option key={c.id} value={c.id}>{c.nome}</option>
+              ))}
+            </select>
+
+          </div>
+
+        </div>
+
+        <div className="grid sm:grid-cols-2 gap-6">
+
+          <div>
+
+            <label className="block text-sm font-semibold text-[var(--text-muted)] mb-2">
+              Residência
+            </label>
+
+            <select
+              name="unidadeId"
+              value={form.unidadeId}
+              onChange={alterarUnidade}
+              className={input}
+            >
+              <option value="">Selecione (opcional)</option>
+              {unidades.map((u) => (
+                <option key={u.id} value={u.id}>{u.nome}</option>
+              ))}
+            </select>
+
+          </div>
+
+          <div>
+
+            <label className="block text-sm font-semibold text-[var(--text-muted)] mb-2">
+              Kitnet
+            </label>
+
+            <select
+              name="kitnetId"
+              value={form.kitnetId}
+              onChange={alterarCampo}
+              disabled={!form.unidadeId}
+              className={`${input} disabled:opacity-50`}
+            >
+              <option value="">Selecione (opcional)</option>
+              {kitnetsDaUnidade.map((k) => (
+                <option key={k.id} value={k.id}>{k.numero}</option>
               ))}
             </select>
 

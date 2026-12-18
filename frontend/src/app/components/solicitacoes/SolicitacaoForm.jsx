@@ -200,6 +200,17 @@ export default function SolicitacaoForm({
               valorTotal: item.valorTotal ?? 0,
               centroCustoId: item.centroCustoId || null,
               centroCustoNome: item.centroCustoNome || null,
+              unidadeId: item.unidadeId || null,
+              unidadeNome: item.unidadeNome || null,
+              kitnetId: item.kitnetId || null,
+              kitnetNumero: item.kitnetNumero || null,
+              // Baixa do zelador (ver SolicitacaoItemModal.jsx) -- preserva
+              // ao editar a solicitação aqui, senão reabrir e salvar de
+              // novo apagava "feito" de produtos já concluídos.
+              concluido: item.concluido || false,
+              concluidoPor: item.concluidoPor || null,
+              concluidoEm: item.concluidoEm || null,
+              midiaTipo: item.midiaTipo || null,
             }))
           : solicitacaoEditando.valor != null
           ? [{
@@ -715,6 +726,8 @@ export default function SolicitacaoForm({
         onSalvar={salvarProduto}
         itemEditando={indiceEditando === null ? null : itens[indiceEditando]}
         centrosCusto={centrosCusto}
+        unidades={unidades}
+        kitnets={kitnets}
       />
 
       <div>

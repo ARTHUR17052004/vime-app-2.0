@@ -32,6 +32,7 @@ import SolicitacaoConfigAprovadorModal from "../components/solicitacoes/Solicita
 
 import { usePermissao } from "../../hooks/usePermissao";
 import { normalizarBusca } from "../../utils/busca";
+import { socket } from "../../services/socket";
 
 export default function SolicitacoesPage() {
   return (
@@ -106,6 +107,26 @@ function SolicitacoesPageConteudo() {
   useEffect(() => {
 
     carregar();
+
+  }, [carregar]);
+
+  // Status pode mudar sozinho (aprovação por WhatsApp, zelador dando
+  // baixa num produto em outro celular...) sem ninguém clicar em nada
+  // nesta tela -- sem isso, só aparecia atualizado depois de dar F5
+  // (pedido do usuário em 18/12/2026).
+  useEffect(() => {
+
+    function aoAtualizar(evento) {
+      if (evento?.tipo === "solicitacao") {
+        carregar();
+      }
+    }
+
+    socket.on("dados:atualizados", aoAtualizar);
+
+    return () => {
+      socket.off("dados:atualizados", aoAtualizar);
+    };
 
   }, [carregar]);
 
@@ -244,7 +265,7 @@ function SolicitacoesPageConteudo() {
     switch (abaSelecionada) {
 
       case "abertas":
-        return !["ATENDIDA", "REJEITADA"].includes(item.status);
+        return !["ATENDIDA", "FINALIZADA", "REJEITADA"].includes(item.status);
 
       case "solicitadas":
         return item.status === "SOLICITADA";
@@ -257,6 +278,9 @@ function SolicitacoesPageConteudo() {
 
       case "atendidas":
         return item.status === "ATENDIDA";
+
+      case "finalizadas":
+        return item.status === "FINALIZADA";
 
       case "rejeitadas":
         return item.status === "REJEITADA";

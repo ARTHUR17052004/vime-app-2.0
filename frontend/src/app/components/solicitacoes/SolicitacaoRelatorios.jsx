@@ -34,6 +34,13 @@ export default function SolicitacaoRelatorios({
         "ATENDIDA"
     ).length;
 
+  const finalizadas =
+    solicitacoes.filter(
+      (item) =>
+        item.status ===
+        "FINALIZADA"
+    ).length;
+
   const rejeitadas =
     solicitacoes.filter(
       (item) =>
@@ -82,7 +89,7 @@ export default function SolicitacaoRelatorios({
 
     exportarPDF({
       titulo: "Relatório de Solicitações",
-      subtitulo: `Total: ${total} · Solicitadas: ${solicitadas} · Em Cotação: ${cotacao} · Aguardando Compra: ${compra} · Atendidas: ${atendidas} · Rejeitadas: ${rejeitadas} · Total Gasto: R$ ${totalGasto.toFixed(2)}`,
+      subtitulo: `Total: ${total} · Solicitadas: ${solicitadas} · Em Cotação: ${cotacao} · Aguardando Compra: ${compra} · Atendidas: ${atendidas} · Finalizadas: ${finalizadas} · Rejeitadas: ${rejeitadas} · Total Gasto: R$ ${totalGasto.toFixed(2)}`,
       secoes: [
         {
           colunas,
@@ -135,7 +142,7 @@ export default function SolicitacaoRelatorios({
 
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-6 gap-6 mb-8">
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-7 gap-6 mb-8">
 
         <div
           className="
@@ -203,6 +210,18 @@ export default function SolicitacaoRelatorios({
 
           <h3 className="text-3xl font-bold mt-2 text-emerald-400">
             {atendidas}
+          </h3>
+
+        </div>
+
+        <div className="bg-purple-500/10 rounded-2xl p-6 border border-purple-500/20">
+
+          <p className="text-sm text-purple-400">
+            Finalizadas
+          </p>
+
+          <h3 className="text-3xl font-bold mt-2 text-purple-400">
+            {finalizadas}
           </h3>
 
         </div>

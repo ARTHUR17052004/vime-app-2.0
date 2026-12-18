@@ -30,6 +30,10 @@ export default function SolicitacaoTabs({
       nome: "Atendidas",
     },
     {
+      id: "finalizadas",
+      nome: "Finalizadas",
+    },
+    {
       id: "rejeitadas",
       nome: "Rejeitadas",
     },

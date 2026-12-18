@@ -9,9 +9,11 @@ import SemPermissao from "../../components/ui/SemPermissao";
 import { SolicitacaoService } from "@/services/solicitacao.service";
 import { AuditoriaService } from "@/services/auditoria.service";
 import SolicitacaoChat from "../../components/solicitacoes/SolicitacaoChat";
+import SolicitacaoItemModal from "../../components/solicitacoes/SolicitacaoItemModal";
 import Badge from "../../components/ui/Badge";
 import { usePermissao } from "../../../hooks/usePermissao";
 import BotaoVoltar from "../../components/ui/BotaoVoltar";
+import { socket } from "../../../services/socket";
 
 // Mesma etiqueta usada na lista (ver SolicitacaoCard.jsx). Pendente/
 // Aprovado/Finalizada/Atrasada, pedido do usuário em 10/12/2026.
@@ -37,6 +39,7 @@ export default function DetalhesSolicitacaoPage() {
 
   const podeVisualizar = usePermissao("solicitacoes.visualizar");
   const podeAprovar = usePermissao("solicitacoes.aprovar");
+  const podeEditar = usePermissao("solicitacoes.editar");
 
   const [solicitacao, setSolicitacao] =
     useState(null);
@@ -116,6 +119,33 @@ export default function DetalhesSolicitacaoPage() {
     carregar();
 
   }, [params.id]);
+
+  // Status/produtos podem mudar sozinhos (zelador dando baixa num
+  // produto, até em outro celular; aprovação por WhatsApp) sem
+  // ninguém clicar em nada nesta tela -- recarrega só a solicitação
+  // (sem o spinner de página inteira) quando isso acontecer (pedido
+  // do usuário em 18/12/2026).
+  useEffect(() => {
+
+    function aoAtualizar(evento) {
+
+      if (evento?.tipo !== "solicitacao") return;
+
+      SolicitacaoService.buscar(params.id)
+        .then(setSolicitacao)
+        .catch((err) => console.error("Erro ao atualizar solicitação ao vivo:", err));
+
+    }
+
+    socket.on("dados:atualizados", aoAtualizar);
+
+    return () => {
+      socket.off("dados:atualizados", aoAtualizar);
+    };
+
+  }, [params.id]);
+
+  const [itemAberto, setItemAberto] = useState(null);
 
   async function responderAprovacao(resposta) {
 
@@ -432,12 +462,20 @@ export default function DetalhesSolicitacaoPage() {
                   <th className="py-2 pr-4">Desconto (R$)</th>
                   <th className="py-2 pr-4">Total (R$)</th>
                   <th className="py-2 pr-4">Centro de Custo</th>
+                  <th className="py-2 pr-4">Status</th>
                 </tr>
               </thead>
 
               <tbody>
                 {solicitacao.itens.map((item, index) => (
-                  <tr key={index} className="border-b border-[var(--border-token)] last:border-0">
+                  <tr
+                    key={index}
+                    onClick={podeEditar ? () => setItemAberto(index) : undefined}
+                    className={`
+                      border-b border-[var(--border-token)] last:border-0
+                      ${podeEditar ? "cursor-pointer hover:bg-[var(--surface-2)] transition" : ""}
+                    `}
+                  >
                     <td className="py-3 pr-4 text-[var(--text)]">
                       {item.produto || item.descricao || "-"}
                       {item.produto && item.descricao && (
@@ -449,6 +487,11 @@ export default function DetalhesSolicitacaoPage() {
                     <td className="py-3 pr-4 text-[var(--text-muted)]">{Number(item.valorDesconto || 0).toFixed(2)}</td>
                     <td className="py-3 pr-4 text-[var(--text)] font-semibold">{Number(item.valorTotal).toFixed(2)}</td>
                     <td className="py-3 pr-4 text-[var(--text-muted)]">{item.centroCustoNome || "-"}</td>
+                    <td className="py-3 pr-4">
+                      <Badge variant={item.concluido ? "emerald" : "yellow"}>
+                        {item.concluido ? "Feito" : "Pendente"}
+                      </Badge>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -458,6 +501,25 @@ export default function DetalhesSolicitacaoPage() {
           </div>
 
         </div>
+
+      )}
+
+      {Array.isArray(solicitacao.itens) && itemAberto !== null && (
+
+        <SolicitacaoItemModal
+          open={itemAberto !== null}
+          onClose={() => setItemAberto(null)}
+          solicitacaoId={solicitacao.id}
+          index={itemAberto}
+          item={solicitacao.itens[itemAberto]}
+          onConcluido={(atualizada) =>
+            setSolicitacao((prev) => ({
+              ...prev,
+              itens: atualizada.itens,
+              status: atualizada.status,
+            }))
+          }
+        />
 
       )}
 

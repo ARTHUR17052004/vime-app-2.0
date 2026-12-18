@@ -8,6 +8,7 @@ const whatsappAutomacaoService = require('./whatsappAutomacaoService');
 const { filtroSolicitacao } = require('../utils/escopoLocador');
 const campoObrigatorioService = require('./campoObrigatorioService');
 const { diffCampos } = require('../utils/diffCampos');
+const { emitirAtualizacao } = require('../socket');
 
 const FRONTEND_URL = process.env.FRONTEND_URL || 'https://vimesistema.online';
 
@@ -193,10 +194,16 @@ const CAMPOS_SOLICITACAO = {
   centroCustoId: 'centro de custo',
 };
 
+// `itensMidia` nunca vem junto aqui -- mesmo motivo de Vistoria.fotos
+// (ver comentário no schema.prisma): um vídeo de conclusão sozinho já
+// passa de 15-25MB em base64, e isso trava a lista/detalhe inteiros.
+// Quem quiser REVER a mídia de um item busca uma de cada vez em
+// obterMidiaItem (rota .../itens/:index/midia).
 const listar = (usuario) => {
   return prisma.solicitacao.findMany({
     where: filtroSolicitacao(usuario),
     include: { unidade: true, kitnet: true, centroCusto: true },
+    omit: { itensMidia: true },
     orderBy: {
       createdAt: 'desc'
     }
@@ -207,6 +214,7 @@ const buscarPorId = (id) => {
   return prisma.solicitacao.findUnique({
     where: { id },
     include: { unidade: true, kitnet: true, centroCusto: true },
+    omit: { itensMidia: true },
   });
 };
 
@@ -317,6 +325,8 @@ const criar = async (dados, autor) => {
     console.error('[solicitacao] Falha ao avisar aprovador por WhatsApp:', erro.message);
   }
 
+  emitirAtualizacao('solicitacao', { id: solicitacao.id });
+
   return solicitacao;
 
 };
@@ -373,6 +383,8 @@ const atualizar = async (id, dados, autor) => {
     descricao: `Solicitação "${solicitacao.titulo}" (${solicitacao.numero}) atualizada por ${autor?.nome || "Sistema"}${alteracoes ? `: ${alteracoes}` : ""}.`
   });
 
+  emitirAtualizacao('solicitacao', { id });
+
   return solicitacao;
 
 };
@@ -418,6 +430,8 @@ const remover = async (id, autor) => {
   } catch (erro) {
     console.error('[notificacao] Falha ao limpar notificações da solicitação excluída:', erro.message);
   }
+
+  emitirAtualizacao('solicitacao', { id });
 
   return removida;
 
@@ -492,6 +506,8 @@ const responderAprovacao = async (id, resposta, autor) => {
     locadorId: solicitacao.locadorId,
   });
 
+  emitirAtualizacao('solicitacao', { id: solicitacao.id });
+
   return atualizada;
 
 };
@@ -533,6 +549,126 @@ const responderAprovacaoPorWhatsapp = async (resposta, aprovador) => {
 
 };
 
+// Converte "data:<mime>;base64,<...>" (ver arquivoMidia.js no frontend)
+// em mime + Buffer puro -- mesma função de vistoriaService.js
+// (parseMidiaDataUrl), copiada aqui pra não acoplar os dois módulos só
+// por causa disso.
+function parseMidiaDataUrl(dataUrl) {
+  const match = /^data:([^;]+);base64,([\s\S]+)$/.exec(dataUrl || '');
+  if (!match) return null;
+  return { mime: match[1], buffer: Buffer.from(match[2], 'base64') };
+}
+
+// Pedido do usuário em 18/12/2026: zelador dá baixa PRODUTO POR PRODUTO
+// (não a solicitação inteira de uma vez) -- cada item só vira "feito"
+// com uma foto ou vídeo tirado NA HORA (câmera ao vivo, nunca galeria --
+// ver SolicitacaoItemModal.jsx no frontend, que é quem garante isso).
+// Quando o ÚLTIMO item pendente fica concluído, a solicitação inteira
+// vira "FINALIZADA" sozinha, sem precisar de um segundo passo manual
+// (mesmo espírito do "aprovar já manda pra compra sozinho" em
+// responderAprovacao acima).
+const concluirItem = async (id, index, dados, autor) => {
+
+  const solicitacao = await prisma.solicitacao.findUnique({ where: { id } });
+
+  if (!solicitacao) {
+    const erro = new Error('Solicitação não encontrada.');
+    erro.status = 404;
+    throw erro;
+  }
+
+  const itens = Array.isArray(solicitacao.itens) ? [...solicitacao.itens] : [];
+  const item = itens[index];
+
+  if (!item) {
+    const erro = new Error('Produto não encontrado nessa solicitação.');
+    erro.status = 404;
+    throw erro;
+  }
+
+  if (!dados?.midiaDados || !['foto', 'video'].includes(dados?.midiaTipo)) {
+    const erro = new Error('Precisa de uma foto ou vídeo tirado na hora pra concluir o produto.');
+    erro.status = 400;
+    throw erro;
+  }
+
+  itens[index] = {
+    ...item,
+    concluido: true,
+    concluidoPor: autor?.nome || 'Sistema',
+    concluidoEm: new Date().toISOString(),
+    midiaTipo: dados.midiaTipo,
+  };
+
+  const itensMidia = Array.isArray(solicitacao.itensMidia) ? [...solicitacao.itensMidia] : [];
+  itensMidia[index] = dados.midiaDados;
+
+  const todosConcluidos = itens.every((it) => it.concluido === true);
+
+  const atualizada = await prisma.solicitacao.update({
+    where: { id },
+    data: {
+      itens,
+      itensMidia,
+      ...(todosConcluidos ? { status: 'FINALIZADA' } : {}),
+    },
+    omit: { itensMidia: true },
+  });
+
+  await auditoriaService.registrar({
+    usuarioId: autor?.id || null,
+    usuarioNome: autor?.nome || 'Sistema',
+    modulo: 'SOLICITACOES',
+    registroId: solicitacao.id,
+    acao: 'ATUALIZAR',
+    valorAnterior: solicitacao,
+    valorNovo: atualizada,
+  });
+
+  await logService.registrar({
+    usuarioId: autor?.id || null,
+    usuarioNome: autor?.nome || 'Sistema',
+    modulo: 'SOLICITACOES',
+    acao: 'ATUALIZAR',
+    descricao: `Produto "${item.produto || item.descricao || ''}" dado como feito na solicitação "${solicitacao.titulo}" (${solicitacao.numero}) por ${autor?.nome || 'Sistema'}${todosConcluidos ? ' -- solicitação finalizada.' : '.'}`,
+  });
+
+  if (todosConcluidos) {
+
+    await notificacaoService.criar({
+      origem: 'SISTEMA',
+      titulo: 'Solicitação finalizada',
+      mensagem: `Todos os produtos da solicitação "${solicitacao.titulo}" (${solicitacao.numero}) foram concluídos por ${autor?.nome || 'Sistema'}.`,
+      link: `/solicitacoes/${solicitacao.id}`,
+      locadorId: solicitacao.locadorId,
+    });
+
+  }
+
+  emitirAtualizacao('solicitacao', { id });
+
+  return atualizada;
+
+};
+
+// Mídia (foto/vídeo) de UM produto só, servida como arquivo de verdade
+// -- mesma ideia de obterMidiaVistoria em vistoriaService.js (ver
+// comentário lá pro motivo de nunca trazer isso junto da solicitação
+// inteira).
+const obterMidiaItem = async (id, index) => {
+
+  const solicitacao = await prisma.solicitacao.findUnique({
+    where: { id },
+    select: { itensMidia: true },
+  });
+
+  const lista = solicitacao?.itensMidia;
+  if (!Array.isArray(lista) || !lista[index]) return null;
+
+  return parseMidiaDataUrl(lista[index]);
+
+};
+
 module.exports = {
   listar,
   buscarPorId,
@@ -545,4 +681,6 @@ module.exports = {
   encontrarAprovadorPorTelefone,
   obterConfigAprovador,
   definirAprovador,
+  concluirItem,
+  obterMidiaItem,
 };
