@@ -19,7 +19,6 @@ import {
 } from "lucide-react";
 
 import Table from "../ui/Table";
-import { formatarProximoVencimento } from "../../../utils/vencimento";
 import Badge from "../ui/Badge";
 import ActionMenu from "../ui/ActionMenu";
 import { usePermissao } from "../../../hooks/usePermissao";
@@ -192,7 +191,7 @@ export default function ContratoTable({
 
           <CabecalhoOrdenavel
             label="Vencimento"
-            ordens={["vencimento-dia"]}
+            ordens={["vencimento-data"]}
             ordenacao={ordenacao}
             onOrdenar={onOrdenar}
           />
@@ -265,15 +264,8 @@ export default function ContratoTable({
 
             <td className="px-6 py-5">
 
-              {/* "Próximo vencimento" só faz sentido pra contrato que
-                  está cobrando aluguel de verdade agora -- mostrar isso
-                  pra PENDENTE (ainda nem assinado) ou CANCELADO/
-                  ENCERRADO (não vai cobrar mais nada) parecia um erro
-                  de exibição (o dia do mês cai igual pra vários
-                  contratos, mesmo sem relação nenhuma entre eles).
-                  Pedido do usuário em 17/12/2026. */}
-              {contrato.status === "ATIVO" || contrato.status === "ASSINADO"
-                ? formatarProximoVencimento(contrato.diaVencimento)
+              {contrato.dataFim
+                ? new Date(contrato.dataFim).toLocaleDateString("pt-BR")
                 : "-"}
 
             </td>

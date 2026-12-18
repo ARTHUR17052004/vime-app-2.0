@@ -28,7 +28,6 @@ import ResidenciaFiltro from "../../common/ResidenciaFiltro";
 import ContratoRelatorios from "../ContratoRelatorios";
 
 import { usePermissao } from "../../../../hooks/usePermissao";
-import { formatarProximoVencimento } from "../../../../utils/vencimento";
 
 // Versão mobile da tela de Contratos -- o desktop usa SearchInput +
 // ContratoFiltros (pills) + ResidenciaFiltro + ContratoTabs + ContratoTable
@@ -539,12 +538,9 @@ function ContratoCard({
 
       <div className="mt-3 flex items-center gap-4 text-[12px] text-[var(--text-muted)]">
         <span>R$ {Number(contrato.valorAluguel || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</span>
-        {/* "Próximo vencimento" só faz sentido pro contrato que está
-            cobrando aluguel de verdade agora -- ver mesmo comentário
-            em ContratoTable.jsx (desktop). */}
         <span>
-          {contrato.status === "ATIVO" || contrato.status === "ASSINADO"
-            ? formatarProximoVencimento(contrato.diaVencimento)
+          {contrato.dataFim
+            ? new Date(contrato.dataFim).toLocaleDateString("pt-BR")
             : "-"}
         </span>
       </div>

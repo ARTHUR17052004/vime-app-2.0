@@ -399,7 +399,7 @@ function ContratosPageConteudo() {
       },
       "aluguel-maior": (a, b) => (b.valorAluguel || 0) - (a.valorAluguel || 0),
       "aluguel-menor": (a, b) => (a.valorAluguel || 0) - (b.valorAluguel || 0),
-      "vencimento-dia": (a, b) => (a.diaVencimento || 0) - (b.diaVencimento || 0),
+      "vencimento-data": (a, b) => new Date(a.dataFim || 0) - new Date(b.dataFim || 0),
       "status": (a, b) => (a.status || "").localeCompare(b.status || "", "pt-BR"),
     };
 
