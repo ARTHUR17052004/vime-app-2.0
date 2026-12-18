@@ -3,7 +3,7 @@ const notificacaoConfigService = require("../services/notificacaoConfigService")
 
 const listarNaoLidas = async (req, res) => {
 
-  const dados = await notificacaoService.listarNaoLidas(req.usuario.id, req.usuario.locadorId, req.usuario.perfil);
+  const dados = await notificacaoService.listarNaoLidas(req.usuario.id, req.usuario.locadorId, req.usuario.perfil, req.usuario.notificacoesAtivas);
 
   return res.json({
     success: true,

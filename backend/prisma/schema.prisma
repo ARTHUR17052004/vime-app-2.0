@@ -243,6 +243,16 @@ model Usuario {
   // notificarSistemaWhatsapp() em whatsappAutomacaoService.js.
   notificarWhatsapp Boolean @default(false)
 
+  // Pausa geral de notificações desse usuário (sino, push no celular e
+  // o encaminhamento por WhatsApp acima) -- nunca mexe em `ativo`
+  // (continua logando normal, só não é mais incomodado). Pedido do
+  // usuário em 18/12/2026 ("desativa as notificações da diretoria por
+  // enquanto"). NÃO cobre o aprovador fixo de Solicitações por
+  // WhatsApp (ver Configuracao.aprovadorSolicitacaoId/
+  // solicitacaoService.js) -- isso é um fluxo de negócio à parte,
+  // deliberadamente mantido ligado mesmo com esse campo em false.
+  notificacoesAtivas Boolean @default(true)
+
   foto String?
 
   resetSenhaToken    String?   @unique

@@ -28,6 +28,7 @@ export default function UsuariosForm({
     locadorId: "",
     senha: "",
     ativo: true,
+    notificacoesAtivas: true,
   });
 
   useEffect(() => {
@@ -73,6 +74,7 @@ export default function UsuariosForm({
         locadorId: "",
         senha: "",
         ativo: true,
+        notificacoesAtivas: true,
       });
 
       return;
@@ -86,6 +88,7 @@ export default function UsuariosForm({
       locadorId: usuario.locadorId || "",
       senha: "",
       ativo: usuario.ativo ?? true,
+      notificacoesAtivas: usuario.notificacoesAtivas ?? true,
     });
   }, [usuario]);
 
@@ -247,6 +250,19 @@ export default function UsuariosForm({
           />
 
           Usuário Ativo
+        </label>
+      </div>
+
+      <div className="flex">
+        <label className="flex items-center gap-3 text-[var(--text)]">
+          <input
+            type="checkbox"
+            name="notificacoesAtivas"
+            checked={formData.notificacoesAtivas}
+            onChange={alterarCampo}
+          />
+
+          Recebe Notificações
         </label>
       </div>
 

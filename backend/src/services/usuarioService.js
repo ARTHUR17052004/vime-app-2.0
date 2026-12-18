@@ -14,6 +14,7 @@ const CAMPOS_USUARIO = {
     telefone: "telefone",
     ativo: "ativo",
     notificarWhatsapp: "notificar por WhatsApp",
+    notificacoesAtivas: "recebe notificações",
 };
 
 // perfil/locador são relações -- diffCampos só compara o valor bruto,
@@ -332,6 +333,8 @@ const atualizar = async (id, dados, autor) => {
         foto: dados.foto,
 
         notificarWhatsapp: dados.notificarWhatsapp,
+
+        notificacoesAtivas: dados.notificacoesAtivas,
 
     };
 

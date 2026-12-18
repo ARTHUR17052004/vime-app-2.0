@@ -172,12 +172,22 @@ const criar = async ({ usuarioId, origem, titulo, mensagem, link, locadorId }) =
 
   const io = getIO();
 
+  // Alvo específico (usuarioId): só agora dá pra saber se ESSA pessoa
+  // está com `notificacoesAtivas = false` (pausa geral, ver
+  // Usuario.notificacoesAtivas) -- se sim, nem tempo real nem push vão
+  // pra ela. Aviso de perfil/geral não precisa disso: o cliente sempre
+  // confirma de novo via listarNaoLidas, que já respeita a pausa.
+  const destinatarioPausado = usuarioId
+    ? Boolean((await prisma.usuario.findUnique({ where: { id: usuarioId }, select: { notificacoesAtivas: true } }))?.notificacoesAtivas === false)
+    : false;
+
   if (io) {
 
     if (usuarioId) {
 
-      // Em tempo real só pro usuário dono, se especificado
-      io.to(`usuario:${usuarioId}`).emit("notificacao:nova", notificacao);
+      // Em tempo real só pro usuário dono, se especificado -- e só se
+      // ele não estiver com as notificações pausadas.
+      if (!destinatarioPausado) io.to(`usuario:${usuarioId}`).emit("notificacao:nova", notificacao);
 
     } else if (perfisAlvo.length > 0) {
 
@@ -214,7 +224,7 @@ const criar = async ({ usuarioId, origem, titulo, mensagem, link, locadorId }) =
     url: link || "/",
   };
 
-  if (config.push) Promise.resolve(
+  if (config.push && !destinatarioPausado) Promise.resolve(
     usuarioId
       ? pushService.enviarPara(usuarioId, payloadPush)
       : pushService.enviarParaTodos(payloadPush, locadorId || null, perfisAlvo)
@@ -222,12 +232,16 @@ const criar = async ({ usuarioId, origem, titulo, mensagem, link, locadorId }) =
 
   // WhatsApp: mesmo aviso, pra quem ligou "Receber avisos no WhatsApp" no
   // perfil dele. Best-effort (ver notificarSistemaWhatsapp) -- nunca deve
-  // travar nem derrubar a criação da notificação em si.
+  // travar nem derrubar a criação da notificação em si. `notificacoesAtivas:
+  // true` respeita a pausa geral (ver Usuario.notificacoesAtivas) -- não
+  // confunde com o aprovador fixo de Solicitações por WhatsApp, que é um
+  // fluxo à parte e continua ligado mesmo pausado (ver solicitacaoService.js).
   (async () => {
 
     const destinatarios = await prisma.usuario.findMany({
       where: {
         notificarWhatsapp: true,
+        notificacoesAtivas: true,
         telefone: { not: null },
         ...(usuarioId
           ? { id: usuarioId }
@@ -261,7 +275,13 @@ const criar = async ({ usuarioId, origem, titulo, mensagem, link, locadorId }) =
 // "0 notificações" -- mais enganoso que mostrar as mais recentes e
 // pronto (não lida muito tempo? tem o alerta diário repetindo pra não
 // deixar esquecer, ver atualizarStatusVistoriasJob/lembrarVistoriasPendentesJob).
-const listarNaoLidas = async (usuarioId, locadorId, perfil) => {
+// `notificacoesAtivas === false` (ver Usuario.notificacoesAtivas): nem
+// consulta -- pausa geral, pedido do usuário em 18/12/2026. Continua
+// marcando normal quando ele abre/lê alguma (marcarComoLida), só não
+// aparece nada de NOVO enquanto estiver pausado.
+const listarNaoLidas = async (usuarioId, locadorId, perfil, notificacoesAtivas = true) => {
+
+  if (notificacoesAtivas === false) return [];
 
   return prisma.notificacao.findMany({
     where: {

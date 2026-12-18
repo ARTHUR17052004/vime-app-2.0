@@ -84,6 +84,7 @@ const authMiddleware = async (req, res, next) => {
       locadorId: usuarioAtual.locadorId || null,
       podeEscolherLocador,
       aprovadorFixoSolicitacao: Boolean(configuracao?.aprovadorSolicitacaoId && configuracao.aprovadorSolicitacaoId === usuarioAtual.id),
+      notificacoesAtivas: usuarioAtual.notificacoesAtivas,
     };
 
     if (podeEscolherLocador && locadorEscolhido) {

@@ -93,6 +93,7 @@ const enviarParaTodos = async (payload, locadorId = null, perfis = []) => {
   const subscricoes = await prisma.pushSubscription.findMany({
     where: {
       usuario: {
+        notificacoesAtivas: true,
         ...(locadorId
           ? { OR: [{ locadorId: null }, { locadorId }] }
           : { locadorId: null }),
