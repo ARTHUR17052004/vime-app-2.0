@@ -426,7 +426,7 @@ export default function DetalhesSolicitacaoPage() {
 
               <thead>
                 <tr className="text-left text-[var(--text-faint)] uppercase text-xs tracking-wide border-b border-[var(--border-token)]">
-                  <th className="py-2 pr-4">Produto / Descrição</th>
+                  <th className="py-2 pr-4">Produto</th>
                   <th className="py-2 pr-4">Qtde</th>
                   <th className="py-2 pr-4">Valor Unit. (R$)</th>
                   <th className="py-2 pr-4">Total (R$)</th>

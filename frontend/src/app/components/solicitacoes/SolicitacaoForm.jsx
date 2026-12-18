@@ -625,7 +625,7 @@ export default function SolicitacaoForm({
         </div>
 
         <div className="hidden sm:grid sm:grid-cols-[1fr_90px_130px_130px_32px] sm:gap-3 px-1 mb-2">
-          <span className="text-xs font-semibold text-[var(--text-faint)] uppercase tracking-wide">Produto / Descrição</span>
+          <span className="text-xs font-semibold text-[var(--text-faint)] uppercase tracking-wide">Produto</span>
           <span className="text-xs font-semibold text-[var(--text-faint)] uppercase tracking-wide">Qtde</span>
           <span className="text-xs font-semibold text-[var(--text-faint)] uppercase tracking-wide">Valor Unit. (R$)</span>
           <span className="text-xs font-semibold text-[var(--text-faint)] uppercase tracking-wide">Total (R$)</span>
@@ -656,7 +656,7 @@ export default function SolicitacaoForm({
 
               <div>
                 <label className="block text-xs font-semibold text-[var(--text-faint)] mb-1 sm:hidden">
-                  Produto / Descrição
+                  Produto
                 </label>
                 <Input
                   value={item.descricao}
