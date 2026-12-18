@@ -23,13 +23,23 @@ const kitnetAindaOcupada = async (kitnetId, { ignorarInquilinoId, ignorarContrat
   // próprio contrato do inquilino sendo excluído (ainda ATIVO nesse
   // instante, antes do delete em cascata acontecer) e achava que
   // "sobrou" outro contrato, deixando a kitnet presa como OCUPADA pra
-  // sempre depois de excluir o único inquilino dela.
+  // sempre depois de excluir o único inquilino dela. MAS só filtra por
+  // inquilinoId aqui quando NÃO veio um ignorarContratoId junto --
+  // quem já sabe qual contrato específico está excluindo
+  // (contratoService.remover/encerrar) não deve ignorar TODOS os
+  // contratos desse inquilino, senão um OUTRO contrato ativo de
+  // verdade do mesmo inquilino nessa kitnet (ex.: contrato corrigido e
+  // recriado, caso comum ao consertar um cadastro errado) é descartado
+  // por engano e a kitnet vira "vazia" com inquilino morando lá ainda.
+  // Bug relatado pelo usuário em 18/12/2026 (kitnet 02 VIME I: contrato
+  // antigo de uma inquilina foi excluído e a kitnet virou DISPONIVEL
+  // mesmo o contrato atual dela continuando ATIVO).
   const outroContrato = await prisma.contrato.findFirst({
     where: {
       kitnetId,
       status: { in: ["ATIVO", "PENDENTE"] },
       ...(ignorarContratoId ? { id: { not: ignorarContratoId } } : {}),
-      ...(ignorarInquilinoId ? { inquilinoId: { not: ignorarInquilinoId } } : {}),
+      ...(ignorarInquilinoId && !ignorarContratoId ? { inquilinoId: { not: ignorarInquilinoId } } : {}),
     },
   });
 
