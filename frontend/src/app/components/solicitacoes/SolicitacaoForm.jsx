@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Paperclip, X, Camera, Plus } from "lucide-react";
+import { Paperclip, X, Camera, Plus, Pencil } from "lucide-react";
 
 import Button from "../ui/Button";
 import Input from "../ui/Input";
 import Textarea from "../ui/Textarea";
 import SeletorBusca from "../ui/SeletorBusca";
 import CameraCapture, { cameraSuportada } from "../ui/CameraCapture";
+import SolicitacaoProdutoModal from "./SolicitacaoProdutoModal";
 
 import { CamposObrigatoriosService } from "../../../services/camposObrigatorios.service";
 import { UnidadeService } from "../../../services/unidades.service";
@@ -17,7 +18,7 @@ import { obterCamposFaltando, mensagemCamposFaltando } from "../../../utils/vali
 import { lerArquivoComoDataUrl } from "../../../utils/arquivoMidia";
 import { ordenarPorNumero } from "../../../utils/ordenarKitnets";
 
-const CAMPOS = ["titulo", "descricao", "prazo", "categoria", "fornecedor", "condicaoPagamento", "valor", "unidadeId", "kitnetId", "centroCustoId"];
+const CAMPOS = ["titulo", "descricao", "prazo", "categoria", "fornecedor", "condicaoPagamento", "valor", "unidadeId", "kitnetId"];
 
 const ROTULOS = {
   titulo: "Título",
@@ -29,19 +30,7 @@ const ROTULOS = {
   valor: "Valor",
   unidadeId: "Residencial",
   kitnetId: "Kitnet",
-  centroCustoId: "Centro de Custo",
 };
-
-// Uma linha vazia de produto pra começar o formulário (ou voltar a ter
-// pelo menos uma depois de remover todas). Objeto novo a cada chamada
-// -- nunca compartilhar a mesma referência entre linhas.
-function criarItemVazio() {
-  return { descricao: "", quantidade: "", valorUnitario: "" };
-}
-
-function itemTemConteudo(item) {
-  return item.descricao.trim() !== "" || item.quantidade !== "" || item.valorUnitario !== "";
-}
 
 function formatarMoeda(valor) {
   return (Number(valor) || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -138,18 +127,20 @@ export default function SolicitacaoForm({
     categoria: "",
     fornecedor: "",
     condicaoPagamento: "",
-    valorDesconto: "",
     unidadeId: "",
     kitnetId: "",
-    centroCustoId: "",
 
   });
 
   // Pedido do usuário em 18/12/2026: cadastrar vários produtos numa só
-  // solicitação (descrição, quantidade, valor unitário), somando tudo
-  // automático -- ver `valorProdutos`/`valorTotal` abaixo e
-  // solicitacaoService.js (campo `itens`, JSON).
-  const [itens, setItens] = useState([criarItemVazio()]);
+  // solicitação, cada um com seu próprio desconto e centro de custo
+  // (cadastrados num popup à parte -- ver SolicitacaoProdutoModal.jsx),
+  // somando tudo automático no `valor` final da solicitação (ver
+  // `salvar` abaixo e solicitacaoService.js, campo `itens`, JSON).
+  const [itens, setItens] = useState([]);
+
+  const [produtoModalAberto, setProdutoModalAberto] = useState(false);
+  const [indiceEditando, setIndiceEditando] = useState(null);
 
   const [anexo, setAnexo] = useState(null);
 
@@ -182,8 +173,6 @@ export default function SolicitacaoForm({
 
         condicaoPagamento: solicitacaoEditando.condicaoPagamento || "",
 
-        valorDesconto: solicitacaoEditando.valorDesconto ?? "",
-
         // null = "Geral" (sem residência/kitnet específica) -- mesmo
         // padrão de VistoriaForm, senão os selects ficam sem nada
         // marcado ao editar uma solicitação assim.
@@ -191,24 +180,40 @@ export default function SolicitacaoForm({
 
         kitnetId: solicitacaoEditando.kitnetId || GERAL,
 
-        centroCustoId: solicitacaoEditando.centroCustoId || "",
-
       });
 
-      // Solicitação antiga (de antes de existir "Produtos") só tinha um
-      // valor único, sem item nenhum -- vira um item só com quantidade 1
-      // pra não perder esse valor ao editar e salvar de novo.
+      // Solicitação antiga (de antes de existir "Produtos", ou de
+      // antes de cada produto ter seu próprio desconto/centro de
+      // custo) só tinha um valor único (e talvez um centro de custo lá
+      // em cima) -- vira um item só, pra não perder esse valor ao
+      // editar e salvar de novo.
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setItens(
         Array.isArray(solicitacaoEditando.itens) && solicitacaoEditando.itens.length > 0
           ? solicitacaoEditando.itens.map((item) => ({
-              descricao: item.descricao || "",
-              quantidade: item.quantidade ?? "",
-              valorUnitario: item.valorUnitario ?? "",
+              produto: item.produto || item.descricao || "Item",
+              descricao: item.produto ? (item.descricao || "") : "",
+              quantidade: item.quantidade ?? 0,
+              valorUnitario: item.valorUnitario ?? 0,
+              valorProdutos: item.valorProdutos ?? (item.quantidade ?? 0) * (item.valorUnitario ?? 0),
+              valorDesconto: item.valorDesconto ?? 0,
+              valorTotal: item.valorTotal ?? 0,
+              centroCustoId: item.centroCustoId || null,
+              centroCustoNome: item.centroCustoNome || null,
             }))
           : solicitacaoEditando.valor != null
-          ? [{ descricao: "", quantidade: 1, valorUnitario: solicitacaoEditando.valor }]
-          : [criarItemVazio()]
+          ? [{
+              produto: "Item",
+              descricao: "",
+              quantidade: 1,
+              valorUnitario: solicitacaoEditando.valor,
+              valorProdutos: solicitacaoEditando.valor,
+              valorDesconto: 0,
+              valorTotal: solicitacaoEditando.valor,
+              centroCustoId: solicitacaoEditando.centroCustoId || null,
+              centroCustoNome: null,
+            }]
+          : []
       );
 
       return;
@@ -233,17 +238,13 @@ export default function SolicitacaoForm({
 
       condicaoPagamento: "",
 
-      valorDesconto: "",
-
       unidadeId: "",
 
       kitnetId: "",
 
-      centroCustoId: "",
-
     });
 
-    setItens([criarItemVazio()]);
+    setItens([]);
 
     setAnexo(null);
 
@@ -275,25 +276,32 @@ export default function SolicitacaoForm({
     kitnets.filter((kitnet) => kitnet.unidadeId === form.unidadeId)
   );
 
-  function alterarItem(index, campo, valor) {
+  function abrirNovoProduto() {
     setErro("");
-    setItens((prev) => prev.map((item, i) => (i === index ? { ...item, [campo]: valor } : item)));
+    setIndiceEditando(null);
+    setProdutoModalAberto(true);
   }
 
-  function adicionarItem() {
-    setItens((prev) => [...prev, criarItemVazio()]);
+  function abrirEditarProduto(index) {
+    setErro("");
+    setIndiceEditando(index);
+    setProdutoModalAberto(true);
+  }
+
+  function salvarProduto(item) {
+    setItens((prev) =>
+      indiceEditando === null
+        ? [...prev, item]
+        : prev.map((atual, i) => (i === indiceEditando ? item : atual))
+    );
   }
 
   function removerItem(index) {
-    setItens((prev) => (prev.length === 1 ? prev : prev.filter((_, i) => i !== index)));
+    setErro("");
+    setItens((prev) => prev.filter((_, i) => i !== index));
   }
 
-  const valorProdutos = itens.reduce(
-    (soma, item) => soma + (Number(item.quantidade) || 0) * (Number(item.valorUnitario) || 0),
-    0
-  );
-
-  const valorTotal = valorProdutos - (Number(form.valorDesconto) || 0);
+  const valorTotalGeral = itens.reduce((soma, item) => soma + (Number(item.valorTotal) || 0), 0);
 
   async function selecionarArquivo(e) {
 
@@ -352,20 +360,7 @@ export default function SolicitacaoForm({
 
     e.preventDefault();
 
-    const itensPreenchidos = itens.filter(itemTemConteudo);
-
-    const itensLimpos = itensPreenchidos.map((item) => {
-      const quantidade = Number(item.quantidade) || 0;
-      const valorUnitario = Number(item.valorUnitario) || 0;
-      return {
-        descricao: item.descricao.trim(),
-        quantidade,
-        valorUnitario,
-        valorTotal: quantidade * valorUnitario,
-      };
-    });
-
-    const valor = itensLimpos.length > 0 ? valorTotal : null;
+    const valor = itens.length > 0 ? valorTotalGeral : null;
 
     const faltando = obterCamposFaltando(CAMPOS, { ...form, valor }, obrigatorios, ROTULOS);
 
@@ -379,13 +374,11 @@ export default function SolicitacaoForm({
     onSave({
       ...form,
       valor,
-      valorDesconto: form.valorDesconto === "" ? null : Number(form.valorDesconto),
       fornecedor: form.fornecedor.trim() ? form.fornecedor.trim() : null,
       condicaoPagamento: form.condicaoPagamento.trim() ? form.condicaoPagamento.trim() : null,
-      itens: itensLimpos.length > 0 ? itensLimpos : null,
+      itens: itens.length > 0 ? itens : null,
       unidadeId: form.unidadeId === GERAL ? null : (form.unidadeId || null),
       kitnetId: form.kitnetId === GERAL ? null : (form.kitnetId || null),
-      centroCustoId: form.centroCustoId || null,
       anexo,
     });
 
@@ -606,7 +599,7 @@ export default function SolicitacaoForm({
 
           <button
             type="button"
-            onClick={adicionarItem}
+            onClick={abrirNovoProduto}
             className="
               flex
               items-center
@@ -624,188 +617,105 @@ export default function SolicitacaoForm({
 
         </div>
 
-        <div className="hidden sm:grid sm:grid-cols-[1fr_90px_130px_130px_32px] sm:gap-3 px-1 mb-2">
-          <span className="text-xs font-semibold text-[var(--text-faint)] uppercase tracking-wide">Produto</span>
-          <span className="text-xs font-semibold text-[var(--text-faint)] uppercase tracking-wide">Qtde</span>
-          <span className="text-xs font-semibold text-[var(--text-faint)] uppercase tracking-wide">Valor Unit. (R$)</span>
-          <span className="text-xs font-semibold text-[var(--text-faint)] uppercase tracking-wide">Total (R$)</span>
-          <span />
-        </div>
+        {itens.length === 0 ? (
 
-        <div className="space-y-3">
+          <div className="rounded-xl border border-dashed border-[var(--border-token)] bg-[var(--surface-2)] px-4 py-6 text-center text-sm text-[var(--text-faint)]">
+            Nenhum produto adicionado ainda.
+          </div>
 
-          {itens.map((item, index) => (
+        ) : (
 
-            <div
-              key={index}
-              className="
-                rounded-xl
-                border
-                border-[var(--border-token)]
-                bg-[var(--surface-2)]
-                p-4
-                space-y-3
-                sm:space-y-0
-                sm:grid
-                sm:grid-cols-[1fr_90px_130px_130px_32px]
-                sm:gap-3
-                sm:items-center
-                sm:p-3
-              "
-            >
+          <div className="space-y-3">
 
-              <div>
-                <label className="block text-xs font-semibold text-[var(--text-faint)] mb-1 sm:hidden">
-                  Produto
-                </label>
-                <Input
-                  value={item.descricao}
-                  onChange={(e) => alterarItem(index, "descricao", e.target.value)}
-                  placeholder="O que é"
-                  className={input}
-                />
-              </div>
+            {itens.map((item, index) => (
 
-              <div>
-                <label className="block text-xs font-semibold text-[var(--text-faint)] mb-1 sm:hidden">
-                  Qtde
-                </label>
-                <Input
-                  type="number"
-                  step="1"
-                  min="0"
-                  value={item.quantidade}
-                  onChange={(e) => alterarItem(index, "quantidade", e.target.value)}
-                  placeholder="Qtde"
-                  className={input}
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-[var(--text-faint)] mb-1 sm:hidden">
-                  Valor Unit. (R$)
-                </label>
-                <Input
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  value={item.valorUnitario}
-                  onChange={(e) => alterarItem(index, "valorUnitario", e.target.value)}
-                  placeholder="0,00"
-                  className={input}
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-[var(--text-faint)] mb-1 sm:hidden">
-                  Total (R$)
-                </label>
-                <Input
-                  readOnly
-                  value={formatarMoeda((Number(item.quantidade) || 0) * (Number(item.valorUnitario) || 0))}
-                  className={`${input} bg-[var(--surface-3)]`}
-                />
-              </div>
-
-              <button
-                type="button"
-                onClick={() => removerItem(index)}
-                disabled={itens.length === 1}
-                title="Remover produto"
+              <div
+                key={index}
                 className="
+                  rounded-xl
+                  border
+                  border-[var(--border-token)]
+                  bg-[var(--surface-2)]
+                  p-4
                   flex
-                  items-center
-                  justify-center
-                  self-center
-                  text-[var(--text-subtle)]
-                  hover:text-red-400
-                  disabled:opacity-30
-                  disabled:hover:text-[var(--text-subtle)]
-                  transition
+                  items-start
+                  justify-between
+                  gap-4
                 "
               >
-                <X size={18} />
-              </button>
 
+                <div className="min-w-0">
+
+                  <p className="font-semibold text-[var(--text)] truncate">
+                    {item.produto}
+                  </p>
+
+                  {item.descricao && (
+                    <p className="text-xs text-[var(--text-faint)] mt-0.5 line-clamp-2">
+                      {item.descricao}
+                    </p>
+                  )}
+
+                  <p className="text-xs text-[var(--text-subtle)] mt-1">
+                    {item.quantidade} × R$ {formatarMoeda(item.valorUnitario)}
+                    {Number(item.valorDesconto) > 0 && ` · Desconto R$ ${formatarMoeda(item.valorDesconto)}`}
+                    {item.centroCustoNome && ` · ${item.centroCustoNome}`}
+                  </p>
+
+                </div>
+
+                <div className="flex items-center gap-3 shrink-0">
+
+                  <span className="font-semibold text-emerald-400">
+                    R$ {formatarMoeda(item.valorTotal)}
+                  </span>
+
+                  <button
+                    type="button"
+                    onClick={() => abrirEditarProduto(index)}
+                    title="Editar produto"
+                    className="text-[var(--text-subtle)] hover:text-emerald-400 transition"
+                  >
+                    <Pencil size={16} />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => removerItem(index)}
+                    title="Remover produto"
+                    className="text-[var(--text-subtle)] hover:text-red-400 transition"
+                  >
+                    <X size={18} />
+                  </button>
+
+                </div>
+
+              </div>
+
+            ))}
+
+            <div className="flex justify-end pt-1">
+              <p className="text-sm text-[var(--text-muted)]">
+                Valor Total da Solicitação:{" "}
+                <span className="font-semibold text-emerald-400">
+                  R$ {formatarMoeda(valorTotalGeral)}
+                </span>
+              </p>
             </div>
 
-          ))}
+          </div>
 
-        </div>
-
-      </div>
-
-      <div className="grid sm:grid-cols-3 gap-6">
-
-        <div>
-
-          <label className="block text-sm font-semibold text-[var(--text-muted)] mb-2">
-            Valor Produtos (R$)
-          </label>
-
-          <Input
-            readOnly
-            value={formatarMoeda(valorProdutos)}
-            className={`${input} bg-[var(--surface-3)]`}
-          />
-
-        </div>
-
-        <div>
-
-          <label className="block text-sm font-semibold text-[var(--text-muted)] mb-2">
-            Valor Desconto (R$)
-          </label>
-
-          <Input
-            type="number"
-            step="0.01"
-            min="0"
-            name="valorDesconto"
-            value={form.valorDesconto}
-            onChange={alterarCampo}
-            placeholder="0,00"
-            className={input}
-          />
-
-        </div>
-
-        <div>
-
-          <label className="block text-sm font-semibold text-[var(--text-muted)] mb-2">
-            Valor Total (R$)
-          </label>
-
-          <Input
-            readOnly
-            value={formatarMoeda(valorTotal)}
-            className={`${input} bg-[var(--surface-3)] font-semibold text-emerald-400`}
-          />
-
-        </div>
+        )}
 
       </div>
 
-      <div>
-
-        <label className="block text-sm font-semibold text-[var(--text-muted)] mb-2">
-          Centro de Custo{obrigatorios.has("centroCustoId") && <span className="text-red-400"> *</span>}
-        </label>
-
-        <select
-          name="centroCustoId"
-          value={form.centroCustoId}
-          onChange={alterarCampo}
-          className={input}
-          required={obrigatorios.has("centroCustoId")}
-        >
-          <option value="">Selecione (opcional)</option>
-          {centrosCusto.map((c) => (
-            <option key={c.id} value={c.id}>{c.nome}</option>
-          ))}
-        </select>
-
-      </div>
+      <SolicitacaoProdutoModal
+        open={produtoModalAberto}
+        onClose={() => setProdutoModalAberto(false)}
+        onSalvar={salvarProduto}
+        itemEditando={indiceEditando === null ? null : itens[indiceEditando]}
+        centrosCusto={centrosCusto}
+      />
 
       <div>
 

@@ -117,7 +117,6 @@ const MODULOS = [
       { campo: "fornecedor", label: "Fornecedor" },
       { campo: "condicaoPagamento", label: "Condição de Pagamento" },
       { campo: "valor", label: "Valor" },
-      { campo: "centroCustoId", label: "Centro de Custo" },
     ],
   },
   {

@@ -429,17 +429,26 @@ export default function DetalhesSolicitacaoPage() {
                   <th className="py-2 pr-4">Produto</th>
                   <th className="py-2 pr-4">Qtde</th>
                   <th className="py-2 pr-4">Valor Unit. (R$)</th>
+                  <th className="py-2 pr-4">Desconto (R$)</th>
                   <th className="py-2 pr-4">Total (R$)</th>
+                  <th className="py-2 pr-4">Centro de Custo</th>
                 </tr>
               </thead>
 
               <tbody>
                 {solicitacao.itens.map((item, index) => (
                   <tr key={index} className="border-b border-[var(--border-token)] last:border-0">
-                    <td className="py-3 pr-4 text-[var(--text)]">{item.descricao || "-"}</td>
+                    <td className="py-3 pr-4 text-[var(--text)]">
+                      {item.produto || item.descricao || "-"}
+                      {item.produto && item.descricao && (
+                        <p className="text-xs text-[var(--text-faint)] mt-0.5">{item.descricao}</p>
+                      )}
+                    </td>
                     <td className="py-3 pr-4 text-[var(--text-muted)]">{item.quantidade}</td>
                     <td className="py-3 pr-4 text-[var(--text-muted)]">{Number(item.valorUnitario).toFixed(2)}</td>
+                    <td className="py-3 pr-4 text-[var(--text-muted)]">{Number(item.valorDesconto || 0).toFixed(2)}</td>
                     <td className="py-3 pr-4 text-[var(--text)] font-semibold">{Number(item.valorTotal).toFixed(2)}</td>
+                    <td className="py-3 pr-4 text-[var(--text-muted)]">{item.centroCustoNome || "-"}</td>
                   </tr>
                 ))}
               </tbody>
@@ -447,12 +456,6 @@ export default function DetalhesSolicitacaoPage() {
             </table>
 
           </div>
-
-          {solicitacao.valorDesconto != null && (
-            <p className="text-[var(--text-subtle)] text-sm mt-4">
-              Desconto aplicado: R$ {Number(solicitacao.valorDesconto).toFixed(2)}
-            </p>
-          )}
 
         </div>
 

@@ -128,11 +128,9 @@ function SolicitacoesPageConteudo() {
       fornecedor: dados.fornecedor || null,
       condicaoPagamento: dados.condicaoPagamento || null,
       itens: dados.itens || null,
-      valorDesconto: dados.valorDesconto,
       valor: dados.valor,
       unidadeId: dados.unidadeId,
       kitnetId: dados.kitnetId,
-      centroCustoId: dados.centroCustoId,
     };
 
     try {
