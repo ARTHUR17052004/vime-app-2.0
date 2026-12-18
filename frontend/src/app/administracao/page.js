@@ -426,6 +426,30 @@ export default function AdministracaoPage() {
 
                 <AdministracaoCard
 
+                  title="Centros de Custo"
+
+                  subtitle="Classificação contábil usada em Despesas e Solicitações"
+
+                >
+
+                  <Button
+
+                    className="w-full"
+
+                    onClick={() =>
+                      router.push("/administracao/centros-custo")
+                    }
+
+                  >
+
+                    Abrir Centros de Custo
+
+                  </Button>
+
+                </AdministracaoCard>
+
+                <AdministracaoCard
+
                   title="Relatórios"
 
                   subtitle="Escolha quais relatórios o sistema emite"

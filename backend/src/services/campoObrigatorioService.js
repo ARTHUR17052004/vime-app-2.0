@@ -70,6 +70,7 @@ const rotulosPadrao = {
   unidadeId: 'Residência',
   contaPagamentoId: 'Conta',
   kitnetId: 'Kitnet',
+  centroCustoId: 'Centro de Custo',
   inquilinoId: 'Inquilino',
   dataFim: 'Data Final do Contrato',
   tipoGarantia: 'Tipo de Garantia',

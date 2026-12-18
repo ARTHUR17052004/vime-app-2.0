@@ -113,12 +113,22 @@ function SolicitacoesPageConteudo() {
     dados
   ) {
 
+    // Categoria/Valor/Residencial/Kitnet/Centro de Custo ficaram de fora
+    // dessa lista desde que o formulário só tinha Número/Título/
+    // Descrição/Prazo/Observações -- nunca foi atualizada quando esses
+    // campos foram adicionados depois (10, 15 e 18/12/2026), então
+    // preencher qualquer um deles no formulário não tinha efeito nenhum
+    // (silenciosamente descartado aqui). Bug achado em 18/12/2026.
     const payload = {
       numero: dados.numero,
       titulo: dados.titulo,
       descricao: dados.descricao,
       prazo: dados.prazo || null,
-      observacoes: dados.observacoes,
+      categoria: dados.categoria || null,
+      valor: dados.valor,
+      unidadeId: dados.unidadeId,
+      kitnetId: dados.kitnetId,
+      centroCustoId: dados.centroCustoId,
     };
 
     try {

@@ -3,29 +3,42 @@
 import { useEffect, useState } from "react";
 
 import { UnidadeService } from "@/services/unidades.service";
+import { KitnetService } from "@/services/kitnets.service";
+import { CentroCustoService } from "@/services/centroCustos.service";
 import { CamposObrigatoriosService } from "@/services/camposObrigatorios.service";
 import { obterCamposFaltando, mensagemCamposFaltando } from "@/utils/validacaoObrigatorios";
+import { ordenarPorNumero } from "@/utils/ordenarKitnets";
 
 // Categoria/Descrição/Valor são colunas obrigatórias no banco -- não
 // tem como ficarem em branco independente do que for configurado.
 const SEMPRE_OBRIGATORIOS = new Set(["categoria", "descricao", "valor"]);
 
-const CAMPOS = ["categoria", "descricao", "valor", "unidadeId", "status", "dataPagamento"];
+const CAMPOS = ["categoria", "descricao", "valor", "unidadeId", "kitnetId", "centroCustoId", "status", "dataPagamento"];
 
 const ROTULOS = {
   categoria: "Categoria",
   descricao: "Descrição",
   valor: "Valor",
-  unidadeId: "Residência",
+  unidadeId: "Residencial",
+  kitnetId: "Kitnet",
+  centroCustoId: "Centro de Custo",
   status: "Status",
   dataPagamento: "Data de Pagamento",
 };
+
+// Sentinela só do front -- "Geral" quer dizer "nenhuma residência/kitnet
+// específica" (null no banco), mesmo padrão de VistoriaForm/SolicitacaoForm.
+// Escolher "Geral" em Residencial trava o campo Kitnet (pedido do
+// usuário em 18/12/2026).
+const GERAL = "GERAL";
 
 export default function DespesaForm({
   onSave,
   despesaEditando,
 }) {
   const [residencias, setResidencias] = useState([]);
+  const [kitnets, setKitnets] = useState([]);
+  const [centrosCusto, setCentrosCusto] = useState([]);
 
   const [obrigatorios, setObrigatorios] = useState(new Set());
   const [erro, setErro] = useState("");
@@ -44,15 +57,30 @@ export default function DespesaForm({
       dataPagamento: "",
 
       unidadeId: "",
+
+      kitnetId: "",
+
+      centroCustoId: "",
     });
 
   useEffect(() => {
     async function carregarResidencias() {
       try {
-        const resposta = await UnidadeService.listar();
+        const [unidadesRes, kitnetsRes, centrosCustoRes] = await Promise.all([
+          UnidadeService.listar(),
+          KitnetService.listar(),
+          CentroCustoService.listar(),
+        ]);
+
         setResidencias(
-          Array.isArray(resposta) ? resposta : resposta.data || []
+          Array.isArray(unidadesRes) ? unidadesRes : unidadesRes.data || []
         );
+        setKitnets(
+          Array.isArray(kitnetsRes) ? kitnetsRes : kitnetsRes.data || []
+        );
+
+        const centrosCustoLista = Array.isArray(centrosCustoRes) ? centrosCustoRes : centrosCustoRes.data || [];
+        setCentrosCusto(centrosCustoLista.filter((c) => c.ativo));
       } catch (err) {
         console.error("Erro ao carregar residências:", err);
       }
@@ -86,18 +114,43 @@ export default function DespesaForm({
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setFormData({
         unidadeId: "",
+        kitnetId: "",
+        centroCustoId: "",
         ...despesaEditando,
+        // null = "Geral" (sem residência/kitnet específica) -- mesmo
+        // padrão de VistoriaForm/SolicitacaoForm, senão os selects
+        // ficam sem nada marcado ao editar uma despesa assim.
+        unidadeId: despesaEditando.unidadeId || GERAL,
+        kitnetId: despesaEditando.kitnetId || GERAL,
       });
     }
   }, [despesaEditando]);
 
   const handleChange = (e) => {
+    const { name, value } = e.target;
+
+    // Trocar a Residencial limpa a Kitnet escolhida -- mesmo padrão do
+    // ContratoForm/VistoriaForm/SolicitacaoForm. "Geral" em Residencial
+    // já é "nenhuma kitnet específica" -- trava o campo Kitnet em Geral
+    // junto (pedido do usuário em 18/12/2026).
+    if (name === "unidadeId") {
+      setFormData((prev) => ({
+        ...prev,
+        unidadeId: value,
+        kitnetId: value === GERAL ? GERAL : "",
+      }));
+      return;
+    }
+
     setFormData({
       ...formData,
-      [e.target.name]:
-        e.target.value,
+      [name]: value,
     });
   };
+
+  const kitnetsDaResidencia = ordenarPorNumero(
+    kitnets.filter((kitnet) => kitnet.unidadeId === formData.unidadeId)
+  );
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -113,7 +166,12 @@ export default function DespesaForm({
 
     setErro("");
 
-    onSave(formData);
+    onSave({
+      ...formData,
+      unidadeId: formData.unidadeId === GERAL ? null : (formData.unidadeId || null),
+      kitnetId: formData.kitnetId === GERAL ? null : (formData.kitnetId || null),
+      centroCustoId: formData.centroCustoId || null,
+    });
   };
 
   const inputStyle =
@@ -202,7 +260,7 @@ export default function DespesaForm({
 
         <div>
           <label className="block text-xs text-[var(--text-faint)] mb-1.5">
-            Residência{obrigatorios.has("unidadeId") && <span className="text-red-400"> *</span>}
+            Residencial{obrigatorios.has("unidadeId") && <span className="text-red-400"> *</span>}
           </label>
           <select
             name="unidadeId"
@@ -212,10 +270,58 @@ export default function DespesaForm({
             className={inputStyle}
           >
             <option value="">Selecione (opcional)</option>
+            <option value={GERAL}>🏢 Geral -- todas as residências</option>
             {residencias.map((residencia) => (
               <option key={residencia.id} value={residencia.id}>
                 {residencia.nome}
               </option>
+            ))}
+          </select>
+        </div>
+
+        <div>
+          <label className="block text-xs text-[var(--text-faint)] mb-1.5">
+            Kitnet{obrigatorios.has("kitnetId") && <span className="text-red-400"> *</span>}
+          </label>
+          <select
+            name="kitnetId"
+            value={formData.kitnetId || ""}
+            onChange={handleChange}
+            required={obrigatorios.has("kitnetId")}
+            disabled={!formData.unidadeId || formData.unidadeId === GERAL}
+            className={inputStyle}
+          >
+            {formData.unidadeId === GERAL ? (
+              <option value={GERAL}>🏢 Geral -- todas as kitnets</option>
+            ) : (
+              <>
+                <option value="">
+                  {formData.unidadeId ? "Selecione (opcional)" : "Selecione uma residencial primeiro"}
+                </option>
+                {kitnetsDaResidencia.map((kitnet) => (
+                  <option key={kitnet.id} value={kitnet.id}>
+                    {kitnet.nome || `Kitnet ${kitnet.numero}`}
+                  </option>
+                ))}
+              </>
+            )}
+          </select>
+        </div>
+
+        <div>
+          <label className="block text-xs text-[var(--text-faint)] mb-1.5">
+            Centro de Custo{obrigatorios.has("centroCustoId") && <span className="text-red-400"> *</span>}
+          </label>
+          <select
+            name="centroCustoId"
+            value={formData.centroCustoId || ""}
+            onChange={handleChange}
+            required={obrigatorios.has("centroCustoId")}
+            className={inputStyle}
+          >
+            <option value="">Selecione (opcional)</option>
+            {centrosCusto.map((c) => (
+              <option key={c.id} value={c.id}>{c.nome}</option>
             ))}
           </select>
         </div>

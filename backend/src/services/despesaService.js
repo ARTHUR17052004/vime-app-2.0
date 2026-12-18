@@ -16,11 +16,15 @@ const CAMPOS_DESPESA = {
   dataPagamento: { rotulo: 'data de pagamento', tipo: 'data' },
   status: 'status',
   contaPagamentoId: 'conta',
+  kitnetId: 'kitnet',
+  centroCustoId: 'centro de custo',
 };
 
 const sanitizar = (dados) => {
 
   if (dados.contaPagamentoId !== undefined) dados.contaPagamentoId = dados.contaPagamentoId || null;
+  if (dados.kitnetId !== undefined) dados.kitnetId = dados.kitnetId || null;
+  if (dados.centroCustoId !== undefined) dados.centroCustoId = dados.centroCustoId || null;
 
   if (dados.vencimento !== undefined) dados.vencimento = paraDataOuNull(dados.vencimento);
   if (dados.dataPagamento !== undefined) dados.dataPagamento = paraDataOuNull(dados.dataPagamento);
@@ -37,6 +41,8 @@ const sanitizar = (dados) => {
   delete dados.createdAt;
   delete dados.updatedAt;
   delete dados.unidade;
+  delete dados.kitnet;
+  delete dados.centroCusto;
   delete dados.contaPagamento;
 
   return dados;
@@ -52,7 +58,9 @@ const listar = (usuario) => {
   return prisma.despesa.findMany({
     where: filtroDespesa(usuario),
     include: {
-      unidade: true
+      unidade: true,
+      kitnet: true,
+      centroCusto: true
     },
     orderBy: {
       createdAt: 'desc'
@@ -64,7 +72,9 @@ const buscarPorId = (id) => {
   return prisma.despesa.findUnique({
     where: { id },
     include: {
-      unidade: true
+      unidade: true,
+      kitnet: true,
+      centroCusto: true
     }
   });
 };

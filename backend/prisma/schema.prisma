@@ -99,6 +99,7 @@ model Kitnet {
   vistorias           Vistoria[]
   feedbacks           FeedbackInquilino[]
   solicitacoes        Solicitacao[]
+  despesas            Despesa[]
 
   // Rede de Energia (disjuntor Tuya por kitnet) -- pedido do usuário em
   // 02/12/2026. Null = ainda sem disjuntor físico conectado nessa
@@ -811,6 +812,18 @@ model Despesa {
   status           String          @default("PENDENTE")
   fixado           Boolean         @default(false)
   unidadeId        String?
+  // Pra qual kitnet essa despesa é, dentro da residência escolhida --
+  // opcional (uma despesa pode ser da residência inteira, sem mexer em
+  // nenhuma kitnet específica, mesmo padrão de Solicitacao.kitnetId e
+  // da Vistoria "Geral"). Pedido do usuário em 18/12/2026, junto com
+  // a opção "Geral" (nem residência nem kitnet -- despesa do sistema
+  // inteiro).
+  kitnetId         String?
+  // Classificação contábil livre (ex.: "Manutenção Predial", "Obras"),
+  // cadastrada em Administração > Centro de Custos -- itens meramente
+  // ilustrativos pra contabilidade, nunca ligados a banco/gateway
+  // nenhum. Pedido do usuário em 18/12/2026.
+  centroCustoId    String?
   // De qual conta (ContaPagamento) saiu essa despesa -- escolhida na
   // hora de cadastrar, igual a Receita, mas aqui sempre manual: não
   // tem gateway/boleto que resolva sozinho, porque despesa nunca é
@@ -819,7 +832,29 @@ model Despesa {
   createdAt        DateTime        @default(now())
   updatedAt        DateTime        @updatedAt
   unidade          Unidade?        @relation(fields: [unidadeId], references: [id], onDelete: SetNull)
+  kitnet           Kitnet?         @relation(fields: [kitnetId], references: [id], onDelete: SetNull)
+  centroCusto      CentroCusto?    @relation(fields: [centroCustoId], references: [id], onDelete: SetNull)
   contaPagamento   ContaPagamento? @relation(fields: [contaPagamentoId], references: [id], onDelete: SetNull)
+
+  @@index([kitnetId])
+  @@index([centroCustoId])
+}
+
+// Classificação contábil livre, reaproveitada por Despesa e Solicitacao
+// (ex.: "Manutenção Predial", "Obras", "Administrativo") -- cadastro
+// simples em Administração > Centro de Custos, pra separar gasto por
+// área sem depender de categoria/residência. Puramente ilustrativo pra
+// contabilidade (nunca integra com banco/gateway nenhum -- mesma regra
+// de Despesa). Pedido do usuário em 18/12/2026.
+model CentroCusto {
+  id        String   @id @default(uuid())
+  nome      String
+  ativo     Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  despesas     Despesa[]
+  solicitacoes Solicitacao[]
 }
 
 model Solicitacao {
@@ -887,6 +922,12 @@ model Solicitacao {
   kitnetId String?
   kitnet   Kitnet? @relation(fields: [kitnetId], references: [id], onDelete: Cascade)
 
+  // Classificação contábil livre (ver CentroCusto) -- SetNull (não
+  // Cascade como unidade/kitnet acima) porque excluir um centro de
+  // custo não deve apagar a solicitação, só o vínculo.
+  centroCustoId String?
+  centroCusto   CentroCusto? @relation(fields: [centroCustoId], references: [id], onDelete: SetNull)
+
   mensagens SolicitacaoMensagem[]
 
   createdAt DateTime @default(now())
@@ -900,6 +941,7 @@ model Solicitacao {
   @@index([aprovacaoStatus])
   @@index([unidadeId])
   @@index([kitnetId])
+  @@index([centroCustoId])
 }
 
 model SolicitacaoMensagem {

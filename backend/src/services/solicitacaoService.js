@@ -167,12 +167,13 @@ const CAMPOS_SOLICITACAO = {
   prazo: { rotulo: 'prazo', tipo: 'data' },
   categoria: 'categoria',
   valor: 'valor',
+  centroCustoId: 'centro de custo',
 };
 
 const listar = (usuario) => {
   return prisma.solicitacao.findMany({
     where: filtroSolicitacao(usuario),
-    include: { unidade: true, kitnet: true },
+    include: { unidade: true, kitnet: true, centroCusto: true },
     orderBy: {
       createdAt: 'desc'
     }
@@ -182,7 +183,7 @@ const listar = (usuario) => {
 const buscarPorId = (id) => {
   return prisma.solicitacao.findUnique({
     where: { id },
-    include: { unidade: true, kitnet: true },
+    include: { unidade: true, kitnet: true, centroCusto: true },
   });
 };
 

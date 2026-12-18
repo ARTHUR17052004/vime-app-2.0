@@ -255,6 +255,14 @@ const CATALOGO = [
     chave: "feriados",
     acoes: ["visualizar", "editar"],
   },
+  {
+    // Classificação contábil usada em Despesas e Solicitações -- não é
+    // por locador, vale pro sistema inteiro (pedido do usuário em
+    // 18/12/2026).
+    modulo: "Centros de Custo",
+    chave: "centrosCusto",
+    acoes: ["visualizar", "editar"],
+  },
 ];
 
 const ROTULOS_ACAO = {

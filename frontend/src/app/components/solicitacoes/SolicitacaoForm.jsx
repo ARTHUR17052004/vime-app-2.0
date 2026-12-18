@@ -12,22 +12,30 @@ import CameraCapture, { cameraSuportada } from "../ui/CameraCapture";
 import { CamposObrigatoriosService } from "../../../services/camposObrigatorios.service";
 import { UnidadeService } from "../../../services/unidades.service";
 import { KitnetService } from "../../../services/kitnets.service";
+import { CentroCustoService } from "../../../services/centroCustos.service";
 import { obterCamposFaltando, mensagemCamposFaltando } from "../../../utils/validacaoObrigatorios";
 import { lerArquivoComoDataUrl } from "../../../utils/arquivoMidia";
 import { ordenarPorNumero } from "../../../utils/ordenarKitnets";
 
-const CAMPOS = ["titulo", "descricao", "prazo", "observacoes", "categoria", "valor", "unidadeId", "kitnetId"];
+const CAMPOS = ["titulo", "descricao", "prazo", "categoria", "valor", "unidadeId", "kitnetId", "centroCustoId"];
 
 const ROTULOS = {
   titulo: "Título",
   descricao: "Descrição",
   prazo: "Prazo",
-  observacoes: "Observações",
   categoria: "Categoria",
   valor: "Valor",
-  unidadeId: "Residência",
+  unidadeId: "Residencial",
   kitnetId: "Kitnet",
+  centroCustoId: "Centro de Custo",
 };
+
+// Sentinela só do front -- "Geral" quer dizer "nenhuma residência/kitnet
+// específica" (null no banco), mesmo padrão de VistoriaForm.jsx. Pedido
+// do usuário em 18/12/2026: escolher "Geral" em Residencial trava o
+// campo Kitnet (não faz sentido escolher uma kitnet de uma solicitação
+// que não é de nenhuma residência específica).
+const GERAL = "GERAL";
 
 // Pedido do usuário em 10/12/2026: categorizar a compra/solicitação pra
 // dar pra ver gastos por categoria no Relatório (ver
@@ -72,6 +80,7 @@ export default function SolicitacaoForm({
 
   const [unidades, setUnidades] = useState([]);
   const [kitnets, setKitnets] = useState([]);
+  const [centrosCusto, setCentrosCusto] = useState([]);
 
   useEffect(() => {
 
@@ -79,13 +88,17 @@ export default function SolicitacaoForm({
 
       try {
 
-        const [unidadesRes, kitnetsRes] = await Promise.all([
+        const [unidadesRes, kitnetsRes, centrosCustoRes] = await Promise.all([
           UnidadeService.listar(),
           KitnetService.listar(),
+          CentroCustoService.listar(),
         ]);
 
         setUnidades(Array.isArray(unidadesRes) ? unidadesRes : unidadesRes.data || []);
         setKitnets(Array.isArray(kitnetsRes) ? kitnetsRes : kitnetsRes.data || []);
+
+        const centrosCustoLista = Array.isArray(centrosCustoRes) ? centrosCustoRes : centrosCustoRes.data || [];
+        setCentrosCusto(centrosCustoLista.filter((c) => c.ativo));
 
       } catch (err) {
 
@@ -105,11 +118,11 @@ export default function SolicitacaoForm({
     titulo: "",
     descricao: "",
     prazo: "",
-    observacoes: "",
     categoria: "",
     valor: "",
     unidadeId: "",
     kitnetId: "",
+    centroCustoId: "",
 
   });
 
@@ -123,6 +136,7 @@ export default function SolicitacaoForm({
 
     if (solicitacaoEditando) {
 
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setForm({
 
         numero: solicitacaoEditando.numero || "",
@@ -137,15 +151,18 @@ export default function SolicitacaoForm({
               .split("T")[0]
           : "",
 
-        observacoes: solicitacaoEditando.observacoes || "",
-
         categoria: solicitacaoEditando.categoria || "",
 
         valor: solicitacaoEditando.valor ?? "",
 
-        unidadeId: solicitacaoEditando.unidadeId || "",
+        // null = "Geral" (sem residência/kitnet específica) -- mesmo
+        // padrão de VistoriaForm, senão os selects ficam sem nada
+        // marcado ao editar uma solicitação assim.
+        unidadeId: solicitacaoEditando.unidadeId || GERAL,
 
-        kitnetId: solicitacaoEditando.kitnetId || "",
+        kitnetId: solicitacaoEditando.kitnetId || GERAL,
+
+        centroCustoId: solicitacaoEditando.centroCustoId || "",
 
       });
 
@@ -163,8 +180,6 @@ export default function SolicitacaoForm({
 
       prazo: "",
 
-      observacoes: "",
-
       categoria: "",
 
       valor: "",
@@ -172,6 +187,8 @@ export default function SolicitacaoForm({
       unidadeId: "",
 
       kitnetId: "",
+
+      centroCustoId: "",
 
     });
 
@@ -187,12 +204,18 @@ export default function SolicitacaoForm({
     }));
   }
 
-  // Trocar a Residência limpa a Kitnet escolhida -- mesmo padrão do
+  // Trocar a Residencial limpa a Kitnet escolhida -- mesmo padrão do
   // ContratoForm/VistoriaForm, pra nunca deixar uma Kitnet de outra
-  // Residência selecionada por engano.
+  // Residencial selecionada por engano. "Geral" em Residencial já é
+  // "nenhuma kitnet específica" -- trava o campo Kitnet em Geral junto
+  // (pedido do usuário em 18/12/2026).
   function alterarUnidade(unidadeId) {
     setErro("");
-    setForm((prev) => ({ ...prev, unidadeId, kitnetId: "" }));
+    setForm((prev) => ({
+      ...prev,
+      unidadeId,
+      kitnetId: unidadeId === GERAL ? GERAL : "",
+    }));
   }
 
   const kitnetsDaUnidade = ordenarPorNumero(
@@ -268,8 +291,9 @@ export default function SolicitacaoForm({
     onSave({
       ...form,
       valor: form.valor === "" ? null : Number(form.valor),
-      unidadeId: form.unidadeId || null,
-      kitnetId: form.kitnetId || null,
+      unidadeId: form.unidadeId === GERAL ? null : (form.unidadeId || null),
+      kitnetId: form.kitnetId === GERAL ? null : (form.kitnetId || null),
+      centroCustoId: form.centroCustoId || null,
       anexo,
     });
 
@@ -356,14 +380,17 @@ export default function SolicitacaoForm({
         <div>
 
           <label className="block text-sm font-semibold text-[var(--text-muted)] mb-2">
-            Residência{obrigatorios.has("unidadeId") && <span className="text-red-400"> *</span>}
+            Residencial{obrigatorios.has("unidadeId") && <span className="text-red-400"> *</span>}
           </label>
 
           <SeletorBusca
-            opcoes={unidades.map((u) => ({ value: u.id, label: u.nome }))}
+            opcoes={[
+              { value: GERAL, label: "🏢 Geral -- todas as residências" },
+              ...unidades.map((u) => ({ value: u.id, label: u.nome })),
+            ]}
             value={form.unidadeId}
             onChange={alterarUnidade}
-            placeholder="Busque a residência (VIME)"
+            placeholder="Busque a residencial (VIME)"
             className={input}
             required={obrigatorios.has("unidadeId")}
           />
@@ -377,12 +404,22 @@ export default function SolicitacaoForm({
           </label>
 
           <SeletorBusca
-            opcoes={kitnetsDaUnidade.map((k) => ({ value: k.id, label: k.nome || `Kitnet ${k.numero}` }))}
+            opcoes={
+              form.unidadeId === GERAL
+                ? [{ value: GERAL, label: "🏢 Geral -- todas as kitnets" }]
+                : kitnetsDaUnidade.map((k) => ({ value: k.id, label: k.nome || `Kitnet ${k.numero}` }))
+            }
             value={form.kitnetId}
             onChange={(value) => { setErro(""); setForm((prev) => ({ ...prev, kitnetId: value })); }}
-            placeholder={form.unidadeId ? "Busque a kitnet" : "Selecione uma residência primeiro"}
+            placeholder={
+              form.unidadeId === GERAL
+                ? "Geral"
+                : form.unidadeId
+                ? "Busque a kitnet"
+                : "Selecione uma residencial primeiro"
+            }
             className={input}
-            disabled={!form.unidadeId}
+            disabled={!form.unidadeId || form.unidadeId === GERAL}
             required={obrigatorios.has("kitnetId")}
           />
 
@@ -455,21 +492,21 @@ export default function SolicitacaoForm({
       <div>
 
         <label className="block text-sm font-semibold text-[var(--text-muted)] mb-2">
-          Observações
+          Centro de Custo{obrigatorios.has("centroCustoId") && <span className="text-red-400"> *</span>}
         </label>
 
-        <Textarea
-          rows={4}
-          name="observacoes"
-          value={form.observacoes}
+        <select
+          name="centroCustoId"
+          value={form.centroCustoId}
           onChange={alterarCampo}
-          placeholder="Informações adicionais (opcional)..."
-          className={`
-            ${input}
-            min-h-[120px]
-            resize-none
-          `}
-        />
+          className={input}
+          required={obrigatorios.has("centroCustoId")}
+        >
+          <option value="">Selecione (opcional)</option>
+          {centrosCusto.map((c) => (
+            <option key={c.id} value={c.id}>{c.nome}</option>
+          ))}
+        </select>
 
       </div>
 
