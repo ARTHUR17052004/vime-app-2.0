@@ -19,6 +19,7 @@ import {
   DollarSign,
   Plus,
   FileSignature,
+  RotateCcw,
 } from "lucide-react";
 
 import ActionMenu from "../../ui/ActionMenu";
@@ -75,6 +76,7 @@ export default function ContratosMobile({
   onBaixarPdf,
   onEnviarClicksign,
   onEncerrar,
+  onReativar,
   onAjustarVencimento,
   onGerarAditivo,
   search,
@@ -317,6 +319,7 @@ export default function ContratosMobile({
                 onBaixarPdf={onBaixarPdf}
                 onEnviarClicksign={onEnviarClicksign}
                 onEncerrar={onEncerrar}
+                onReativar={onReativar}
                 onAjustarVencimento={onAjustarVencimento}
                 onGerarAditivo={onGerarAditivo}
                 onAbrir={() => router.push(`/contratos/${contrato.id}`)}
@@ -454,6 +457,7 @@ function ContratoCard({
   onBaixarPdf,
   onEnviarClicksign,
   onEncerrar,
+  onReativar,
   onAjustarVencimento,
   onGerarAditivo,
   onAbrir,
@@ -599,6 +603,16 @@ function ContratoCard({
             label="Encerrar Contrato"
             cor="text-orange-400 hover:bg-orange-500/10"
             onClick={() => onEncerrar?.(contrato.id)}
+            onCloseMenu={() => setOpen(false)}
+          />
+        )}
+
+        {podeEditar && contrato.status === "ENCERRADO" && (
+          <MenuItem
+            icon={<RotateCcw size={17} />}
+            label="Reativar Contrato"
+            cor="text-emerald-400 hover:bg-emerald-500/10"
+            onClick={() => onReativar?.(contrato)}
             onCloseMenu={() => setOpen(false)}
           />
         )}

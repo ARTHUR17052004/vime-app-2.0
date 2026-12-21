@@ -6,7 +6,7 @@ const contratoController = require('../controllers/contratoController');
 
 const authMiddleware = require('../middlewares/authMiddleware');
 const permissaoMiddleware = require('../middlewares/permissaoMiddleware');
-const { temPermissao, exigirConfirmacaoTerminoAntecipado, exigirConfirmacaoEdicaoVencimentoContrato, exigirConfirmacaoAditivo } = permissaoMiddleware;
+const { temPermissao, exigirConfirmacaoTerminoAntecipado, exigirConfirmacaoEdicaoVencimentoContrato, exigirConfirmacaoAditivo, exigirConfirmacaoReativarContrato } = permissaoMiddleware;
 const prisma = require('../config/prisma');
 
 router.use(authMiddleware);
@@ -98,6 +98,16 @@ router.patch(
   podeContrato('editar'),
   exigirConfirmacaoTerminoAntecipado(obterContratoDoContrato, { permitirFimNormal: true }),
   contratoController.encerrar
+);
+
+// Reverso do encerrar -- reocupa kitnet, reativa inquilino e restaura
+// status/dataFim de antes (ver contratoService.reativar). Pedido do
+// usuário em 21/12/2026.
+router.patch(
+  '/:id/reativar',
+  podeContrato('editar'),
+  exigirConfirmacaoReativarContrato,
+  contratoController.reativar
 );
 
 // Caminho dedicado só pro Dia de Vencimento (ver contratoController.

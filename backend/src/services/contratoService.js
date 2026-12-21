@@ -516,17 +516,58 @@ const atualizar = async (id, dados, autor) => {
   const ignorarObrigatorios = dados.ignorarObrigatorios || [];
   delete dados.ignorarObrigatorios;
 
-  if (dados.dataInicio !== undefined) {
-    if (!dados.dataInicio) {
-      throw new Error('Data de início do contrato é obrigatória.');
-    }
-    dados.dataInicio = new Date(dados.dataInicio);
-  }
-  if (dados.dataFim !== undefined) dados.dataFim = paraDataOuNull(dados.dataFim);
-
   const anterior = await prisma.contrato.findUnique({
     where: { id }
   });
+
+  // Trava pedida pelo usuário em 21/12/2026: usuários vinham errando o
+  // processo mexendo em início/fim do contrato na tela de Editar. Só o
+  // ADMINISTRADOR pode mudar a Data de Início DE VERDADE; a Data de Fim
+  // NUNCA é aceita vinda do formulário -- é sempre recalculada como
+  // início + 4 meses (mesmo padrão do valor padrão em `criar()` acima),
+  // e só muda de verdade quando o início muda. Compara com o valor que
+  // já estava salvo (igual exigirConfirmacaoEdicaoVencimentoContrato faz
+  // pro dia de vencimento) -- o formulário de Editar manda o início
+  // atual de volta mesmo sem mudar nada, então só barra quem não é
+  // ADMINISTRADOR se o valor realmente for diferente. Não afeta
+  // `encerrar()`/`renovar()`/`reativar()`, que mexem em dataFim direto
+  // no banco (ações deliberadas, com a própria trava de senha), nem a
+  // criação do contrato (`criar()`), que continua aceitando a data
+  // informada ali.
+  if (dados.dataInicio !== undefined) {
+
+    if (!dados.dataInicio) {
+      throw new Error('Data de início do contrato é obrigatória.');
+    }
+
+    const dataInicioNova = new Date(dados.dataInicio);
+    // Compara só o dia (não o timestamp exato) -- alguns contratos
+    // antigos têm dataInicio salva com um resquício de hora (ex.:
+    // 03:00 em vez de 00:00), e comparar o timestamp cru faria o
+    // formulário de Editar "ver" uma mudança que não existe de
+    // verdade, barrando quem não é ADMINISTRADOR por nada.
+    const realmenteMudou = !anterior?.dataInicio ||
+      new Date(anterior.dataInicio).toISOString().slice(0, 10) !== dataInicioNova.toISOString().slice(0, 10);
+
+    if (realmenteMudou && autor?.perfil !== 'ADMINISTRADOR') {
+      throw new Error('Só o administrador pode alterar a data de início do contrato.');
+    }
+
+    dados.dataInicio = dataInicioNova;
+
+    if (realmenteMudou) {
+      const novoFim = new Date(dataInicioNova);
+      novoFim.setMonth(novoFim.getMonth() + 4);
+      dados.dataFim = novoFim;
+    } else {
+      delete dados.dataFim;
+    }
+
+  } else {
+
+    delete dados.dataFim;
+
+  }
 
   // Editar esse campo direto aqui (tela normal de edição) pulava TODA a
   // cascata que só `encerrar()` faz (liberar a kitnet, desativar o
@@ -796,49 +837,19 @@ const encerrar = async (id, autor, opcoes = {}) => {
     valorNovo: semArquivo(contratoEncerrado)
   });
 
-  // Receita com vencimento DEPOIS do fim do contrato (ex: venceu dia 30
-  // e o contrato encerrou dia 26) NÃO é cancelada -- fica em aberto
-  // normal, podendo ser paga, mesmo com o inquilino já desvinculado da
-  // kitnet. Pedido do usuário em 26/11/2026: encerrar contrato não pode
-  // apagar uma cobrança que já foi gerada; o vínculo inquilino/kitnet se
-  // desfaz, a cobrança não. A tela de Financeiro mostra a etiqueta
-  // "Contrato encerrado" nesses casos (via receita.contrato.status).
-
-  // Débito que JÁ tinha vencido antes do fim de verdade é dívida real
-  // (não dá pra só cancelar) -- mas deixar ATRASADA pra sempre
-  // significava uma segunda viagem ao Financeiro pra classificar como
-  // Inadimplência, pedindo motivo+observação+senha nossa vez, repetindo
-  // o que "Encerrar contrato" já tinha acabado de perguntar. Reaproveita
-  // o motivo/observação da quebra quando teve (motivoEncerramento); no
-  // fim natural do contrato (sem quebra) usa um motivo genérico só pra
-  // tirar da lista ativa de Receitas e deixar esperando decisão em
-  // /financeiro/inadimplentes -- pedido do usuário em 23/11/2026.
-  const receitasParaClassificar = await prisma.receita.findMany({
-    where: {
-      contratoId: contrato.id,
-      status: { in: ["PENDENTE", "ATRASADA"] },
-      vencimento: { lte: contratoEncerrado.dataFim },
-      classificacaoInadimplencia: null,
-    },
-    select: { id: true },
-  });
-
-  for (const { id: receitaId } of receitasParaClassificar) {
-    try {
-      await receitaService.classificarInadimplencia(
-        receitaId,
-        {
-          motivoInadimplencia: ehQuebraDeContrato ? motivoEncerramento : "CONTRATO_ENCERRADO",
-          observacaoInadimplencia:
-            observacaoEncerramento ||
-            `Contrato encerrado em ${contratoEncerrado.dataFim.toLocaleDateString("pt-BR")} -- cobrança já vencida antes do fim do contrato ficou em aberto.`,
-        },
-        autor
-      );
-    } catch (erro) {
-      console.error(`[contrato] Falha ao classificar receita ${receitaId} ao encerrar contrato ${contrato.id}:`, erro.message);
-    }
-  }
+  // Nenhuma receita do contrato é tocada ao encerrar -- nem cancelada,
+  // nem excluída, nem reclassificada como inadimplência. Pedido do
+  // usuário em 21/12/2026, depois de duas cobranças reais sumirem da
+  // lista normal de Financeiro (iam pra /financeiro/inadimplentes
+  // sozinhas) quando o contrato delas foi encerrado: uma cobrança já
+  // gerada só pode ser excluída manualmente -- continua exatamente como
+  // estava (Pendente, Atrasada, o que for), só ganha a etiqueta cinza
+  // "Contrato encerrado" na tela (via receita.contrato.status, ver
+  // FinanceiroReceitas.jsx), sem sair da lista nem mudar de status.
+  // ANTES disso (pedido do usuário em 23/11/2026, revertido agora):
+  // toda receita Pendente/Atrasada com vencimento até o fim do contrato
+  // virava classificacaoInadimplencia="CONTRATO_ENCERRADO" e saía da
+  // lista normal -- removido de propósito.
 
   // Mesma trava do job automático (verificarContratosJob) -- sem isso,
   // uma receita já PAGA e marcada recorrente continuava gerando o mês
@@ -901,6 +912,132 @@ const encerrar = async (id, autor, opcoes = {}) => {
   }
 
   return contratoEncerrado;
+
+};
+
+// Desfaz um encerramento (manual ou automático, ex.: corte por
+// inadimplência) -- pedido do usuário em 21/12/2026, depois de precisar
+// reverter dois contratos na mão (banco direto) porque o botão "Ativar
+// Contrato" não existia mais (editar o campo Status direto foi tirado em
+// 23/11/2026 por pular essa mesma cascata). Restaura status/dataFim de
+// ANTES do encerramento (lidos da própria Auditoria desse encerrar(),
+// que já guarda o valorAnterior) -- cobre tanto quem encerrou antes da
+// hora (dataFim empurrada pra "agora") quanto o fim natural do prazo.
+// Sem auditoria pra achar (não deveria acontecer), cai num fallback
+// razoável: ATIVO, dataFim = dataInicio + 4 meses.
+const reativar = async (id, autor) => {
+
+  const contrato = await prisma.contrato.findUnique({
+    where: { id },
+    include: { inquilino: true, kitnet: { include: { unidade: true } } },
+  });
+
+  if (!contrato) {
+    throw new Error('Contrato não encontrado.');
+  }
+
+  if (contrato.status !== 'ENCERRADO') {
+    throw new Error('Só dá pra reativar um contrato que esteja Encerrado.');
+  }
+
+  // Sem isso, reativar um contrato cuja kitnet já foi ocupada por outro
+  // inquilino desde então deixaria dois contratos "ativos" disputando a
+  // mesma kitnet ao mesmo tempo.
+  const outroContratoNaKitnet = await prisma.contrato.findFirst({
+    where: {
+      kitnetId: contrato.kitnetId,
+      status: { in: ['ATIVO', 'PENDENTE'] },
+      id: { not: contrato.id },
+    },
+    include: { inquilino: { select: { nome: true } } },
+  });
+
+  if (outroContratoNaKitnet) {
+    throw new Error(`Não dá pra reativar: a kitnet já está ocupada por outro contrato (${outroContratoNaKitnet.inquilino?.nome || 'outro inquilino'}). Resolva isso antes.`);
+  }
+
+  const ultimoEncerramento = await prisma.auditoria.findFirst({
+    where: { modulo: 'CONTRATOS', acao: 'ENCERRAR', registroId: id },
+    orderBy: { createdAt: 'desc' },
+  });
+
+  const statusRestaurado = ultimoEncerramento?.valorAnterior?.status || 'ATIVO';
+
+  const dataFimRestaurada = ultimoEncerramento?.valorAnterior?.dataFim
+    ? new Date(ultimoEncerramento.valorAnterior.dataFim)
+    : (() => {
+        const fim = new Date(contrato.dataInicio);
+        fim.setMonth(fim.getMonth() + 4);
+        return fim;
+      })();
+
+  const contratoReativado = await prisma.contrato.update({
+    where: { id },
+    data: {
+      status: statusRestaurado,
+      dataFim: dataFimRestaurada,
+      motivoEncerramento: null,
+      observacaoEncerramento: null,
+    },
+  });
+
+  await prisma.kitnet.update({
+    where: { id: contrato.kitnetId },
+    data: { ocupada: true, status: 'OCUPADA' },
+  });
+
+  if (contrato.inquilinoId) {
+    await prisma.inquilino.update({
+      where: { id: contrato.inquilinoId },
+      data: { ativo: true },
+    });
+  }
+
+  // Cosmético -- o job de emissão (gerarCobrancasRecorrentesJob) olha
+  // pro contrato.status, não pra esse flag, mas deixa a última receita
+  // consistente com um contrato ativo de novo.
+  const ultimaReceita = await prisma.receita.findFirst({
+    where: { contratoId: id, status: { not: 'CANCELADA' } },
+    orderBy: { vencimento: 'desc' },
+  });
+
+  if (ultimaReceita) {
+    await prisma.receita.update({
+      where: { id: ultimaReceita.id },
+      data: { recorrente: true },
+    });
+  }
+
+  await auditoriaService.registrar({
+    usuarioId: autor?.id || null,
+    usuarioNome: autor?.nome || "Sistema",
+    modulo: "CONTRATOS",
+    registroId: contrato.id,
+    acao: "REATIVAR",
+    valorAnterior: semArquivo(contrato),
+    valorNovo: semArquivo(contratoReativado),
+  });
+
+  await logService.registrar({
+    usuarioId: autor?.id || null,
+    usuarioNome: autor?.nome || "Sistema",
+    modulo: "CONTRATOS",
+    acao: "REATIVAR",
+    descricao: `Contrato ${contrato.id} (${contrato.inquilino?.nome || "inquilino"}) reativado por ${autor?.nome || "Sistema"}.`
+  });
+
+  try {
+    await notificacaoService.criar({
+      origem: "SISTEMA",
+      titulo: "Contrato reativado",
+      mensagem: `${autor?.nome || "Alguém"} reativou o contrato de ${contrato.inquilino?.nome || "um inquilino"} (${contrato.kitnet?.unidade?.nome || "?"}, kitnet ${contrato.kitnet?.nome || contrato.kitnet?.numero || "?"}).`,
+      link: `/contratos/${contrato.id}`
+    });
+  } catch (erroNotificacao) {
+    console.error("Erro ao notificar reativação do contrato:", erroNotificacao.message);
+  }
+
+  return contratoReativado;
 
 };
 
@@ -1402,6 +1539,7 @@ module.exports = {
   atualizar,
   remover,
   encerrar,
+  reativar,
   renovar,
   anexarArquivo,
   notificarSeVencimentoProximo,

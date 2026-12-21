@@ -178,6 +178,21 @@ const encerrar = async (req, res) => {
 
 };
 
+const reativar = async (req, res) => {
+
+  if (await foraDoEscopo(req)) {
+    return res.status(404).json({ success: false, message: 'Contrato não encontrado.' });
+  }
+
+  const contrato = await contratoService.reativar(req.params.id, req.usuario);
+
+  return res.json({
+    success: true,
+    data: contrato
+  });
+
+};
+
 // Arquivo do "Adicionar Contrato" (Arquivo de Contratos) -- o PDF/foto
 // real do contrato em papel, diferente do /pdf acima (que é o template
 // gerado pelo VIME). Guardado como base64 direto no banco, mesmo padrão
@@ -354,6 +369,7 @@ module.exports = {
   atualizar,
   remover,
   encerrar,
+  reativar,
   uploadArquivo,
   baixarArquivo,
   removerArquivo,

@@ -376,6 +376,50 @@ const bucketDaReceita = (receita) => {
 // Em Aberto, Atrasada, Pendente não enviada ao banco são sensibilidades
 // bem diferentes -- excluir uma Paga é bem mais grave que excluir uma
 // Pendente que nem foi pro banco ainda).
+// Reativar um contrato Encerrado reocupa a kitnet e reativa o inquilino
+// de novo -- mesma categoria de "ação sensível" das outras acima.
+// Pedido do usuário em 21/12/2026, junto com o botão "Reativar
+// Contrato" em si (ver contratoService.reativar).
+const exigirConfirmacaoReativarContrato = async (req, res, next) => {
+
+  if (!req.body?.senhaConfirmacao) {
+    return res.status(400).json({
+      success: false,
+      message: "Reativar o contrato reocupa a kitnet e reativa o inquilino de novo. Digite sua senha pra confirmar.",
+    });
+  }
+
+  try {
+
+    const usuario = await prisma.usuario.findUnique({
+      where: { id: req.usuario.id },
+    });
+
+    const senhaValida =
+      usuario && (await bcrypt.compare(req.body.senhaConfirmacao, usuario.senha));
+
+    if (!senhaValida) {
+      return res.status(403).json({
+        success: false,
+        message: "Senha incorreta.",
+      });
+    }
+
+    return next();
+
+  } catch (error) {
+
+    console.error(error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Erro ao verificar a confirmação da reativação.",
+    });
+
+  }
+
+};
+
 const exigirConfirmacaoExclusao = async (req, res, next) => {
 
   try {
@@ -861,6 +905,7 @@ module.exports.exigirPermissaoParaMarcarPago = exigirPermissaoParaMarcarPago;
 module.exports.exigirConfirmacaoEdicaoValor = exigirConfirmacaoEdicaoValor;
 module.exports.exigirConfirmacaoEdicaoVencimentoContrato = exigirConfirmacaoEdicaoVencimentoContrato;
 module.exports.exigirConfirmacaoAditivo = exigirConfirmacaoAditivo;
+module.exports.exigirConfirmacaoReativarContrato = exigirConfirmacaoReativarContrato;
 module.exports.exigirConfirmacaoReajusteKitnets = exigirConfirmacaoReajusteKitnets;
 module.exports.exigirConfirmacaoExclusao = exigirConfirmacaoExclusao;
 module.exports.exigirConfirmacaoTerminoAntecipado = exigirConfirmacaoTerminoAntecipado;

@@ -34,6 +34,7 @@ import ResidenciaFiltro from "../components/common/ResidenciaFiltro";
 import ContratosMobile from "../components/contratos/mobile/ContratosMobile";
 import AjustarVencimentoModal from "../components/contratos/AjustarVencimentoModal";
 import ContratoAditivoModal from "../components/contratos/ContratoAditivoModal";
+import ContratoReativarModal from "../components/contratos/ContratoReativarModal";
 
 import { ContratoService } from "@/services/contratos.service";
 import { usePermissao } from "../../hooks/usePermissao";
@@ -129,6 +130,9 @@ function ContratosPageConteudo() {
     useState(null);
 
   const [contratoGerandoAditivo, setContratoGerandoAditivo] =
+    useState(null);
+
+  const [contratoReativando, setContratoReativando] =
     useState(null);
 
   const [search, setSearch] =
@@ -278,6 +282,12 @@ function ContratosPageConteudo() {
   function abrirGerarAditivo(contrato) {
 
     setContratoGerandoAditivo(contrato);
+
+  }
+
+  function abrirReativar(contrato) {
+
+    setContratoReativando(contrato);
 
   }
 
@@ -527,6 +537,7 @@ function ContratosPageConteudo() {
               onBaixarPdf={gerarPdfContrato}
               onEnviarClicksign={setDemonstrativoContratoId}
               onEncerrar={encerrarContrato}
+              onReativar={abrirReativar}
               onAjustarVencimento={abrirAjustarVencimento}
               onGerarAditivo={abrirGerarAditivo}
               search={search}
@@ -612,6 +623,13 @@ function ContratosPageConteudo() {
               aberto={!!contratoGerandoAditivo}
               contrato={contratoGerandoAditivo}
               onFechar={() => setContratoGerandoAditivo(null)}
+              onSalvo={() => carregarContratos()}
+            />
+
+            <ContratoReativarModal
+              aberto={!!contratoReativando}
+              contrato={contratoReativando}
+              onFechar={() => setContratoReativando(null)}
               onSalvo={() => carregarContratos()}
             />
 
@@ -775,6 +793,7 @@ function ContratosPageConteudo() {
                   onBaixarPdf={gerarPdfContrato}
                   onEnviarClicksign={setDemonstrativoContratoId}
                   onEncerrar={encerrarContrato}
+                  onReativar={abrirReativar}
                   onAjustarVencimento={abrirAjustarVencimento}
                   onGerarAditivo={abrirGerarAditivo}
                   ordenacao={ordenacao}
@@ -882,6 +901,13 @@ function ContratosPageConteudo() {
           aberto={!!contratoGerandoAditivo}
           contrato={contratoGerandoAditivo}
           onFechar={() => setContratoGerandoAditivo(null)}
+          onSalvo={() => carregarContratos()}
+        />
+
+        <ContratoReativarModal
+          aberto={!!contratoReativando}
+          contrato={contratoReativando}
+          onFechar={() => setContratoReativando(null)}
           onSalvo={() => carregarContratos()}
         />
 

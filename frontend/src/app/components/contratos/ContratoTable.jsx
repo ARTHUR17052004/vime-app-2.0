@@ -16,6 +16,7 @@ import {
   ChevronDown,
   CalendarClock,
   FileSignature,
+  RotateCcw,
 } from "lucide-react";
 
 import Table from "../ui/Table";
@@ -65,6 +66,7 @@ export default function ContratoTable({
   onBaixarPdf,
   onEnviarClicksign,
   onEncerrar,
+  onReativar,
   onAjustarVencimento,
   onGerarAditivo,
   ordenacao,
@@ -531,6 +533,41 @@ export default function ContratoTable({
                     <Ban size={18} />
 
                     Encerrar Contrato
+
+                  </button>
+
+                )}
+
+                {podeEditar && contrato.status === "ENCERRADO" && (
+
+                  <button
+                    onClick={() => {
+
+                      setMenuAberto(null);
+
+                      onReativar?.(contrato);
+
+                    }}
+                    className="
+                      flex
+                      items-center
+                      gap-3
+
+                      w-full
+
+                      px-5
+                      py-3
+
+                      text-emerald-400
+
+                      hover:bg-emerald-500/10
+                      transition
+                    "
+                  >
+
+                    <RotateCcw size={18} />
+
+                    Reativar Contrato
 
                   </button>
 

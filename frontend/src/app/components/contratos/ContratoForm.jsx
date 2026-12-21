@@ -17,6 +17,7 @@ import { CamposObrigatoriosService } from "@/services/camposObrigatorios.service
 import { obterCamposFaltando, mensagemCamposFaltando } from "@/utils/validacaoObrigatorios";
 import { ordenarPorNumero } from "@/utils/ordenarKitnets";
 import { calcularFimCicloAtual } from "@/utils/cicloContrato";
+import { useAuth } from "../../../context/AuthContext";
 
 const CAMPOS = [
   "locadorId", "unidadeId", "kitnetId", "inquilinoId", "dataInicio", "dataFim",
@@ -66,6 +67,17 @@ export default function ContratoForm({
   onBaixarArquivoAtual,
   onRemoverArquivoAtual,
 }) {
+
+  const { usuario } = useAuth();
+
+  // Trava pedida pelo usuário em 21/12/2026: usuários vinham errando o
+  // processo mexendo em início/fim do contrato. Só o ADMINISTRADOR edita
+  // a Data de Início de um contrato JÁ existente (criar um contrato novo
+  // continua liberado pra quem tem permissão de criar); a Data de Fim
+  // nunca é editável -- é sempre início + 4 meses (ver backend
+  // contratoService.atualizar, que ignora silenciosamente um dataFim
+  // vindo daqui).
+  const podeEditarDataInicio = !contrato || usuario?.perfil === "ADMINISTRADOR";
 
   const [obrigatorios, setObrigatorios] =
     useState(new Set());
@@ -269,7 +281,7 @@ export default function ContratoForm({
 
     setFormData((prev) => {
 
-      if (!prev.dataInicio || prev.dataFim) return prev;
+      if (!prev.dataInicio) return prev;
 
       const data = new Date(prev.dataInicio);
 
@@ -750,15 +762,20 @@ export default function ContratoForm({
             value={formData.dataInicio}
             onChange={alterarCampo}
             onBlur={handleBlurDataInicio}
+            disabled={!podeEditarDataInicio}
+            title={!podeEditarDataInicio ? "Só o administrador pode alterar a data de início de um contrato já existente." : undefined}
             required
           />
         </Campo>
 
-        {/* No Arquivo (contrato antigo, de outro sistema) o Fim não é
-            digitado -- é calculado sozinho a partir do Início, em
-            ciclos de 4 meses, pra achar em qual ciclo "hoje" cai (o
-            contrato pode já ter "renovado" várias vezes sozinho desde
-            aquele Início, que costuma ser de anos atrás). */}
+        {/* Fim do contrato NUNCA é digitado -- é sempre calculado a
+            partir do Início (trava pedida pelo usuário em 21/12/2026,
+            pra ninguém errar o processo mexendo nessa data). No Arquivo
+            (contrato antigo, de outro sistema) o cálculo é em ciclos de
+            4 meses a partir de hoje, pra achar em qual ciclo "hoje" cai
+            (o contrato pode já ter "renovado" várias vezes sozinho
+            desde aquele Início, que costuma ser de anos atrás); no
+            contrato normal é sempre início + 4 meses direto. */}
         {modoManual ? (
           <Campo label="Data Final do Contrato (calculada)">
             <div className={`${input} flex items-center justify-between gap-2`}>
@@ -775,15 +792,12 @@ export default function ContratoForm({
             </div>
           </Campo>
         ) : (
-          <Campo label="Data Final do Contrato" obrigatorio={obrigatorios.has("dataFim")}>
-            <input
-              className={input}
-              type="date"
-              name="dataFim"
-              value={formData.dataFim}
-              onChange={alterarCampo}
-              required={obrigatorios.has("dataFim")}
-            />
+          <Campo label="Data Final do Contrato (calculada -- início + 4 meses)">
+            <div className={`${input} flex items-center`}>
+              {formData.dataFim
+                ? new Date(`${formData.dataFim}T00:00:00`).toLocaleDateString("pt-BR")
+                : "Preencha o Início do Contrato"}
+            </div>
           </Campo>
         )}
 

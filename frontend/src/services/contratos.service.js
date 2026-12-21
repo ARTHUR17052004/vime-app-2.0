@@ -141,4 +141,13 @@ export const ContratoService = {
   listarAditivos(id) {
     return api(`/contratos/${id}/aditivos`);
   },
+
+  // Reverso do encerrar (ver ContratoReativarModal.jsx) -- reocupa
+  // kitnet, reativa inquilino e restaura status/dataFim de antes.
+  reativar(id, senhaConfirmacao) {
+    return api(`/contratos/${id}/reativar`, {
+      method: "PATCH",
+      body: JSON.stringify({ senhaConfirmacao }),
+    });
+  },
 };
