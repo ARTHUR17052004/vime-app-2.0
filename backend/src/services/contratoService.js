@@ -1072,6 +1072,30 @@ const renovar = async (id, autor) => {
     }
   });
 
+  // Bug encontrado em 21/12/2026 (kitnet 16 da VIME VII, José Cerqueira):
+  // antes de 26/11/2026 o job diário encerrava sozinho qualquer contrato
+  // ATIVO com dataFim vencida (liberando a kitnet e desativando o
+  // inquilino de verdade, via encerrar()); renovar() nasceu só pra
+  // empurrar dataFim pra frente em contratos que NUNCA saíram de
+  // verdade, então não tocava em kitnet/inquilino. Quando alguém usa
+  // renovar() pra trazer de volta um contrato que folheou por aquele
+  // encerramento automático (via clique manual, como aconteceu nesse
+  // caso, ou futuramente), a kitnet e o inquilino ficavam presos como
+  // vazios/inativos pra sempre, mesmo o contrato voltando a ATIVO.
+  // Reocupar aqui é sempre seguro e idempotente -- quem já estava
+  // ocupado/ativo simplesmente não muda.
+  await prisma.kitnet.update({
+    where: { id: contrato.kitnetId },
+    data: { ocupada: true, status: 'OCUPADA' },
+  });
+
+  if (contrato.inquilinoId) {
+    await prisma.inquilino.update({
+      where: { id: contrato.inquilinoId },
+      data: { ativo: true },
+    });
+  }
+
   await auditoriaService.registrar({
     usuarioId: autor?.id || null,
     usuarioNome: autor?.nome || "Sistema",
