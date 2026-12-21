@@ -1,0 +1,36 @@
+Relatório — 11/11/2026
+
+Contrato encerrado automaticamente antes da hora (2e487e2) — mesmo bug da cobrança, só que mais grave: um contrato que termina hoje já era encerrado à meia-noite, liberando a kitnet, desativando o inquilino e mandando WhatsApp de "contrato encerrado" — tudo faltando o dia inteiro pra realmente vencer. Nenhum contrato real foi pego por isso ainda (chequei antes de corrigir).
+Cobrança recém-criada já vencida presa em "Pendente" (a5b7482)
+Cobrança marcada "Atrasada" no próprio dia do vencimento (f02d295)
+Rede de segurança da EFI — detecta pagamento sozinha (db8c313)
+BB/EFI travando boleto com campo de multa/juros errado — revertido (8bc7b00)
+Boletos sem multa/juros automáticos (26f69ce)
+Lentidão crítica em Contratos e Financeiro — resposta de 200+MB (b9a3266, 68c756b)
+Encontrado agora, ainda não resolvido:
+
+Webhook da Asaas (conta "ASAAS - ARA") está pausado de novo (interrupted: true). O job de checagem a cada 15min já cobre isso (nenhuma cobrança deve ficar presa), mas a confirmação em tempo real não está funcionando — só a cada 15min. Tem também um webhook duplicado cadastrado na mesma conta (mesma URL, duas vezes).
+Template do WhatsApp aviso_sistema não existe na Meta (erro 132001) — toda vez que uma Vistoria é criada, a notificação de bell/WhatsApp falha silenciosamente (não trava a vistoria, só não avisa).
+Busca global (topo do sistema) traz o contrato inteiro com o PDF/foto em cada resultado — baixo impacto (limitado a 5 resultados), mas desnecessário.
+Pendente de confirmação: nomes de campo certos do BB e da EFI pra multa/juros (preciso de acesso à documentação oficial ou um teste em homologação pra reativar com segurança).
+
+Importante: confirma se já rodou o deploy de todas as correções de hoje — precisa estar tudo no ar antes do próximo lote das 8h de amanhã.
+
+Relatório — 19 a 21/12/2026
+
+Não houve nenhum commit de código nesses 3 dias (confirmado por git log; último commit é bc7bae8, 18/12 15:21), então esse relatório vem de uma investigação direta do sistema (produção via SSH, banco, logs), não de commits. Não deu pra separar os achados por dia com confiança (os logs de produção não têm timestamp por linha), por isso ficou consolidado.
+
+Produção está 2 commits atrasada (mais importante): o servidor está rodando 75de306 (18/12 13:34) -- falta subir 42443bd (pausa de notificações do Hebert) e bc7bae8 (fix do fuso horário das datas de contrato), os dois já no GitHub desde a noite de 18/12. deploy.sh não rodou desde então. Ou seja: o bug de data de vencimento que você reportou e que já foi corrigido no código ainda está ativo pros usuários reais.
+Boletos do BB travando na consulta de status (job verificarBoletosBBJob) -- 265 vezes no erro "Aconteceu um problema técnico" (code 3264812.1) + alguns timeouts, entre 18/12 13:38 e 20/12 23:00 (nada novo depois disso). Parece instabilidade do lado do BB, não bug nosso -- esse job é só uma camada extra de confirmação, o webhook continua sendo o caminho principal.
+Webhook da Asaas (conta "ASAAS - ARA") continua pausado (interrupted: true) -- confirmado agora, ao vivo, na API. É o MESMO problema do relatório de 11/11, nunca resolvido, parado há mais de um mês. O job de checagem a cada 15min ainda cobre (nenhuma cobrança fica presa), mas a confirmação em tempo real continua quebrada.
+~12.690 erros "Server Reference ID did not match the expected format" no frontend, com IDs tipo "x" ou "000...0001" -- tem cara de bot/scanner testando server actions do Next.js com valores aleatórios, não usuário real quebrando algo. Baixo risco, mas vale considerar rate limit nesse endpoint.
+56 notificações automáticas de SISTEMA entre 19 e 22/12 -- todas de tipos operacionais esperados (contrato vencendo, vistoria pendente/atrasada, kitnet vazia, cobrança paga, receitas emitidas). Nada anormal encontrado aqui.
+Log local de desenvolvimento (não é produção): erros de conexão com o Neon na manhã de 20/12 + um erro de job de vistoria de corte com mensagem vazia logo depois -- parece efeito colateral da mesma queda de conexão, só afeta a máquina local, não os usuários.
+
+Encontrado agora, ainda não resolvido:
+
+Deploy pendente de 42443bd e bc7bae8 -- o mais urgente, pois o bug de data já corrigido no código ainda está no ar pros usuários.
+Webhook da Asaas pausado -- recorrente desde 11/11, nunca resolvido.
+Boletos BB com erro técnico intermitente -- fica de olho, mas parece instabilidade do banco, não bug nosso.
+
+Importante: roda o deploy.sh assim que possível pra colocar as duas correções pendentes (notificações do Hebert e fuso horário das datas de contrato) no ar.
