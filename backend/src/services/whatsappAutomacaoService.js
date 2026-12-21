@@ -164,12 +164,37 @@ async function enviarTemplateParaInquilino({ inquilino, nomeModelo, parametros, 
 
     try {
 
-      const resultado = await metaWhatsappService.enviarTemplate(
-        inquilino.telefone,
-        nomeModelo,
-        parametros,
-        documentoUrl
-      );
+      let resultado;
+
+      try {
+
+        resultado = await metaWhatsappService.enviarTemplate(
+          inquilino.telefone,
+          nomeModelo,
+          parametros,
+          documentoUrl
+        );
+
+      } catch (erroComAnexo) {
+
+        // Se o modelo aprovado na Meta não tiver cabeçalho de
+        // documento (ou o próprio anexo falhar por qualquer motivo),
+        // não pode travar a cobrança inteira por causa disso -- tenta
+        // de novo sem o anexo antes de desistir do modelo. Só repete
+        // quando realmente tinha anexo pra tirar; sem isso, segue pro
+        // catch de fora igual sempre foi.
+        if (!documentoUrl) throw erroComAnexo;
+
+        console.warn(`[WhatsApp] Modelo "${nomeModelo}" com anexo falhou (${erroComAnexo.message}) -- tentando sem o anexo.`);
+
+        resultado = await metaWhatsappService.enviarTemplate(
+          inquilino.telefone,
+          nomeModelo,
+          parametros,
+          null
+        );
+
+      }
 
       mensagemIdMeta = resultado?.messages?.[0]?.id || null;
 
@@ -221,9 +246,16 @@ async function enviarTemplateParaInquilino({ inquilino, nomeModelo, parametros, 
 
       const notificacaoService = require("./notificacaoService");
 
+      // Motivo já no título (não só no corpo) -- dá pra saber o que
+      // corrigir (token vencido, modelo, número...) sem abrir a
+      // notificação. Corta se vier muito longo, a frase completa
+      // continua na mensagem.
+      const motivoResumido =
+        error.message && error.message.length > 60 ? `${error.message.slice(0, 57)}...` : error.message;
+
       await notificacaoService.criar({
         origem: "WHATSAPP",
-        titulo: `Falha ao enviar WhatsApp para ${inquilino?.nome || "inquilino"}`,
+        titulo: `Falha ao enviar WhatsApp (${motivoResumido}): ${inquilino?.nome || "inquilino"}`,
         mensagem: `${resumoParaHistorico}\n\nMotivo: ${error.message}`,
         // Cai direto na conversa do inquilino, não só na tela de
         // WhatsApp genérica (ver whatsapp/page.jsx, que lê ?conversaId).
@@ -249,11 +281,18 @@ async function enviarTemplateParaInquilino({ inquilino, nomeModelo, parametros, 
 
 async function notificarNovaCobranca(receita, inquilino) {
 
-  // O link do boleto (BB e Asaas) é uma página pra abrir no navegador,
-  // não um PDF puro -- por isso vai como link clicável no texto, não
-  // como anexo de documento (a Meta rejeita/renderiza errado um
-  // "documento" cujo conteúdo não é realmente um arquivo).
   const link = receita.linkBoleto || "";
+
+  // EFI e Asaas já devolvem um PDF de verdade em linkBoleto (dá pra
+  // mandar direto como anexo). O BB não -- o link dele é uma página
+  // interativa pra abrir no navegador, não um arquivo (a Meta recusa
+  // mandar como "documento" algo que não é realmente um PDF). Nesse
+  // caso, usa o PDF que o próprio sistema gera a partir dos dados que
+  // o BB já registrou (ver boletoPdfService.js).
+  const documentoUrl =
+    receita.gatewayProvider === "BB"
+      ? `${(process.env.BACKEND_PUBLIC_URL || "").replace(/\/$/, "")}/boletos/${receita.id}.pdf`
+      : link || null;
 
   // Só o BB devolve linha digitável (Asaas não) -- quando tem, entra
   // na mensagem livre pra quem prefere copiar e colar no app do banco
@@ -266,7 +305,7 @@ async function notificarNovaCobranca(receita, inquilino) {
     inquilino,
     nomeModelo: "nova_cobranca_boleto",
     parametros: [inquilino.nome, formatarMoeda(receita.valor), formatarData(receita.vencimento), link],
-    documentoUrl: null,
+    documentoUrl,
     resumoParaHistorico: `📄 Nova cobrança: R$ ${formatarMoeda(receita.valor)}, vencimento ${formatarData(receita.vencimento)}.`,
     textoFallback: `Olá ${inquilino.nome}, tudo bem?\n\nUma nova cobrança foi gerada para você:\n\n💰 Valor: R$ ${formatarMoeda(receita.valor)}\n📅 Vencimento: ${formatarData(receita.vencimento)}\n\n🔗 Link para pagamento (boleto/Pix): ${link}${linhaDigitavel ? `\n\n🔢 Linha digitável (copie e cole no app do seu banco):\n${linhaDigitavel}` : ""}\n\nQualquer dúvida, é só responder aqui.`,
   });

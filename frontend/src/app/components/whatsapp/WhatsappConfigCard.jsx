@@ -51,7 +51,7 @@ export default function WhatsappConfigCard({
     } catch (error) {
       console.error(error);
 
-      alert("Erro ao salvar configuração.");
+      alert(`Erro ao salvar configuração: ${error.response?.data?.message || error.message}`);
     } finally {
       setSalvando(false);
     }
