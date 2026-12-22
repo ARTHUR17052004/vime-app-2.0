@@ -92,24 +92,37 @@ export default function SolicitacaoForm({
 
     async function carregarResidenciasEKitnets() {
 
-      try {
+      // Cada lista é buscada de forma independente -- um usuário sem
+      // permissão de Centro de Custo (403) não pode deixar Residencial e
+      // Kitnet em branco junto, só porque os três vinham num Promise.all
+      // só e qualquer falha derrubava tudo (mesmo bug do DespesaForm,
+      // relatado em 22/12/2026).
+      const [unidadesRes, kitnetsRes, centrosCustoRes] = await Promise.allSettled([
+        UnidadeService.listar(),
+        KitnetService.listar(),
+        CentroCustoService.listar(),
+      ]);
 
-        const [unidadesRes, kitnetsRes, centrosCustoRes] = await Promise.all([
-          UnidadeService.listar(),
-          KitnetService.listar(),
-          CentroCustoService.listar(),
-        ]);
+      if (unidadesRes.status === "fulfilled") {
+        const valor = unidadesRes.value;
+        setUnidades(Array.isArray(valor) ? valor : valor.data || []);
+      } else {
+        console.error(unidadesRes.reason);
+      }
 
-        setUnidades(Array.isArray(unidadesRes) ? unidadesRes : unidadesRes.data || []);
-        setKitnets(Array.isArray(kitnetsRes) ? kitnetsRes : kitnetsRes.data || []);
+      if (kitnetsRes.status === "fulfilled") {
+        const valor = kitnetsRes.value;
+        setKitnets(Array.isArray(valor) ? valor : valor.data || []);
+      } else {
+        console.error(kitnetsRes.reason);
+      }
 
-        const centrosCustoLista = Array.isArray(centrosCustoRes) ? centrosCustoRes : centrosCustoRes.data || [];
-        setCentrosCusto(centrosCustoLista.filter((c) => c.ativo));
-
-      } catch (err) {
-
-        console.error(err);
-
+      if (centrosCustoRes.status === "fulfilled") {
+        const valor = centrosCustoRes.value;
+        const lista = Array.isArray(valor) ? valor : valor.data || [];
+        setCentrosCusto(lista.filter((c) => c.ativo));
+      } else {
+        console.error(centrosCustoRes.reason);
       }
 
     }

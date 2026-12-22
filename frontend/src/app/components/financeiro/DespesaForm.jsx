@@ -65,24 +65,38 @@ export default function DespesaForm({
 
   useEffect(() => {
     async function carregarResidencias() {
-      try {
-        const [unidadesRes, kitnetsRes, centrosCustoRes] = await Promise.all([
-          UnidadeService.listar(),
-          KitnetService.listar(),
-          CentroCustoService.listar(),
-        ]);
+      // Cada lista é buscada de forma independente -- um usuário sem
+      // permissão de Centro de Custo (403) não pode deixar Residencial e
+      // Kitnet em branco junto, só porque os três vinham num Promise.all
+      // só e qualquer falha derrubava tudo (bug relatado em 22/12/2026:
+      // KESSE, perfil OPERADOR sem centrosCusto.visualizar, ficava sem
+      // conseguir escolher residência nenhuma ao cadastrar despesa).
+      const [unidadesRes, kitnetsRes, centrosCustoRes] = await Promise.allSettled([
+        UnidadeService.listar(),
+        KitnetService.listar(),
+        CentroCustoService.listar(),
+      ]);
 
-        setResidencias(
-          Array.isArray(unidadesRes) ? unidadesRes : unidadesRes.data || []
-        );
-        setKitnets(
-          Array.isArray(kitnetsRes) ? kitnetsRes : kitnetsRes.data || []
-        );
+      if (unidadesRes.status === "fulfilled") {
+        const valor = unidadesRes.value;
+        setResidencias(Array.isArray(valor) ? valor : valor.data || []);
+      } else {
+        console.error("Erro ao carregar residências:", unidadesRes.reason);
+      }
 
-        const centrosCustoLista = Array.isArray(centrosCustoRes) ? centrosCustoRes : centrosCustoRes.data || [];
-        setCentrosCusto(centrosCustoLista.filter((c) => c.ativo));
-      } catch (err) {
-        console.error("Erro ao carregar residências:", err);
+      if (kitnetsRes.status === "fulfilled") {
+        const valor = kitnetsRes.value;
+        setKitnets(Array.isArray(valor) ? valor : valor.data || []);
+      } else {
+        console.error("Erro ao carregar kitnets:", kitnetsRes.reason);
+      }
+
+      if (centrosCustoRes.status === "fulfilled") {
+        const valor = centrosCustoRes.value;
+        const lista = Array.isArray(valor) ? valor : valor.data || [];
+        setCentrosCusto(lista.filter((c) => c.ativo));
+      } else {
+        console.error("Erro ao carregar centros de custo:", centrosCustoRes.reason);
       }
     }
 
