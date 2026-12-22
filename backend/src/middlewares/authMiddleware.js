@@ -87,8 +87,23 @@ const authMiddleware = async (req, res, next) => {
       notificacoesAtivas: usuarioAtual.notificacoesAtivas,
     };
 
+    // Valida contra o banco antes de aplicar -- esse header vem de uma
+    // escolha salva no aparelho (localStorage, ver locadorFiltro.js no
+    // front) e pode ficar apontando pra um locador que não existe mais
+    // (ex.: id de um cadastro removido/trocado). Sem essa checagem, o
+    // filtro batia zero em tudo (unidades, kitnets, contratos...) e o
+    // usuário ficava sem enxergar nada, mesmo tendo permissão igual à
+    // de qualquer outro -- bug relatado em 22/12/2026 (KESSE sem
+    // conseguir escolher residência no cadastro de despesa).
     if (podeEscolherLocador && locadorEscolhido) {
-      req.usuario = { ...req.usuario, locadorId: locadorEscolhido };
+      const locadorValido = await prisma.locador.findUnique({
+        where: { id: locadorEscolhido },
+        select: { id: true },
+      });
+
+      if (locadorValido) {
+        req.usuario = { ...req.usuario, locadorId: locadorEscolhido };
+      }
     }
 
     // Modo manutenção: só o Administrador continua passando -- todo o

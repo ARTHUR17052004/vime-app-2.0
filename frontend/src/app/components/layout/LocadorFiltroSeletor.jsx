@@ -30,7 +30,20 @@ export default function LocadorFiltroSeletor({ compacto = false }) {
     if (!habilitado) return;
 
     LocadorService.listarOpcoes()
-      .then((resposta) => setLocadores(resposta.data || []))
+      .then((resposta) => {
+        const opcoes = resposta.data || [];
+        setLocadores(opcoes);
+
+        // Escolha salva (localStorage) aponta pra um locador que não existe
+        // mais (removido/trocado) -- limpa aqui, senão a tela mostra "Todos"
+        // mas continua mandando esse id de qualquer forma pro backend, que
+        // filtra tudo e bate zero (bug relatado em 22/12/2026).
+        const atual = locadorFiltroAtual();
+        if (atual && !opcoes.some((l) => l.id === atual)) {
+          definirLocadorFiltro(null);
+          setSelecionado("");
+        }
+      })
       .catch(() => {});
   }, [habilitado]);
 
