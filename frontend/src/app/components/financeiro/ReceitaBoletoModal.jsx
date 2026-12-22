@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Copy, Check, ExternalLink, FileWarning } from "lucide-react";
+import { Copy, Check, ExternalLink, FileWarning, Receipt, Clock, AlertCircle } from "lucide-react";
 import { API_URL } from "../../../config/api";
 
 // Boleto já enviado ao banco -- linkBoleto/linhaDigitavel/pixCopiaECola
@@ -130,6 +130,54 @@ export default function ReceitaBoletoModal({ isOpen, onClose, receita }) {
               <p className="text-xs text-[var(--text-faint)]">
                 Esse é o mesmo boleto já emitido no banco -- abrir ou copiar aqui não gera (nem cobra) nada de novo.
               </p>
+
+            </div>
+
+          )}
+
+          {/* Nota fiscal (NFS-e) -- só existe pra receitas de locador com
+              emissão automática ligada (ARA, por enquanto). Emissão é
+              assíncrona na Asaas (minutos até ficar AUTHORIZED), por
+              isso os estados intermediários abaixo. */}
+          {receita.notaFiscalId && (
+
+            <div className="mt-5 pt-5 border-t border-[var(--border-token)]">
+
+              <h3 className="text-sm font-semibold text-[var(--text)] mb-3 flex items-center gap-2">
+                <Receipt size={16} />
+                Nota Fiscal
+              </h3>
+
+              {receita.notaFiscalStatus === "AUTHORIZED" && receita.notaFiscalPdfUrl ? (
+
+                <a
+                  href={receita.notaFiscalPdfUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center justify-center gap-2 w-full bg-indigo-700 hover:bg-indigo-600 transition text-white font-semibold rounded-xl py-3"
+                >
+                  <ExternalLink size={18} />
+                  Abrir / Baixar PDF da nota{receita.notaFiscalNumero ? ` nº ${receita.notaFiscalNumero}` : ""}
+                </a>
+
+              ) : receita.notaFiscalStatus === "ERROR" || receita.notaFiscalStatus === "ERRO_AGENDAMENTO" ? (
+
+                <div className="flex items-start gap-3 rounded-2xl border border-red-500/20 bg-red-500/10 p-4 text-sm text-red-300">
+                  <AlertCircle size={18} className="shrink-0 mt-0.5" />
+                  <p>
+                    Erro ao emitir a nota fiscal.
+                    {receita.notaFiscalErro ? ` ${receita.notaFiscalErro}` : ""}
+                  </p>
+                </div>
+
+              ) : (
+
+                <div className="flex items-center gap-3 rounded-2xl border border-[var(--border-token)] bg-[var(--surface-2)] p-4 text-sm text-[var(--text-muted)]">
+                  <Clock size={18} className="shrink-0" />
+                  <p>Nota fiscal em processamento na prefeitura -- atualiza sozinha quando sair.</p>
+                </div>
+
+              )}
 
             </div>
 

@@ -363,6 +363,19 @@ async function notificarPagamentoConfirmado(receita, inquilino) {
 
 }
 
+async function notificarNotaFiscalEmitida(receita, inquilino) {
+
+  return enviarTemplateParaInquilino({
+    inquilino,
+    nomeModelo: "nota_fiscal_emitida",
+    parametros: [inquilino.nome, receita.notaFiscalNumero || ""],
+    documentoUrl: receita.notaFiscalPdfUrl,
+    resumoParaHistorico: `🧾 Nota fiscal emitida: nº ${receita.notaFiscalNumero || "-"}.`,
+    textoFallback: `Olá ${inquilino.nome}, tudo bem?\n\nSegue a nota fiscal referente ao seu pagamento. 🧾\n\nQualquer dúvida, é só responder aqui.`,
+  });
+
+}
+
 /* ==========================================
    AVISO DE SISTEMA POR WHATSAPP (equipe, não inquilino)
    Usado por notificacaoService.criar() pra quem ligou "Receber avisos
@@ -431,6 +444,7 @@ module.exports = {
   notificarLembreteVencimento,
   notificarCobrancaVencida,
   notificarPagamentoConfirmado,
+  notificarNotaFiscalEmitida,
   notificarSistemaWhatsapp,
   obterOuCriarConversa,
 };

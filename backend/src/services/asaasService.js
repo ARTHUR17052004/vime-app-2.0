@@ -2,6 +2,7 @@ const prisma = require('../config/prisma');
 const AsaasApi = require('./AsaasApi');
 const notificacaoService = require('./notificacaoService');
 const whatsappAutomacaoService = require('./whatsappAutomacaoService');
+const notaFiscalService = require('./notaFiscalService');
 const { emitirAtualizacao } = require('../socket');
 const { filtroReceita } = require('../utils/escopoLocador');
 const { daReceita: locadorDaReceita } = require('../utils/locadorDeRegistro');
@@ -760,6 +761,14 @@ const sincronizar = async (evento) => {
     };
   }
 
+  // Webhook de nota fiscal (INVOICE_CREATED, INVOICE_AUTHORIZED,
+  // INVOICE_ERROR...) vem em evento.invoice, não evento.payment -- sem
+  // esse desvio, caía direto no "Pagamento não informado" abaixo e o
+  // evento era descartado sem nunca atualizar a nota.
+  if (evento.event?.startsWith("INVOICE_")) {
+    return notaFiscalService.processarWebhook(evento);
+  }
+
   const { payment } = evento;
 
   if (!payment) {
@@ -840,6 +849,14 @@ const sincronizar = async (evento) => {
             .notificarPagamentoConfirmado(atualizada, inquilino)
             .catch((erro) => console.error('[WhatsApp] pagamento_confirmado (Asaas):', erro.message));
         }
+
+        // Fire-and-forget, igual o WhatsApp acima -- nunca atrasa a
+        // confirmação de pagamento. Só emite de verdade pra locador
+        // com emiteNotaFiscalAutomatica=true (ver notaFiscalService.js);
+        // pra qualquer outro, não faz nada.
+        notaFiscalService
+          .emitirParaReceita(receita.id)
+          .catch((erro) => console.error('[NotaFiscal] emitirParaReceita:', erro.message));
 
       }
 

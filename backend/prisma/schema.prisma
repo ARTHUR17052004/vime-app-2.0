@@ -578,6 +578,13 @@ model Locador {
   // Kitnet.contaPagamentoId e contaPagamentoId acima).
   contasProprias ContaPagamento[] @relation("ContasDoLocador")
 
+  // Liga a emissão automática de nota fiscal (NFS-e) a cada pagamento
+  // via Asaas confirmado -- exige cadastro fiscal já feito na Asaas
+  // (certificado, inscrição municipal etc). Só true pra ARA por
+  // enquanto (ver notaFiscalService.js); outros locadores continuam
+  // sem nota fiscal até terem conta Asaas própria configurada.
+  emiteNotaFiscalAutomatica Boolean @default(false)
+
   createdAt DateTime @default(now())
 
   updatedAt DateTime @updatedAt
@@ -681,6 +688,23 @@ model Receita {
   // registro; EFI: pix.qrcode) -- quando a conta tem Pix habilitado,
   // dá pra pagar sem nem abrir o link/PDF do boleto.
   pixCopiaECola             String?
+  // Nota fiscal (NFS-e) emitida via Asaas quando o pagamento é
+  // confirmado -- só pra locadores com emiteNotaFiscalAutomatica
+  // ativo (ver Locador). notaFiscalId é o "inv_xxx" da Asaas;
+  // notaFiscalStatus espelha o status deles (SCHEDULED, AUTHORIZED,
+  // ERROR, CANCELED...) -- só fica "pronta" (pdf/xml/numero
+  // preenchidos) quando chega AUTHORIZED, que é assíncrono (a
+  // prefeitura processa depois do agendamento, não na hora).
+  notaFiscalId              String?
+  notaFiscalStatus          String?
+  notaFiscalPdfUrl          String?
+  notaFiscalXmlUrl          String?
+  notaFiscalNumero          String?
+  notaFiscalErro            String?
+  // Marca que o PDF já foi mandado pro inquilino no WhatsApp -- evita
+  // reenviar se o webhook AUTHORIZED chegar duplicado (a Asaas entrega
+  // "at least once").
+  notaFiscalEnviadaWhatsappEm DateTime?
   lembreteEnviadoEm         DateTime?
   // Quando a cobrança foi de fato mandada pro banco/provedor (botão
   // "Enviar Cobrança") -- diferente de createdAt (quando a Receita foi
