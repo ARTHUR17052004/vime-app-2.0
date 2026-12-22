@@ -218,19 +218,30 @@ export default function SolicitacaoItemModal({
     }
   }
 
-  function tirarDeNovo() {
-    setCapturado(null);
-    setErroEnvio("");
+  // Reabre a câmera -- o efeito acima só roda quando `open`/`item`
+  // mudam, então precisa pedir o stream de novo manualmente aqui.
+  // Usada tanto pra "tirar de novo" (depois de já ter capturado) quanto
+  // pra retomar depois de um erro inicial de câmera -- limpa o erro
+  // antigo ANTES de tentar, senão ele fica preso na tela mesmo quando a
+  // nova tentativa dá certo (bug encontrado em 22/12/2026: zelador
+  // ficava sem conseguir dar baixa no produto depois de uma falha de
+  // câmera, porque esse estado só tinha botão "Cancelar").
+  function reabrirCamera() {
+    setErroCamera("");
     setCameraPronta(false);
-    // Reabre a câmera -- o efeito acima só roda quando `open`/`item`
-    // mudam, então precisa pedir o stream de novo manualmente aqui.
     navigator.mediaDevices
       .getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false })
       .then((stream) => {
         streamRef.current = stream;
         if (videoRef.current) videoRef.current.srcObject = stream;
       })
-      .catch(() => setErroCamera("Não consegui abrir a câmera de novo -- tenta fechar e abrir esse produto outra vez."));
+      .catch(() => setErroCamera("Não consegui abrir a câmera -- confirma se o navegador tem permissão de câmera pra esse site e tenta de novo."));
+  }
+
+  function tirarDeNovo() {
+    setCapturado(null);
+    setErroEnvio("");
+    reabrirCamera();
   }
 
   async function confirmarConclusao() {
@@ -293,6 +304,14 @@ export default function SolicitacaoItemModal({
             </Button>
             <Button type="button" className="w-full sm:w-auto" onClick={confirmarConclusao} disabled={enviando}>
               {enviando ? "Enviando..." : "Marcar como feito"}
+            </Button>
+          </div>
+        ) : erroCamera ? (
+          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-3">
+            <Button type="button" variant="secondary" className="w-full sm:w-auto" onClick={fechar}>Cancelar</Button>
+            <Button type="button" className="w-full sm:w-auto" onClick={reabrirCamera}>
+              <RotateCcw size={16} className="mr-1.5 inline" />
+              Tentar de novo
             </Button>
           </div>
         ) : (
