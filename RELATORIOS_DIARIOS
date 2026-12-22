@@ -34,3 +34,34 @@ Webhook da Asaas pausado -- recorrente desde 11/11, nunca resolvido.
 Boletos BB com erro técnico intermitente -- fica de olho, mas parece instabilidade do banco, não bug nosso.
 
 Importante: roda o deploy.sh assim que possível pra colocar as duas correções pendentes (notificações do Hebert e fuso horário das datas de contrato) no ar.
+
+Relatório de Erros — 22/12/2026
+
+Levantamento direto do log de produção (pm2 vime-backend, ~77 mil linhas de erro acumuladas desde 21/12 18:23). Corrigido nessa mesma data: Solicitações travava o zelador na hora de dar baixa num produto quando a câmera falhava ao abrir (só tinha botão "Cancelar", sem jeito de tentar de novo -- ver SolicitacaoItemModal.jsx).
+
+Recorrente, acontecendo agora:
+Asaas devolvendo HTML/erro em vez de JSON ao consultar cobrança (job de verificação a cada 15min) -- sempre as mesmas ~10 receitas específicas, repetindo a cada ciclo, sem piorar nem melhorar. Não trava nada (o webhook continua sendo o caminho principal), mas essas 10 cobranças nunca têm a confirmação automática por essa via.
+Boletos do BB com "Aconteceu um problema técnico" (erro 500 do lado do BB) -- mesma instabilidade intermitente já reportada em relatórios anteriores, parece ser do banco, não nosso.
+Erro 132018 da Meta ("Param text cannot have new-line/tab characters or more than 4 consecutive spaces") ao notificar a EQUIPE por WhatsApp (modelo aviso_sistema) -- acontece ocasionalmente mesmo com o tratamento que já existe no código pra isso (substitui quebra de linha por travessão). Investiguei e descartei nomes de inquilino malformados como causa; não consegui isolar a origem exata do texto problemático dentro do tempo dessa investigação. Não trava nada (cai no fallback de mensagem livre, que só funciona dentro da janela de 24h da Meta) -- só fica registrado como erro no log.
+EFI com falha pontual de autenticação (502) ao consultar cobrança -- poucas ocorrências, parece instabilidade do lado da EFI.
+
+Pontual/baixo risco, não precisa de ação agora:
+"TypeError: permissoes.includes is not a function" aparece bastante no histórico do log, mas PAROU de acontecer há um bom tempo (nenhuma ocorrência recente) -- parece ser o mesmo bug do perfil com espaço sobrando já corrigido em 25/11/2026, só sobrou no buffer antigo do log.
+Falha ao cancelar envelope da Clicksign ao encerrar/excluir um contrato cujo envelope já tinha sido assinado (ou já estava em outro status) -- já é tratado como não-crítico de propósito (nunca impede a exclusão/encerramento em si), só gera esse log.
+8 erros de "Origem não permitida pelo CORS" -- provável tentativa de acesso de origem não autorizada (bot/scanner), baixo risco.
+1 erro do Assistente Vime (IA): "Your credit balance is too low to access the Anthropic API" -- ficou sem crédito na API da Anthropic nesse momento pontual. Vale conferir se a conta ainda está sem crédito.
+1 falha de transação do Prisma/Neon ("Unable to start a transaction in the given time") no job de vistorias atrasadas -- isolado, parece lentidão pontual de conexão.
+Algumas tentativas (poucas, usuários diferentes) de cadastrar um segundo inquilino numa kitnet já ocupada -- a trava funcionou certo e bloqueou, não é bug, só confirma que a validação está ativa.
+
+Relatório de Não Conformidades — 22/12/2026
+
+Sweep completo no banco (produção) procurando o mesmo tipo de inconsistência do caso do José Cerqueira (contrato ATIVO com kitnet/inquilino fora de sincronia):
+Contrato ATIVO com kitnet não ocupada, ou com inquilino inativo -- nenhum encontrado. OK.
+Kitnet OCUPADA sem nenhum contrato ATIVO correspondente -- nenhuma encontrada. OK.
+Inquilino ATIVO sem nenhum contrato ATIVO -- nenhum encontrado. OK.
+Contrato ATIVO apontando pra uma kitnet que não existe mais -- nenhum encontrado. OK.
+(O fix do renovar() aplicado em 21/12/2026 parece ter resolvido de vez essa classe de bug -- nenhum outro caso igual ao do José foi encontrado no restante da base.)
+
+Encontrado agora, ainda não resolvido (carregado de relatórios anteriores, continua assim):
+Webhook da Asaas (conta "ASAAS - ARA") -- não reconferido ao vivo nessa investigação (já documentado como pausado/recorrente desde 11/11, nunca resolvido); se for importante, vale confirmar de novo na API antes de agir.
+9 receitas em ATRASADA no momento desse levantamento -- contagem simples, não entrei caso a caso pra ver se é normal pro volume de cobranças ou se tem alguma presa.
