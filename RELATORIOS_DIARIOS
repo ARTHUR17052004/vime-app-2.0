@@ -65,3 +65,16 @@ Contrato ATIVO apontando pra uma kitnet que não existe mais -- nenhum encontrad
 Encontrado agora, ainda não resolvido (carregado de relatórios anteriores, continua assim):
 Webhook da Asaas (conta "ASAAS - ARA") -- não reconferido ao vivo nessa investigação (já documentado como pausado/recorrente desde 11/11, nunca resolvido); se for importante, vale confirmar de novo na API antes de agir.
 9 receitas em ATRASADA no momento desse levantamento -- contagem simples, não entrei caso a caso pra ver se é normal pro volume de cobranças ou se tem alguma presa.
+
+Relatório de Erros e Não Conformidades — 28/12/2026
+
+Levantamento no log de produção (pm2 vime-backend, desde o restart de 22/12 14:25) e sweep no banco focado em dados de inquilino (PF). Dois achados reais corrigidos nessa mesma data:
+
+Boleto do BB nunca chegava com o PDF anexado no WhatsApp pro inquilino -- a env var BACKEND_PUBLIC_URL (usada pra montar a URL do PDF gerado pelo próprio sistema) não existia no .env de produção, virando um caminho relativo que a Meta recusa como anexo ("document.link is not a valid URI"). Não travava nada (o código já cai no fallback de mandar sem anexo, só com o link em texto), mas nenhum inquilino cobrado via BB recebia o PDF por WhatsApp, só o link. Corrigido: adicionada a env var (https://api.vimesistema.online) + restart.
+Clicksign recusava gerar o envelope de assinatura quando o inquilino estava cadastrado só com um nome, sem sobrenome ("Nome Completo: utilize nome e sobrenome") -- falhava silenciosamente, só registrando erro no log, sem o usuário do sistema perceber que aquele contrato específico nunca foi pra assinatura. Corrigido: validação de nome completo (mínimo duas palavras) adicionada no cadastro/edição de inquilino, antes de chegar na Clicksign.
+
+Sweep no banco (produção) em dados de inquilino ativo (115 registros) -- CPF, telefone e e-mail: nenhum cadastro incompleto ou com formato suspeito encontrado. OK.
+
+Confirmado ao vivo na API (não só carregado de relatório anterior): webhook da Asaas da conta "ASAAS - ARA" continua com interrupted=true -- mesmo problema recorrente desde 11/11, ainda sem solução. O job de checagem a cada 15min continua cobrindo (nenhuma cobrança fica presa), só a confirmação em tempo real que segue quebrada.
+
+Recorrente, baixo risco (carregado do relatório de 22/12, ainda presente no log, sem piorar): Asaas devolvendo HTML/erro em consultas de cobrança específicas; boletos do BB com instabilidade intermitente do lado do banco; erro 132018 da Meta ao notificar a EQUIPE (não chega a afetar inquilino, só o aviso interno).
