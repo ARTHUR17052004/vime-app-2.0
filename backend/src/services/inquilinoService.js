@@ -26,6 +26,15 @@ const sanitizar = (dados) => {
   // minúscula destoava do resto da lista de inquilinos.
   if (dados.nome !== undefined && dados.nome !== null) {
     dados.nome = dados.nome.trim().toUpperCase();
+
+    // Clicksign recusa gerar o envelope de assinatura pra inquilino
+    // cadastrado só com um nome ("Nome Completo: utilize nome e
+    // sobrenome") -- sem essa trava aqui, o cadastro passava normal e
+    // só falhava (silenciosamente, log de erro) na hora de assinar o
+    // contrato. Achado em log de produção em 28/12/2026.
+    if (dados.nome && dados.nome.split(/\s+/).filter(Boolean).length < 2) {
+      throw new Error('Informe nome e sobrenome completos.');
+    }
   }
 
   if (dados.cpf) {

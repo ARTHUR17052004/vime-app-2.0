@@ -101,6 +101,44 @@ async function emitirParaReceita(receitaId) {
 
   if (!override) return;
 
+  // A prefeitura exige endereço completo do cliente pra emitir a nota
+  // -- os clientes da Asaas foram criados só com nome/e-mail/telefone
+  // (endereço nunca era preciso pra cobrar boleto/Pix), então a
+  // emissão falha com "Endereço do cliente incompleto" até isso ser
+  // preenchido (achado real em 22/12/2026, testando com a receita da
+  // Gilmara). Usa o endereço da própria Unidade alugada -- é o
+  // endereço certo pra essa nota mesmo (local do serviço/imóvel), e já
+  // vem completo e atualizado no cadastro de Residências.
+  const unidade = receita.contrato?.unidade || receita.inquilino?.kitnet?.unidade || null;
+
+  if (receita.asaasCustomerId && unidade?.cep && unidade?.logradouro) {
+
+    try {
+
+      await AsaasApi.atualizarCliente(
+        receita.asaasCustomerId,
+        {
+          postalCode: unidade.cep.replace(/\D/g, ''),
+          address: unidade.logradouro,
+          addressNumber: unidade.numero || 'S/N',
+          complement: unidade.complemento || undefined,
+          province: unidade.bairro || undefined,
+        },
+        override
+      );
+
+    } catch (erroEndereco) {
+
+      // Não trava a emissão por causa disso -- se o endereço já
+      // estiver certo ou a atualização falhar por outro motivo, deixa
+      // o POST /invoices abaixo tentar mesmo assim (e cair no catch de
+      // fora, com o erro de verdade da Asaas, se continuar faltando).
+      console.warn('[NotaFiscal] Falha ao atualizar endereço do cliente:', erroEndereco.message);
+
+    }
+
+  }
+
   const payload = {
     customer: receita.asaasCustomerId || undefined,
     payment: receita.asaasPaymentId,
@@ -116,7 +154,10 @@ async function emitirParaReceita(receitaId) {
     // física, confirmado com a contadora (Ana Lídia, 22/12/2026) que
     // não há ISS a recolher sobre aluguel de imóvel próprio; os
     // demais (PIS/COFINS/CSLL/INSS/IR) seguem o mesmo padrão de
-    // "sem retenção na fonte" de um inquilino PF.
+    // "sem retenção na fonte" de um inquilino PF. pisCofinsTaxStatus é
+    // obrigatório pra conta fora do Simples Nacional (ARA é Lucro
+    // Presumido) -- CST 01 (Operação Tributável com Alíquota Básica)
+    // confirmado pela Ana Lídia em 28/12/2026.
     taxes: {
       retainIss: false,
       iss: 0,
@@ -125,6 +166,7 @@ async function emitirParaReceita(receitaId) {
       csll: 0,
       inss: 0,
       ir: 0,
+      pisCofinsTaxStatus: 'STANDARD_TAXABLE_OPERATION',
     },
   };
 
