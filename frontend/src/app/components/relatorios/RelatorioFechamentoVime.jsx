@@ -19,6 +19,7 @@ import Input from "../ui/Input";
 import Button from "../ui/Button";
 
 import { ReceitaService, DespesaService } from "@/services/financeiro.service";
+import { LocadorService } from "@/services/locadores.service";
 import { PRESETS_PERIODO, intervaloDoPreset, dentroDoPeriodo } from "@/utils/periodos";
 import { formatCurrency } from "@/utils/formatCurrency";
 import { formatDate } from "@/utils/formatDate";
@@ -52,15 +53,48 @@ export default function RelatorioFechamentoVime({ podeExportar = true }) {
   const [inicioPersonalizado, setInicioPersonalizado] = useState(null);
   const [fimPersonalizado, setFimPersonalizado] = useState(null);
 
-  const [linhas, setLinhas] = useState(null);
-  const [totais, setTotais] = useState(null);
+  const [grupos, setGrupos] = useState(null);
   const [rotuloPeriodo, setRotuloPeriodo] = useState("");
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState("");
 
+  // Monta as linhas (Entrada/Saída/Resultado) de um grupo de Vimes já
+  // separado por locador. percSaidaEntrada é por linha (saída/entrada
+  // da própria conta); a última coluna "%" é a fatia de ENTRADA de
+  // cada conta sobre o total de entrada DESSE locador -- confirmado
+  // com o usuário em 28/12/2026 (não é fatia do resultado).
+  function montarLinhas(porVime) {
+
+    const totalEntrada = [...porVime.values()].reduce((t, l) => t + l.entrada, 0);
+    const totalSaida = [...porVime.values()].reduce((t, l) => t + l.saida, 0);
+    const totalResultado = totalEntrada - totalSaida;
+
+    const linhas = [...porVime.values()]
+      .sort((a, b) => a.conta.localeCompare(b.conta, "pt-BR"))
+      .map((l) => ({
+        ...l,
+        resultado: l.entrada - l.saida,
+        percSaidaEntrada: l.entrada > 0 ? (l.saida / l.entrada) * 100 : 0,
+        percDoTotal: totalEntrada !== 0 ? (l.entrada / totalEntrada) * 100 : 0,
+      }));
+
+    const totais = {
+      conta: "TOTAL",
+      entrada: totalEntrada,
+      saida: totalSaida,
+      resultado: totalResultado,
+      percSaidaEntrada: totalEntrada > 0 ? (totalSaida / totalEntrada) * 100 : 0,
+      percDoTotal: 100,
+    };
+
+    return { linhas, totais };
+
+  }
+
   // "Fechamento" é fluxo de caixa de verdade -- só o que realmente
   // entrou/saiu (dataPagamento), não o que só está lançado/previsto.
-  // Pedido do usuário em 28/12/2026, no molde do antigo "RELATÓRIO
+  // Separado por locador (SH/ARA, cada um com seu próprio total) --
+  // pedido do usuário em 28/12/2026, no molde do antigo "RELATÓRIO
   // FECHAMENTO VIME" feito manualmente no Excel.
   async function gerar() {
 
@@ -78,10 +112,13 @@ export default function RelatorioFechamentoVime({ podeExportar = true }) {
 
     try {
 
-      const [receitas, despesas] = await Promise.all([
+      const [receitas, despesas, locadores] = await Promise.all([
         ReceitaService.listar().then(paraLista).catch(() => []),
         DespesaService.listar().then(paraLista).catch(() => []),
+        LocadorService.listar().then(paraLista).catch(() => []),
       ]);
+
+      const nomePorLocadorId = new Map(locadores.map((l) => [l.id, l.nome?.trim()]));
 
       const receitasPagas = receitas.filter(
         (r) => (r.status === "PAGA" || r.status === "PAGO") && dentroDoPeriodo(r.dataPagamento, periodo.inicio, periodo.fim)
@@ -90,47 +127,33 @@ export default function RelatorioFechamentoVime({ podeExportar = true }) {
         (d) => (d.status === "PAGA" || d.status === "PAGO") && dentroDoPeriodo(d.dataPagamento, periodo.inicio, periodo.fim)
       );
 
-      const porVime = new Map();
-      const linhaDe = (nome) => {
+      // locadorId -> Map(nomeVime -> {conta, entrada, saida})
+      const porLocador = new Map();
+      const linhaDe = (locadorId, nome) => {
+        if (!porLocador.has(locadorId)) porLocador.set(locadorId, new Map());
+        const porVime = porLocador.get(locadorId);
         if (!porVime.has(nome)) porVime.set(nome, { conta: nome, entrada: 0, saida: 0 });
         return porVime.get(nome);
       };
 
       receitasPagas.forEach((r) => {
-        const nome = unidadeDaReceita(r)?.nome || "Sem residência";
-        linhaDe(nome).entrada += Number(r.valor || 0);
+        const unidade = unidadeDaReceita(r);
+        linhaDe(unidade?.locadorId || "SEM_LOCADOR", unidade?.nome || "Sem residência").entrada += Number(r.valor || 0);
       });
 
       despesasPagas.forEach((d) => {
-        const nome = d.unidade?.nome || "Sem residência";
-        linhaDe(nome).saida += Number(d.valor || 0);
+        linhaDe(d.unidade?.locadorId || "SEM_LOCADOR", d.unidade?.nome || "Sem residência").saida += Number(d.valor || 0);
       });
 
-      const totalEntrada = [...porVime.values()].reduce((t, l) => t + l.entrada, 0);
-      const totalSaida = [...porVime.values()].reduce((t, l) => t + l.saida, 0);
-      const totalResultado = totalEntrada - totalSaida;
+      const gruposMontados = [...porLocador.entries()]
+        .map(([locadorId, porVime]) => ({
+          locadorId,
+          nomeLocador: nomePorLocadorId.get(locadorId) || "Sem locador vinculado",
+          ...montarLinhas(porVime),
+        }))
+        .sort((a, b) => a.nomeLocador.localeCompare(b.nomeLocador, "pt-BR"));
 
-      const linhasOrdenadas = [...porVime.values()]
-        .sort((a, b) => a.conta.localeCompare(b.conta, "pt-BR"))
-        .map((l) => {
-          const resultado = l.entrada - l.saida;
-          return {
-            ...l,
-            resultado,
-            percSaidaEntrada: l.entrada > 0 ? (l.saida / l.entrada) * 100 : 0,
-            percDoTotal: totalResultado !== 0 ? (resultado / totalResultado) * 100 : 0,
-          };
-        });
-
-      setLinhas(linhasOrdenadas);
-      setTotais({
-        conta: "TOTAL",
-        entrada: totalEntrada,
-        saida: totalSaida,
-        resultado: totalResultado,
-        percSaidaEntrada: totalEntrada > 0 ? (totalSaida / totalEntrada) * 100 : 0,
-        percDoTotal: 100,
-      });
+      setGrupos(gruposMontados);
       setRotuloPeriodo(rotuloDoPeriodo(preset, periodo.inicio, periodo.fim));
 
     } catch (err) {
@@ -147,34 +170,39 @@ export default function RelatorioFechamentoVime({ podeExportar = true }) {
 
   function exportar(formato) {
 
-    if (!linhas || !totais) return;
+    if (!grupos) return;
 
     const colunas = ["Conta", "Entrada", "Saída", "% Saída/Entrada", "Resultado", "%"];
-    const corpo = [
-      ...linhas.map((l) => [
-        l.conta,
-        formatCurrency(l.entrada),
-        formatCurrency(l.saida),
-        formatarPercentual(l.percSaidaEntrada),
-        formatCurrency(l.resultado),
-        formatarPercentual(l.percDoTotal),
-      ]),
-      [
-        totais.conta,
-        formatCurrency(totais.entrada),
-        formatCurrency(totais.saida),
-        formatarPercentual(totais.percSaidaEntrada),
-        formatCurrency(totais.resultado),
-        formatarPercentual(totais.percDoTotal),
-      ],
+    const linhaParaExport = (l) => [
+      l.conta,
+      formatCurrency(l.entrada),
+      formatCurrency(l.saida),
+      formatarPercentual(l.percSaidaEntrada),
+      formatCurrency(l.resultado),
+      formatarPercentual(l.percDoTotal),
     ];
 
     const titulo = `Fechamento por Residência -- ${rotuloPeriodo}`;
 
     if (formato === "pdf") {
-      exportarPDF({ titulo, secoes: [{ colunas, linhas: corpo }], nomeArquivo: "fechamento-vime" });
+      exportarPDF({
+        titulo,
+        secoes: grupos.map((g) => ({
+          titulo: g.nomeLocador,
+          colunas,
+          linhas: [...g.linhas.map(linhaParaExport), linhaParaExport(g.totais)],
+        })),
+        nomeArquivo: "fechamento-vime",
+      });
     } else {
-      exportarExcel({ abas: [{ nome: "Fechamento", colunas, linhas: corpo }], nomeArquivo: "fechamento-vime" });
+      exportarExcel({
+        abas: grupos.map((g) => ({
+          nome: g.nomeLocador,
+          colunas,
+          linhas: [...g.linhas.map(linhaParaExport), linhaParaExport(g.totais)],
+        })),
+        nomeArquivo: "fechamento-vime",
+      });
     }
 
   }
@@ -224,11 +252,11 @@ export default function RelatorioFechamentoVime({ podeExportar = true }) {
         </div>
       )}
 
-      {linhas && totais && (
+      {grupos && (
 
         <div>
 
-          {linhas.length === 0 ? (
+          {grupos.length === 0 ? (
 
             <p className="text-sm text-[var(--text-faint)] py-6 text-center">Nenhuma receita ou despesa paga nesse período.</p>
 
@@ -236,67 +264,77 @@ export default function RelatorioFechamentoVime({ podeExportar = true }) {
 
             <>
 
-              <div className="w-full h-[240px] sm:h-[280px] mb-8">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart
-                    data={linhas}
-                    margin={{ top: 25, right: isMobile ? 4 : 20, left: isMobile ? -12 : 10, bottom: 15 }}
-                  >
-                    <CartesianGrid stroke="rgba(255,255,255,.05)" vertical={false} strokeDasharray="3 6" />
-                    <XAxis
-                      dataKey="conta"
-                      tickLine={false}
-                      axisLine={false}
-                      interval={0}
-                      tick={{ fill: "#94a3b8", fontSize: isMobile ? 10 : 13 }}
-                    />
-                    <YAxis hide />
-                    <Tooltip
-                      cursor={{ fill: "rgba(34,197,94,.08)" }}
-                      formatter={(value) => formatCurrency(value)}
-                      contentStyle={{ background: "#111827", border: "1px solid rgba(255,255,255,.08)", borderRadius: 16, color: "#fff" }}
-                    />
-                    <Bar dataKey="resultado" fill="#16a34a" radius={[6, 6, 0, 0]}>
-                      <LabelList dataKey="resultado" position="top" formatter={(v) => formatCurrency(v)} fill="#94a3b8" fontSize={isMobile ? 10 : 12} />
-                    </Bar>
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
+              {grupos.map((g) => (
 
-              <div className="overflow-x-auto rounded-2xl border border-[var(--border-token)]">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="border-b border-[var(--border-token)] bg-[var(--surface-2)]">
-                      <th className="text-left px-4 py-3 text-[var(--text-subtle)] font-semibold">Conta</th>
-                      <th className="text-right px-4 py-3 text-[var(--text-subtle)] font-semibold">Entrada</th>
-                      <th className="text-right px-4 py-3 text-[var(--text-subtle)] font-semibold">Saída</th>
-                      <th className="text-right px-4 py-3 text-[var(--text-subtle)] font-semibold">% Saída/Entrada</th>
-                      <th className="text-right px-4 py-3 text-[var(--text-subtle)] font-semibold">Resultado</th>
-                      <th className="text-right px-4 py-3 text-[var(--text-subtle)] font-semibold">%</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {linhas.map((l) => (
-                      <tr key={l.conta} className="border-b border-[var(--border-token)] last:border-b-0">
-                        <td className="px-4 py-3 text-[var(--text)] font-medium">{l.conta}</td>
-                        <td className="px-4 py-3 text-right text-[var(--text)] tabular-nums">{formatCurrency(l.entrada)}</td>
-                        <td className="px-4 py-3 text-right text-red-400 tabular-nums">{formatCurrency(l.saida)}</td>
-                        <td className="px-4 py-3 text-right text-[var(--text-subtle)] tabular-nums">{formatarPercentual(l.percSaidaEntrada)}</td>
-                        <td className="px-4 py-3 text-right text-emerald-400 font-semibold tabular-nums">{formatCurrency(l.resultado)}</td>
-                        <td className="px-4 py-3 text-right text-[var(--text-subtle)] tabular-nums">{formatarPercentual(l.percDoTotal)}</td>
-                      </tr>
-                    ))}
-                    <tr className="bg-[var(--surface-2)] font-bold">
-                      <td className="px-4 py-3 text-[var(--text)]">{totais.conta}</td>
-                      <td className="px-4 py-3 text-right text-[var(--text)] tabular-nums">{formatCurrency(totais.entrada)}</td>
-                      <td className="px-4 py-3 text-right text-red-400 tabular-nums">{formatCurrency(totais.saida)}</td>
-                      <td className="px-4 py-3 text-right text-[var(--text-subtle)] tabular-nums">{formatarPercentual(totais.percSaidaEntrada)}</td>
-                      <td className="px-4 py-3 text-right text-emerald-400 tabular-nums">{formatCurrency(totais.resultado)}</td>
-                      <td className="px-4 py-3 text-right text-[var(--text-subtle)] tabular-nums">{formatarPercentual(totais.percDoTotal)}</td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
+                <div key={g.locadorId} className="mb-10 last:mb-0">
+
+                  <h3 className="text-base font-bold text-[var(--text)] mb-4">{g.nomeLocador}</h3>
+
+                  <div className="w-full h-[240px] sm:h-[280px] mb-6">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart
+                        data={g.linhas}
+                        margin={{ top: 25, right: isMobile ? 4 : 20, left: isMobile ? -12 : 10, bottom: 15 }}
+                      >
+                        <CartesianGrid stroke="rgba(255,255,255,.05)" vertical={false} strokeDasharray="3 6" />
+                        <XAxis
+                          dataKey="conta"
+                          tickLine={false}
+                          axisLine={false}
+                          interval={0}
+                          tick={{ fill: "#94a3b8", fontSize: isMobile ? 10 : 13 }}
+                        />
+                        <YAxis hide />
+                        <Tooltip
+                          cursor={{ fill: "rgba(34,197,94,.08)" }}
+                          formatter={(value) => formatCurrency(value)}
+                          contentStyle={{ background: "#111827", border: "1px solid rgba(255,255,255,.08)", borderRadius: 16, color: "#fff" }}
+                        />
+                        <Bar dataKey="resultado" fill="#16a34a" radius={[6, 6, 0, 0]}>
+                          <LabelList dataKey="resultado" position="top" formatter={(v) => formatCurrency(v)} fill="#94a3b8" fontSize={isMobile ? 10 : 12} />
+                        </Bar>
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+
+                  <div className="overflow-x-auto rounded-2xl border border-[var(--border-token)]">
+                    <table className="w-full text-sm">
+                      <thead>
+                        <tr className="border-b border-[var(--border-token)] bg-[var(--surface-2)]">
+                          <th className="text-left px-4 py-3 text-[var(--text-subtle)] font-semibold">Conta</th>
+                          <th className="text-right px-4 py-3 text-[var(--text-subtle)] font-semibold">Entrada</th>
+                          <th className="text-right px-4 py-3 text-[var(--text-subtle)] font-semibold">Saída</th>
+                          <th className="text-right px-4 py-3 text-[var(--text-subtle)] font-semibold">% Saída/Entrada</th>
+                          <th className="text-right px-4 py-3 text-[var(--text-subtle)] font-semibold">Resultado</th>
+                          <th className="text-right px-4 py-3 text-[var(--text-subtle)] font-semibold">%</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {g.linhas.map((l) => (
+                          <tr key={l.conta} className="border-b border-[var(--border-token)] last:border-b-0">
+                            <td className="px-4 py-3 text-[var(--text)] font-medium">{l.conta}</td>
+                            <td className="px-4 py-3 text-right text-[var(--text)] tabular-nums">{formatCurrency(l.entrada)}</td>
+                            <td className="px-4 py-3 text-right text-red-400 tabular-nums">{formatCurrency(l.saida)}</td>
+                            <td className="px-4 py-3 text-right text-[var(--text-subtle)] tabular-nums">{formatarPercentual(l.percSaidaEntrada)}</td>
+                            <td className="px-4 py-3 text-right text-emerald-400 font-semibold tabular-nums">{formatCurrency(l.resultado)}</td>
+                            <td className="px-4 py-3 text-right text-[var(--text-subtle)] tabular-nums">{formatarPercentual(l.percDoTotal)}</td>
+                          </tr>
+                        ))}
+                        <tr className="bg-[var(--surface-2)] font-bold">
+                          <td className="px-4 py-3 text-[var(--text)]">{g.totais.conta}</td>
+                          <td className="px-4 py-3 text-right text-[var(--text)] tabular-nums">{formatCurrency(g.totais.entrada)}</td>
+                          <td className="px-4 py-3 text-right text-red-400 tabular-nums">{formatCurrency(g.totais.saida)}</td>
+                          <td className="px-4 py-3 text-right text-[var(--text-subtle)] tabular-nums">{formatarPercentual(g.totais.percSaidaEntrada)}</td>
+                          <td className="px-4 py-3 text-right text-emerald-400 tabular-nums">{formatCurrency(g.totais.resultado)}</td>
+                          <td className="px-4 py-3 text-right text-[var(--text-subtle)] tabular-nums">{formatarPercentual(g.totais.percDoTotal)}</td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+
+                </div>
+
+              ))}
 
               {podeExportar && (
                 <div className="grid grid-cols-2 gap-3 mt-4 max-w-sm ml-auto">
