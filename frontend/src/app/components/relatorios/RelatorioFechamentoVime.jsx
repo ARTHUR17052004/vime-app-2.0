@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { BarChart3, FileDown, FileSpreadsheet } from "lucide-react";
+import { Fragment, useState } from "react";
+import { BarChart3, FileDown, FileSpreadsheet, ChevronDown, ChevronRight } from "lucide-react";
 import {
   ResponsiveContainer,
   BarChart,
@@ -57,6 +57,9 @@ export default function RelatorioFechamentoVime({ podeExportar = true }) {
   const [rotuloPeriodo, setRotuloPeriodo] = useState("");
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState("");
+  const [expandidos, setExpandidos] = useState({});
+
+  const alternarExpandido = (chave) => setExpandidos((prev) => ({ ...prev, [chave]: !prev[chave] }));
 
   // Monta as linhas (Entrada/Saída/Resultado) de um grupo de Vimes já
   // separado por locador. percSaidaEntrada é por linha (saída/entrada
@@ -69,6 +72,8 @@ export default function RelatorioFechamentoVime({ podeExportar = true }) {
     const totalSaida = [...porVime.values()].reduce((t, l) => t + l.saida, 0);
     const totalResultado = totalEntrada - totalSaida;
 
+    const porData = (a, b) => new Date(b.data) - new Date(a.data);
+
     const linhas = [...porVime.values()]
       .sort((a, b) => a.conta.localeCompare(b.conta, "pt-BR"))
       .map((l) => ({
@@ -76,6 +81,8 @@ export default function RelatorioFechamentoVime({ podeExportar = true }) {
         resultado: l.entrada - l.saida,
         percSaidaEntrada: l.entrada > 0 ? (l.saida / l.entrada) * 100 : 0,
         percDoTotal: totalEntrada !== 0 ? (l.entrada / totalEntrada) * 100 : 0,
+        detalheEntradas: [...l.detalheEntradas].sort(porData),
+        detalheSaidas: [...l.detalheSaidas].sort(porData),
       }));
 
     const totais = {
@@ -127,22 +134,36 @@ export default function RelatorioFechamentoVime({ podeExportar = true }) {
         (d) => (d.status === "PAGA" || d.status === "PAGO") && dentroDoPeriodo(d.dataPagamento, periodo.inicio, periodo.fim)
       );
 
-      // locadorId -> Map(nomeVime -> {conta, entrada, saida})
+      // locadorId -> Map(nomeVime -> {conta, entrada, saida, detalheEntradas, detalheSaidas})
       const porLocador = new Map();
       const linhaDe = (locadorId, nome) => {
         if (!porLocador.has(locadorId)) porLocador.set(locadorId, new Map());
         const porVime = porLocador.get(locadorId);
-        if (!porVime.has(nome)) porVime.set(nome, { conta: nome, entrada: 0, saida: 0 });
+        if (!porVime.has(nome)) porVime.set(nome, { conta: nome, entrada: 0, saida: 0, detalheEntradas: [], detalheSaidas: [] });
         return porVime.get(nome);
       };
 
       receitasPagas.forEach((r) => {
         const unidade = unidadeDaReceita(r);
-        linhaDe(unidade?.locadorId || "SEM_LOCADOR", unidade?.nome || "Sem residência").entrada += Number(r.valor || 0);
+        const linha = linhaDe(unidade?.locadorId || "SEM_LOCADOR", unidade?.nome || "Sem residência");
+        linha.entrada += Number(r.valor || 0);
+        linha.detalheEntradas.push({
+          descricao: r.contrato?.inquilino?.nome || r.inquilino?.nome || r.pagadorNome || r.descricao || "(sem descrição)",
+          categoria: r.categoria,
+          valor: Number(r.valor || 0),
+          data: r.dataPagamento,
+        });
       });
 
       despesasPagas.forEach((d) => {
-        linhaDe(d.unidade?.locadorId || "SEM_LOCADOR", d.unidade?.nome || "Sem residência").saida += Number(d.valor || 0);
+        const linha = linhaDe(d.unidade?.locadorId || "SEM_LOCADOR", d.unidade?.nome || "Sem residência");
+        linha.saida += Number(d.valor || 0);
+        linha.detalheSaidas.push({
+          descricao: d.descricao || "(sem descrição)",
+          categoria: d.categoria,
+          valor: Number(d.valor || 0),
+          data: d.dataPagamento,
+        });
       });
 
       const gruposMontados = [...porLocador.entries()]
@@ -310,16 +331,82 @@ export default function RelatorioFechamentoVime({ podeExportar = true }) {
                         </tr>
                       </thead>
                       <tbody>
-                        {g.linhas.map((l) => (
-                          <tr key={l.conta} className="border-b border-[var(--border-token)] last:border-b-0">
-                            <td className="px-4 py-3 text-[var(--text)] font-medium">{l.conta}</td>
-                            <td className="px-4 py-3 text-right text-[var(--text)] tabular-nums">{formatCurrency(l.entrada)}</td>
-                            <td className="px-4 py-3 text-right text-red-400 tabular-nums">{formatCurrency(l.saida)}</td>
-                            <td className="px-4 py-3 text-right text-[var(--text-subtle)] tabular-nums">{formatarPercentual(l.percSaidaEntrada)}</td>
-                            <td className="px-4 py-3 text-right text-emerald-400 font-semibold tabular-nums">{formatCurrency(l.resultado)}</td>
-                            <td className="px-4 py-3 text-right text-[var(--text-subtle)] tabular-nums">{formatarPercentual(l.percDoTotal)}</td>
-                          </tr>
-                        ))}
+                        {g.linhas.map((l) => {
+                          const chave = `${g.locadorId}-${l.conta}`;
+                          const aberto = !!expandidos[chave];
+                          const temDetalhe = l.detalheEntradas.length > 0 || l.detalheSaidas.length > 0;
+                          return (
+                            <Fragment key={l.conta}>
+                              <tr
+                                onClick={() => temDetalhe && alternarExpandido(chave)}
+                                className={`border-b border-[var(--border-token)] last:border-b-0 ${temDetalhe ? "cursor-pointer hover:bg-[var(--surface-2)]" : ""}`}
+                              >
+                                <td className="px-4 py-3 text-[var(--text)] font-medium">
+                                  <span className="flex items-center gap-1.5">
+                                    {temDetalhe ? (
+                                      aberto ? <ChevronDown size={14} className="text-[var(--text-faint)]" /> : <ChevronRight size={14} className="text-[var(--text-faint)]" />
+                                    ) : (
+                                      <span className="inline-block w-[14px]" />
+                                    )}
+                                    {l.conta}
+                                  </span>
+                                </td>
+                                <td className="px-4 py-3 text-right text-[var(--text)] tabular-nums">{formatCurrency(l.entrada)}</td>
+                                <td className="px-4 py-3 text-right text-red-400 tabular-nums">{formatCurrency(l.saida)}</td>
+                                <td className="px-4 py-3 text-right text-[var(--text-subtle)] tabular-nums">{formatarPercentual(l.percSaidaEntrada)}</td>
+                                <td className="px-4 py-3 text-right text-emerald-400 font-semibold tabular-nums">{formatCurrency(l.resultado)}</td>
+                                <td className="px-4 py-3 text-right text-[var(--text-subtle)] tabular-nums">{formatarPercentual(l.percDoTotal)}</td>
+                              </tr>
+                              {aberto && (
+                                <tr className="border-b border-[var(--border-token)] last:border-b-0 bg-[var(--surface-2)]/40">
+                                  <td colSpan={6} className="px-4 py-4">
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+
+                                      <div>
+                                        <h4 className="text-xs font-semibold text-[var(--text-subtle)] uppercase mb-2">Entradas ({l.detalheEntradas.length})</h4>
+                                        {l.detalheEntradas.length === 0 ? (
+                                          <p className="text-xs text-[var(--text-faint)]">Nenhuma.</p>
+                                        ) : (
+                                          <div className="space-y-1.5">
+                                            {l.detalheEntradas.map((e, i) => (
+                                              <div key={i} className="flex items-center justify-between text-xs gap-2">
+                                                <span className="text-[var(--text)] truncate">
+                                                  {e.descricao}
+                                                  <span className="text-[var(--text-faint)]"> — {e.categoria} — {formatDate(e.data)}</span>
+                                                </span>
+                                                <span className="text-[var(--text)] tabular-nums whitespace-nowrap">{formatCurrency(e.valor)}</span>
+                                              </div>
+                                            ))}
+                                          </div>
+                                        )}
+                                      </div>
+
+                                      <div>
+                                        <h4 className="text-xs font-semibold text-[var(--text-subtle)] uppercase mb-2">Saídas ({l.detalheSaidas.length})</h4>
+                                        {l.detalheSaidas.length === 0 ? (
+                                          <p className="text-xs text-[var(--text-faint)]">Nenhuma.</p>
+                                        ) : (
+                                          <div className="space-y-1.5">
+                                            {l.detalheSaidas.map((s, i) => (
+                                              <div key={i} className="flex items-center justify-between text-xs gap-2">
+                                                <span className="text-[var(--text)] truncate">
+                                                  {s.descricao}
+                                                  <span className="text-[var(--text-faint)]"> — {s.categoria} — {formatDate(s.data)}</span>
+                                                </span>
+                                                <span className="text-red-400 tabular-nums whitespace-nowrap">{formatCurrency(s.valor)}</span>
+                                              </div>
+                                            ))}
+                                          </div>
+                                        )}
+                                      </div>
+
+                                    </div>
+                                  </td>
+                                </tr>
+                              )}
+                            </Fragment>
+                          );
+                        })}
                         <tr className="bg-[var(--surface-2)] font-bold">
                           <td className="px-4 py-3 text-[var(--text)]">{g.totais.conta}</td>
                           <td className="px-4 py-3 text-right text-[var(--text)] tabular-nums">{formatCurrency(g.totais.entrada)}</td>
