@@ -4,6 +4,7 @@ const router = express.Router();
 
 const relatorioConfigController = require("../controllers/relatorioConfigController");
 const relatorioEnvioController = require("../controllers/relatorioEnvioController");
+const naoConformidadeController = require("../controllers/naoConformidadeController");
 const authMiddleware = require("../middlewares/authMiddleware");
 const permissaoMiddleware = require("../middlewares/permissaoMiddleware");
 const { apenasAdministradorGeral } = require("../middlewares/restricoes");
@@ -29,5 +30,9 @@ router.get("/agendados/:id/arquivo", permissaoMiddleware("relatorios.visualizar"
 // "Enviar agora" (RelatorioEnvio.jsx) -- processa esse agendamento na
 // hora, sem esperar o próximo tick do job de 15 em 15 min.
 router.post("/agendados/:id/enviar-agora", permissaoMiddleware("relatorios.enviar"), relatorioEnvioController.enviarAgora);
+
+// Painel de Não Conformidades (operacional, por locador) -- pedido do
+// usuário em 28/12/2026. Sempre calculado ao vivo (ver naoConformidadeService.js).
+router.get("/nao-conformidades", permissaoMiddleware("relatorios.naoConformidades"), naoConformidadeController.listar);
 
 module.exports = router;

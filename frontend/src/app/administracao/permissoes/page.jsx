@@ -193,7 +193,9 @@ const CATALOGO = [
     // "enviar"/"cancelarEnvio" são da área de envio agendado por e-mail
     // (ver RelatorioEnvio.jsx) -- à parte de "exportar" (baixar na hora)
     // de propósito, pra dar pra liberar um sem liberar o outro.
-    acoes: ["visualizar", "exportar", "enviar", "cancelarEnvio"],
+    // "naoConformidades" é o painel de não conformidades operacionais
+    // (RelatorioNaoConformidades.jsx), pedido do usuário em 28/12/2026.
+    acoes: ["visualizar", "exportar", "enviar", "cancelarEnvio", "naoConformidades"],
   },
   {
     modulo: "Suporte Técnico",

@@ -277,35 +277,47 @@ export const CATALOGO_RELATORIOS = [
   },
 
   {
-    chave: "RECEITAS_DESPESAS",
-    titulo: "Receitas x Despesas",
+    chave: "RECEITAS",
+    titulo: "Receitas",
     async gerar() {
-      const [receitas, despesas] = await Promise.all([
-        ReceitaService.listar().then(paraLista).catch(() => []),
-        DespesaService.listar().then(paraLista).catch(() => []),
-      ]);
-
-      const linhasReceitas = receitas.map((r) => [
-        "Receita",
-        r.contrato?.inquilino?.nome || r.inquilino?.nome || r.descricao,
-        r.categoria,
-        formatCurrency(r.valor),
-        formatDate(r.vencimento),
-        formatStatus(r.status),
-      ]);
-
-      const linhasDespesas = despesas.map((d) => [
-        "Despesa",
-        d.descricao,
-        d.categoria,
-        formatCurrency(d.valor),
-        formatDate(d.vencimento),
-        formatStatus(d.status),
-      ]);
+      const receitas = paraLista(await ReceitaService.listar());
 
       return {
-        colunas: ["Tipo", "Descrição", "Categoria", "Valor", "Vencimento", "Status"],
-        linhas: [...linhasReceitas, ...linhasDespesas],
+        colunas: ["Descrição", "Vime", "Kitnet", "Categoria", "Valor", "Vencimento", "Status"],
+        linhas: receitas.map((r) => {
+          const unidade = r.contrato?.unidade || r.inquilino?.kitnet?.unidade || null;
+          const kitnet = r.contrato?.kitnet || r.inquilino?.kitnet || null;
+          return [
+            r.contrato?.inquilino?.nome || r.inquilino?.nome || r.descricao,
+            unidade?.nome || "-",
+            nomeKitnet(kitnet),
+            r.categoria,
+            formatCurrency(r.valor),
+            formatDate(r.vencimento),
+            formatStatus(r.status),
+          ];
+        }),
+      };
+    },
+  },
+
+  {
+    chave: "DESPESAS",
+    titulo: "Despesas",
+    async gerar() {
+      const despesas = paraLista(await DespesaService.listar());
+
+      return {
+        colunas: ["Descrição", "Vime", "Kitnet", "Categoria", "Valor", "Vencimento", "Status"],
+        linhas: despesas.map((d) => [
+          d.descricao,
+          d.unidade?.nome || "-",
+          nomeKitnet(d.kitnet),
+          d.categoria,
+          formatCurrency(d.valor),
+          formatDate(d.vencimento),
+          formatStatus(d.status),
+        ]),
       };
     },
   },

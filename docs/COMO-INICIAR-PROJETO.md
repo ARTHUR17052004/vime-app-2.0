@@ -26,7 +26,7 @@ npm run dev
 
 Se tudo estiver correto aparecerá:
 
-```text
+```text -> env 
 Local: http://localhost:3000
 Ready
 ```
@@ -87,8 +87,8 @@ Y
 ✅ Tailwind configurado
 
 ✅ Sidebar criada
-
-✅ Dashboard inicial criado
+ 
+✅ Dashboard inicialcriado
 
 ✅ Projeto rodando em localhost
 
@@ -101,7 +101,13 @@ git push origin resgate-dashboard:main
 
 ssh root@129.121.49.155 -p 22022
 
+
+
 bash /var/www/vime-app-2.0/deploy.sh
+
+git add .
+git commit -m "sua mensagem"
+git push origin resgate-dashboard:main
 
 
 cd /var/www/vime-app-2.0
@@ -124,3 +130,4 @@ senha: 02102005
 token de acesso meta:EAAPH7NNowyUBSRVreKuqOZCZAYyMRESuQSRfHMcTDcce9nwE0LHYGVuwzXK2SjbWvookJaYusX2NjO14MBg95baQLYPZC2hu7AQHzMZCHXTucr4VYpDBmUxqEhYZBDirqpX4qWoXkswV0YxQBmHfajYlDBAEZBsOWV5mqmtZCFBKMm5v2PQIDsdZCCzbqszEI85DjP1ZAS0vcHI3s4zqETMzgaQD3shJ2DPW9wSr7kApn8iIFYxJTEnFrohonyepSknWwtEdcd33yzMm5knPkQer3aFGUzT5RAv6cZBQZDZD
 
 TOKEN WHATSAPP: EAAPH7NNowyUBSXjMTACirQRmKGZBu7sjxaLm7UNyMEYoqekmd6ISwCbfmdxOWDCxDItUH933JgEpcazLGwE5k0UFcwmPjEkIbKjIc8EVSlIbwZCEgKzJG6mnhKYUK1MuTKmLUBkx1qKM4WTGjuxGMcZClVXe4G54VQJKPE157SXcWa8KgSmkDnhsYjFUEpdJgZDZD
+ 

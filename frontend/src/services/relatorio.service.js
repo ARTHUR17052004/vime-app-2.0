@@ -38,6 +38,10 @@ export const RelatorioService = {
     });
   },
 
+  listarNaoConformidades() {
+    return api("/relatorios/nao-conformidades");
+  },
+
   async baixarAgendado(id) {
     const token =
       typeof window !== "undefined"

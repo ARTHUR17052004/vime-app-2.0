@@ -150,14 +150,19 @@ async function emitirParaReceita(receitaId) {
     serviceDescription: `Locação de imóvel -- ${receita.descricao}`,
     observations: `Referente à receita ${receita.id} (${receita.descricao}).`,
     externalReference: receita.id,
-    // Sem retenção/alíquota nenhuma -- aluguel residencial pra pessoa
+    // Sem retenção na fonte nenhuma -- aluguel residencial pra pessoa
     // física, confirmado com a contadora (Ana Lídia, 22/12/2026) que
-    // não há ISS a recolher sobre aluguel de imóvel próprio; os
-    // demais (PIS/COFINS/CSLL/INSS/IR) seguem o mesmo padrão de
-    // "sem retenção na fonte" de um inquilino PF. pisCofinsTaxStatus é
+    // não há ISS a recolher sobre aluguel de imóvel próprio, nem
+    // retenção de PIS/COFINS/CSLL/INSS/IR de um inquilino PF. Por isso
+    // `pis`/`cofins`/`csll` abaixo (retenção) ficam em 0 -- são campos
+    // diferentes de `operationPis`/`operationCofins` (alíquota da
+    // OPERAÇÃO, regime cumulativo da própria ARA, nada a ver com
+    // retenção do inquilino). pisCofinsTaxStatus=STANDARD_TAXABLE_
+    // OPERATION (CST 01, Operação Tributável com Alíquota Básica) é
     // obrigatório pra conta fora do Simples Nacional (ARA é Lucro
-    // Presumido) -- CST 01 (Operação Tributável com Alíquota Básica)
-    // confirmado pela Ana Lídia em 28/12/2026.
+    // Presumido) -- confirmado pela Ana Lídia em 28/12/2026, que também
+    // confirmou os percentuais de operação: 0,65% PIS e 3% COFINS
+    // (28/12/2026).
     taxes: {
       retainIss: false,
       iss: 0,
@@ -167,6 +172,8 @@ async function emitirParaReceita(receitaId) {
       inss: 0,
       ir: 0,
       pisCofinsTaxStatus: 'STANDARD_TAXABLE_OPERATION',
+      operationPis: 0.65,
+      operationCofins: 3,
     },
   };
 

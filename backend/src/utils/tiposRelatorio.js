@@ -24,7 +24,8 @@ const TIPOS = [
   { chave: "VISTORIAS", grupo: "Operação", rotulo: "Vistorias", descricao: "Lista de vistorias com status e próxima data." },
   { chave: "VISTORIAS_ATRASADAS", grupo: "Operação", rotulo: "Vistorias Atrasadas", descricao: "Vistorias que passaram da data sem ser realizadas." },
 
-  { chave: "RECEITAS_DESPESAS", grupo: "Financeiro", rotulo: "Receitas x Despesas", descricao: "Lançamentos de receitas e despesas, com valor e status." },
+  { chave: "RECEITAS", grupo: "Financeiro", rotulo: "Receitas", descricao: "Lançamentos de receitas, com Residência, Kitnet, valor e status." },
+  { chave: "DESPESAS", grupo: "Financeiro", rotulo: "Despesas", descricao: "Lançamentos de despesas, com Residência, Kitnet, valor e status." },
   { chave: "INADIMPLENCIA", grupo: "Financeiro", rotulo: "Inadimplência", descricao: "Recebimentos vencidos sem pagamento registrado." },
 ];
 
