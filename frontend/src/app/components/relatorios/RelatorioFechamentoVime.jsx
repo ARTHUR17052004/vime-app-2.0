@@ -1,0 +1,330 @@
+"use client";
+
+import { useState } from "react";
+import { BarChart3, FileDown, FileSpreadsheet } from "lucide-react";
+import {
+  ResponsiveContainer,
+  BarChart,
+  Bar,
+  CartesianGrid,
+  XAxis,
+  YAxis,
+  Tooltip,
+  LabelList,
+} from "recharts";
+
+import Card from "../ui/Card";
+import Select from "../ui/Select";
+import Input from "../ui/Input";
+import Button from "../ui/Button";
+
+import { ReceitaService, DespesaService } from "@/services/financeiro.service";
+import { PRESETS_PERIODO, intervaloDoPreset, dentroDoPeriodo } from "@/utils/periodos";
+import { formatCurrency } from "@/utils/formatCurrency";
+import { formatDate } from "@/utils/formatDate";
+import { exportarPDF, exportarExcel } from "@/utils/exportar";
+import { useIsMobile } from "@/hooks/useIsMobile";
+
+function paraLista(resposta) {
+  return Array.isArray(resposta) ? resposta : resposta?.data || [];
+}
+
+const paraInputDate = (data) => (data ? new Date(data).toISOString().slice(0, 10) : "");
+
+function rotuloDoPeriodo(preset, inicio, fim) {
+  if (preset !== "PERSONALIZADO") {
+    return PRESETS_PERIODO.find((p) => p.chave === preset)?.rotulo || preset;
+  }
+  return inicio && fim ? `${formatDate(inicio)} a ${formatDate(fim)}` : "Personalizado";
+}
+
+const unidadeDaReceita = (r) => r.contrato?.unidade || r.inquilino?.kitnet?.unidade || null;
+
+function formatarPercentual(valor) {
+  return `${Math.round(valor)}%`;
+}
+
+export default function RelatorioFechamentoVime({ podeExportar = true }) {
+
+  const isMobile = useIsMobile();
+
+  const [preset, setPreset] = useState("MES_PASSADO");
+  const [inicioPersonalizado, setInicioPersonalizado] = useState(null);
+  const [fimPersonalizado, setFimPersonalizado] = useState(null);
+
+  const [linhas, setLinhas] = useState(null);
+  const [totais, setTotais] = useState(null);
+  const [rotuloPeriodo, setRotuloPeriodo] = useState("");
+  const [carregando, setCarregando] = useState(false);
+  const [erro, setErro] = useState("");
+
+  // "Fechamento" é fluxo de caixa de verdade -- só o que realmente
+  // entrou/saiu (dataPagamento), não o que só está lançado/previsto.
+  // Pedido do usuário em 28/12/2026, no molde do antigo "RELATÓRIO
+  // FECHAMENTO VIME" feito manualmente no Excel.
+  async function gerar() {
+
+    const periodo = preset === "PERSONALIZADO"
+      ? { inicio: inicioPersonalizado, fim: fimPersonalizado }
+      : intervaloDoPreset(preset);
+
+    if (!periodo?.inicio || !periodo?.fim) {
+      setErro("Escolha as duas datas do período personalizado antes de gerar.");
+      return;
+    }
+
+    setCarregando(true);
+    setErro("");
+
+    try {
+
+      const [receitas, despesas] = await Promise.all([
+        ReceitaService.listar().then(paraLista).catch(() => []),
+        DespesaService.listar().then(paraLista).catch(() => []),
+      ]);
+
+      const receitasPagas = receitas.filter(
+        (r) => (r.status === "PAGA" || r.status === "PAGO") && dentroDoPeriodo(r.dataPagamento, periodo.inicio, periodo.fim)
+      );
+      const despesasPagas = despesas.filter(
+        (d) => (d.status === "PAGA" || d.status === "PAGO") && dentroDoPeriodo(d.dataPagamento, periodo.inicio, periodo.fim)
+      );
+
+      const porVime = new Map();
+      const linhaDe = (nome) => {
+        if (!porVime.has(nome)) porVime.set(nome, { conta: nome, entrada: 0, saida: 0 });
+        return porVime.get(nome);
+      };
+
+      receitasPagas.forEach((r) => {
+        const nome = unidadeDaReceita(r)?.nome || "Sem residência";
+        linhaDe(nome).entrada += Number(r.valor || 0);
+      });
+
+      despesasPagas.forEach((d) => {
+        const nome = d.unidade?.nome || "Sem residência";
+        linhaDe(nome).saida += Number(d.valor || 0);
+      });
+
+      const totalEntrada = [...porVime.values()].reduce((t, l) => t + l.entrada, 0);
+      const totalSaida = [...porVime.values()].reduce((t, l) => t + l.saida, 0);
+      const totalResultado = totalEntrada - totalSaida;
+
+      const linhasOrdenadas = [...porVime.values()]
+        .sort((a, b) => a.conta.localeCompare(b.conta, "pt-BR"))
+        .map((l) => {
+          const resultado = l.entrada - l.saida;
+          return {
+            ...l,
+            resultado,
+            percSaidaEntrada: l.entrada > 0 ? (l.saida / l.entrada) * 100 : 0,
+            percDoTotal: totalResultado !== 0 ? (resultado / totalResultado) * 100 : 0,
+          };
+        });
+
+      setLinhas(linhasOrdenadas);
+      setTotais({
+        conta: "TOTAL",
+        entrada: totalEntrada,
+        saida: totalSaida,
+        resultado: totalResultado,
+        percSaidaEntrada: totalEntrada > 0 ? (totalSaida / totalEntrada) * 100 : 0,
+        percDoTotal: 100,
+      });
+      setRotuloPeriodo(rotuloDoPeriodo(preset, periodo.inicio, periodo.fim));
+
+    } catch (err) {
+
+      setErro(err.message || "Erro ao gerar o fechamento.");
+
+    } finally {
+
+      setCarregando(false);
+
+    }
+
+  }
+
+  function exportar(formato) {
+
+    if (!linhas || !totais) return;
+
+    const colunas = ["Conta", "Entrada", "Saída", "% Saída/Entrada", "Resultado", "%"];
+    const corpo = [
+      ...linhas.map((l) => [
+        l.conta,
+        formatCurrency(l.entrada),
+        formatCurrency(l.saida),
+        formatarPercentual(l.percSaidaEntrada),
+        formatCurrency(l.resultado),
+        formatarPercentual(l.percDoTotal),
+      ]),
+      [
+        totais.conta,
+        formatCurrency(totais.entrada),
+        formatCurrency(totais.saida),
+        formatarPercentual(totais.percSaidaEntrada),
+        formatCurrency(totais.resultado),
+        formatarPercentual(totais.percDoTotal),
+      ],
+    ];
+
+    const titulo = `Fechamento por Residência -- ${rotuloPeriodo}`;
+
+    if (formato === "pdf") {
+      exportarPDF({ titulo, secoes: [{ colunas, linhas: corpo }], nomeArquivo: "fechamento-vime" });
+    } else {
+      exportarExcel({ abas: [{ nome: "Fechamento", colunas, linhas: corpo }], nomeArquivo: "fechamento-vime" });
+    }
+
+  }
+
+  return (
+
+    <Card padding="md">
+
+      <div className="flex items-center gap-3 mb-6">
+        <BarChart3 size={20} className="text-emerald-400" />
+        <div>
+          <h2 className="text-xl font-bold text-[var(--text)]">Fechamento por Residência</h2>
+          <p className="text-sm text-[var(--text-subtle)]">Entrada x saída de cada Residência num período, só o que foi pago de verdade.</p>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-end gap-4 mb-6">
+
+        <div className="flex-1 min-w-[220px]">
+          <Select
+            label="Período"
+            value={preset}
+            onChange={(e) => setPreset(e.target.value)}
+          >
+            {PRESETS_PERIODO.map((p) => (
+              <option key={p.chave} value={p.chave}>{p.rotulo}</option>
+            ))}
+          </Select>
+        </div>
+
+        {preset === "PERSONALIZADO" && (
+          <div className="grid grid-cols-2 gap-2 flex-1 min-w-[220px]">
+            <Input type="date" size="sm" value={paraInputDate(inicioPersonalizado)} onChange={(e) => setInicioPersonalizado(e.target.value ? new Date(e.target.value) : null)} />
+            <Input type="date" size="sm" value={paraInputDate(fimPersonalizado)} onChange={(e) => setFimPersonalizado(e.target.value ? new Date(e.target.value) : null)} />
+          </div>
+        )}
+
+        <Button onClick={gerar} disabled={carregando}>
+          {carregando ? "Gerando..." : "Gerar"}
+        </Button>
+
+      </div>
+
+      {erro && (
+        <div className="mb-6 rounded-xl border border-red-500/30 bg-red-500/10 px-5 py-3 text-sm text-red-400">
+          {erro}
+        </div>
+      )}
+
+      {linhas && totais && (
+
+        <div>
+
+          {linhas.length === 0 ? (
+
+            <p className="text-sm text-[var(--text-faint)] py-6 text-center">Nenhuma receita ou despesa paga nesse período.</p>
+
+          ) : (
+
+            <>
+
+              <div className="w-full h-[240px] sm:h-[280px] mb-8">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart
+                    data={linhas}
+                    margin={{ top: 25, right: isMobile ? 4 : 20, left: isMobile ? -12 : 10, bottom: 15 }}
+                  >
+                    <CartesianGrid stroke="rgba(255,255,255,.05)" vertical={false} strokeDasharray="3 6" />
+                    <XAxis
+                      dataKey="conta"
+                      tickLine={false}
+                      axisLine={false}
+                      interval={0}
+                      tick={{ fill: "#94a3b8", fontSize: isMobile ? 10 : 13 }}
+                    />
+                    <YAxis hide />
+                    <Tooltip
+                      cursor={{ fill: "rgba(34,197,94,.08)" }}
+                      formatter={(value) => formatCurrency(value)}
+                      contentStyle={{ background: "#111827", border: "1px solid rgba(255,255,255,.08)", borderRadius: 16, color: "#fff" }}
+                    />
+                    <Bar dataKey="resultado" fill="#16a34a" radius={[6, 6, 0, 0]}>
+                      <LabelList dataKey="resultado" position="top" formatter={(v) => formatCurrency(v)} fill="#94a3b8" fontSize={isMobile ? 10 : 12} />
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+
+              <div className="overflow-x-auto rounded-2xl border border-[var(--border-token)]">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b border-[var(--border-token)] bg-[var(--surface-2)]">
+                      <th className="text-left px-4 py-3 text-[var(--text-subtle)] font-semibold">Conta</th>
+                      <th className="text-right px-4 py-3 text-[var(--text-subtle)] font-semibold">Entrada</th>
+                      <th className="text-right px-4 py-3 text-[var(--text-subtle)] font-semibold">Saída</th>
+                      <th className="text-right px-4 py-3 text-[var(--text-subtle)] font-semibold">% Saída/Entrada</th>
+                      <th className="text-right px-4 py-3 text-[var(--text-subtle)] font-semibold">Resultado</th>
+                      <th className="text-right px-4 py-3 text-[var(--text-subtle)] font-semibold">%</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {linhas.map((l) => (
+                      <tr key={l.conta} className="border-b border-[var(--border-token)] last:border-b-0">
+                        <td className="px-4 py-3 text-[var(--text)] font-medium">{l.conta}</td>
+                        <td className="px-4 py-3 text-right text-[var(--text)] tabular-nums">{formatCurrency(l.entrada)}</td>
+                        <td className="px-4 py-3 text-right text-red-400 tabular-nums">{formatCurrency(l.saida)}</td>
+                        <td className="px-4 py-3 text-right text-[var(--text-subtle)] tabular-nums">{formatarPercentual(l.percSaidaEntrada)}</td>
+                        <td className="px-4 py-3 text-right text-emerald-400 font-semibold tabular-nums">{formatCurrency(l.resultado)}</td>
+                        <td className="px-4 py-3 text-right text-[var(--text-subtle)] tabular-nums">{formatarPercentual(l.percDoTotal)}</td>
+                      </tr>
+                    ))}
+                    <tr className="bg-[var(--surface-2)] font-bold">
+                      <td className="px-4 py-3 text-[var(--text)]">{totais.conta}</td>
+                      <td className="px-4 py-3 text-right text-[var(--text)] tabular-nums">{formatCurrency(totais.entrada)}</td>
+                      <td className="px-4 py-3 text-right text-red-400 tabular-nums">{formatCurrency(totais.saida)}</td>
+                      <td className="px-4 py-3 text-right text-[var(--text-subtle)] tabular-nums">{formatarPercentual(totais.percSaidaEntrada)}</td>
+                      <td className="px-4 py-3 text-right text-emerald-400 tabular-nums">{formatCurrency(totais.resultado)}</td>
+                      <td className="px-4 py-3 text-right text-[var(--text-subtle)] tabular-nums">{formatarPercentual(totais.percDoTotal)}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              {podeExportar && (
+                <div className="grid grid-cols-2 gap-3 mt-4 max-w-sm ml-auto">
+                  <button
+                    onClick={() => exportar("pdf")}
+                    className="flex items-center justify-center gap-2 bg-green-700 hover:bg-green-800 text-[var(--text)] py-3 rounded-2xl transition text-sm font-medium"
+                  >
+                    <FileDown size={15} /> PDF
+                  </button>
+                  <button
+                    onClick={() => exportar("excel")}
+                    className="flex items-center justify-center gap-2 bg-[var(--surface-2)] hover:bg-[var(--surface-3)] border border-[var(--border-token)] text-[var(--text)] py-3 rounded-2xl transition text-sm font-medium"
+                  >
+                    <FileSpreadsheet size={15} /> Excel
+                  </button>
+                </div>
+              )}
+
+            </>
+
+          )}
+
+        </div>
+
+      )}
+
+    </Card>
+
+  );
+
+}

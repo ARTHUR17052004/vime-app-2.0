@@ -10,6 +10,7 @@ import RelatorioStats from "../components/relatorios/RelatorioStats";
 import RelatorioFilters from "../components/relatorios/RelatorioFilters";
 import RelatorioCards from "../components/relatorios/RelatorioCards";
 import RelatorioComparativo from "../components/relatorios/RelatorioComparativo";
+import RelatorioFechamentoVime from "../components/relatorios/RelatorioFechamentoVime";
 import RelatorioEnvio from "../components/relatorios/RelatorioEnvio";
 import FadeIn from "../components/ui/FadeIn";
 import PageHeader from "../components/ui/PageHeader";
@@ -174,6 +175,16 @@ export default function RelatoriosPage() {
           <PageSection spacing="xxl">
 
             <RelatorioComparativo podeExportar={podeExportar} />
+
+          </PageSection>
+
+        </FadeIn>
+
+        <FadeIn delay={0.28}>
+
+          <PageSection spacing="xxl">
+
+            <RelatorioFechamentoVime podeExportar={podeExportar} />
 
           </PageSection>
 
