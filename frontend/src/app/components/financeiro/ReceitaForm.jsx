@@ -186,15 +186,22 @@ export default function ReceitaForm({
 
         atualizado.descricao = `Aluguel - ${agora.getMonth() + 1}/${agora.getFullYear()}`;
 
-        // Dia de vencimento do contrato (mesmo padrão default usado na
-        // etapa 3 do cadastro de inquilino -- ver ContratoForm.jsx):
-        // dia fixo da Residência, senão o dia do mês do início do
-        // contrato. Preenche o mês ATUAL (não o próximo, diferente da
+        // Dia de vencimento: primeiro o do CONTRATO em vigor desse
+        // inquilino (Contrato.diaVencimento -- editável por contrato,
+        // ver "Editar Contrato"; bug corrigido em 29/12/2026: um
+        // contrato com dia customizado, ex. 21, gerava receita com o
+        // dia default da Residência, ex. 10, porque esse campo nunca
+        // era consultado aqui). Só cai pro dia fixo da Residência ou
+        // pelo dia do mês do início do contrato (mesmo padrão default
+        // da etapa 3 do cadastro de inquilino -- ver ContratoForm.jsx)
+        // quando o inquilino não tem Contrato cadastrado (dado legado).
+        // Preenche o mês ATUAL (não o próximo, diferente da
         // recorrência automática -- aqui é lançamento manual, pro mês
         // que o admin está olhando), e nunca estoura o mês (ex.: dia
         // 31 em fevereiro vira o último dia). Continua editável depois
         // -- só o ponto de partida. Pedido do usuário em 26/11/2026.
         const diaVencimento =
+          inquilino.contratos?.[0]?.diaVencimento ||
           inquilino.kitnet?.unidade?.vencimento ||
           (inquilino.dataInicioContrato ? new Date(inquilino.dataInicioContrato).getUTCDate() : null);
 

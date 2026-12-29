@@ -91,6 +91,14 @@ const sanitizar = (dados) => {
 
 };
 
+// Status "ATIVO"/"PENDENTE" = contrato em vigor agora -- mesmo critério
+// usado em contratoService.criar() pra achar o contrato corrente de um
+// inquilino. diaVencimento vem daqui (editável por contrato, ver
+// ContratoEditarModal) -- não do dia da Unidade nem de
+// Inquilino.dataInicioContrato, que são só fallback pra inquilino sem
+// Contrato cadastrado (dado legado anterior ao model Contrato).
+const CONTRATO_EM_VIGOR = { status: { in: ["ATIVO", "PENDENTE"] } };
+
 const listar = (usuario) => {
   return prisma.inquilino.findMany({
     where: filtroInquilino(usuario),
@@ -99,6 +107,11 @@ const listar = (usuario) => {
         include: {
           unidade: true
         }
+      },
+      contratos: {
+        where: CONTRATO_EM_VIGOR,
+        select: { diaVencimento: true },
+        take: 1
       }
     },
     orderBy: {
@@ -116,6 +129,11 @@ const buscarPorId = async (id, usuario) => {
         include: {
           unidade: true
         }
+      },
+      contratos: {
+        where: CONTRATO_EM_VIGOR,
+        select: { diaVencimento: true },
+        take: 1
       }
     }
   });
