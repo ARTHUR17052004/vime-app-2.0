@@ -11,6 +11,7 @@ import RelatorioFilters from "../components/relatorios/RelatorioFilters";
 import RelatorioCards from "../components/relatorios/RelatorioCards";
 import RelatorioComparativo from "../components/relatorios/RelatorioComparativo";
 import RelatorioFechamentoVime from "../components/relatorios/RelatorioFechamentoVime";
+import RelatorioNaoConformidades from "../components/relatorios/RelatorioNaoConformidades";
 import RelatorioEnvio from "../components/relatorios/RelatorioEnvio";
 import FadeIn from "../components/ui/FadeIn";
 import PageHeader from "../components/ui/PageHeader";
@@ -25,6 +26,7 @@ export default function RelatoriosPage() {
   const podeExportar = usePermissao("relatorios.exportar");
   const podeEnviar = usePermissao("relatorios.enviar");
   const podeCancelarEnvio = usePermissao("relatorios.cancelarEnvio");
+  const podeVerNaoConformidades = usePermissao("relatorios.naoConformidades");
 
   const [pesquisa, setPesquisa] =
     useState("");
@@ -190,7 +192,21 @@ export default function RelatoriosPage() {
 
         </FadeIn>
 
-        <FadeIn delay={0.30}>
+        {podeVerNaoConformidades && (
+
+          <FadeIn delay={0.30}>
+
+            <PageSection spacing="xxl">
+
+              <RelatorioNaoConformidades podeExportar={podeExportar} />
+
+            </PageSection>
+
+          </FadeIn>
+
+        )}
+
+        <FadeIn delay={0.32}>
 
           <PageSection spacing="xxl">
 
