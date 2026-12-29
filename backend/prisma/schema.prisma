@@ -127,6 +127,21 @@ model Kitnet {
   @@index([unidadeId])
 }
 
+// Disjuntor Tuya já linkado na nuvem (Tuya IoT Platform > Devices) mas
+// ainda sem kitnet -- pedido do usuário em 29/12/2026: várias unidades
+// compradas e linkadas de uma vez, mas o eletricista instala uma de
+// cada vez, em dias diferentes. Fica aqui "na fila" até alguém escolher
+// a kitnet de verdade (tela Rede de Energia); nesse momento o registro
+// é apagado e o deviceId passa a viver só em Kitnet.disjuntorDeviceId
+// (fonte única depois de instalado, pra não ter dois lugares falando
+// a mesma coisa).
+model DisjuntorPendente {
+  id        String   @id @default(uuid())
+  deviceId  String   @unique
+  apelido   String
+  criadoEm  DateTime @default(now())
+}
+
 // Feedback do inquilino via QR code (pedido do usuário em 10/12/2026) --
 // um código fixo POR KITNET (nunca muda, dá pra plastificar e colar na
 // porta -- qualquer inquilino que morar ali usa o mesmo), que abre uma

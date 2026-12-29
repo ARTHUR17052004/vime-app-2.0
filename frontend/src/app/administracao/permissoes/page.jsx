@@ -90,11 +90,13 @@ const CATALOGO = [
     // consumo x limite e corte. "controlar" cobre ligar/desligar;
     // desligar ainda pede senha por cima (ver
     // exigirConfirmacaoDesligarDisjuntor no backend), igual toda ação
-    // sensível do sistema. Chave continua "disjuntores" por baixo
-    // (não quebra permissão já concedida) -- só o nome mudou.
+    // sensível do sistema. "gerenciar" é a fila de disjuntores já
+    // linkados na Tuya mas ainda sem kitnet (pedido do usuário em
+    // 29/12/2026, ver DisjuntorPendente). Chave continua "disjuntores"
+    // por baixo (não quebra permissão já concedida) -- só o nome mudou.
     modulo: "Rede de Energia",
     chave: "disjuntores",
-    acoes: ["visualizar", "controlar"],
+    acoes: ["visualizar", "controlar", "gerenciar"],
   },
   {
     // Fechadura digital (Tuya) de cada kitnet -- pedido do usuário em

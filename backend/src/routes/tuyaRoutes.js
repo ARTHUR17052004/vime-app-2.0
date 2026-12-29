@@ -3,11 +3,19 @@ const express = require("express");
 const router = express.Router();
 
 const tuyaController = require("../controllers/tuyaController");
+const disjuntorPendenteController = require("../controllers/disjuntorPendenteController");
 
 const authMiddleware = require("../middlewares/authMiddleware");
 const permissaoMiddleware = require("../middlewares/permissaoMiddleware");
 
 router.use(authMiddleware);
+
+// Fila de disjuntores já linkados na Tuya mas ainda sem kitnet -- ver
+// disjuntorPendenteService.js. Rotas estáticas ANTES de "/:deviceId/..."
+// pra nunca serem interpretadas como um deviceId literal "pendentes".
+router.get("/pendentes", permissaoMiddleware("disjuntores.gerenciar"), disjuntorPendenteController.listar);
+router.post("/pendentes", permissaoMiddleware("disjuntores.gerenciar"), disjuntorPendenteController.cadastrar);
+router.delete("/pendentes/:id", permissaoMiddleware("disjuntores.gerenciar"), disjuntorPendenteController.remover);
 
 router.get("/:deviceId/info", permissaoMiddleware("disjuntores.visualizar"), tuyaController.info);
 

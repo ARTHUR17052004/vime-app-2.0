@@ -24,6 +24,7 @@ import SearchInput from "../components/common/SearchInput";
 import ResidenciaFiltro from "../components/common/ResidenciaFiltro";
 
 import DesligarDisjuntorModal from "../components/disjuntores/DesligarDisjuntorModal";
+import DisjuntoresPendentes from "../components/disjuntores/DisjuntoresPendentes";
 
 import { EnergiaService } from "../../services/energia.service";
 import { DisjuntorService } from "../../services/disjuntores.service";
@@ -41,6 +42,7 @@ export default function RedeDeEnergiaPage() {
 
   const podeVisualizar = usePermissao("disjuntores.visualizar");
   const podeControlar = usePermissao("disjuntores.controlar");
+  const podeGerenciar = usePermissao("disjuntores.gerenciar");
 
   const [kitnets, setKitnets] = useState([]);
   const [carregando, setCarregando] = useState(true);
@@ -191,6 +193,12 @@ export default function RedeDeEnergiaPage() {
                 Atualizar
               </Button>
             }
+          />
+
+          <DisjuntoresPendentes
+            kitnets={kitnets}
+            podeGerenciar={podeGerenciar}
+            onInstalado={carregar}
           />
 
           {/* Resumo rápido */}
