@@ -637,9 +637,18 @@ const NAO_IMPLEMENTADOS = [
   'Cliente Asaas com endereço incompleto -- exigiria chamar a API da Asaas por cliente a cada carregamento do relatório; já é corrigido automaticamente antes de cada emissão de nota fiscal (ver notaFiscalService.js).',
 ];
 
-async function gerar() {
+// `usuario` é req.usuario (ver authMiddleware.js) -- com locadorId
+// definido (fixo no cadastro OU escolhido no seletor "conta de
+// trabalho"), só devolve o(s) locador(es) escolhido(s). Sem isso o
+// painel sempre misturava SH e ARA juntos, mesmo filtrando "conta SH"
+// no topo (bug relatado pelo usuário em 29/12/2026) -- mesma regra de
+// escopo que o resto do sistema já usa (ver escopoLocador.js).
+async function gerar(usuario) {
 
-  const locadores = await prisma.locador.findMany({ select: { id: true, nome: true } });
+  const todosLocadores = await prisma.locador.findMany({ select: { id: true, nome: true } });
+  const locadores = usuario?.locadorId
+    ? todosLocadores.filter((l) => l.id === usuario.locadorId)
+    : todosLocadores;
   const nomePorId = new Map(locadores.map((l) => [l.id, l.nome.trim()]));
 
   const porLocador = new Map();
