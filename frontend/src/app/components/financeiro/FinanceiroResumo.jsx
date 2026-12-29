@@ -19,10 +19,17 @@ export default function FinanceiroResumo({
   lucroLiquido,
   taxasBoleto,
   recebidoNoMes,
+  filtroAtivo = false,
 }) {
 
   const isMobile = useIsMobile();
 
+  // "Recebido no Mês" é o único que ignora todo filtro (sempre mês
+  // calendário real, de propósito -- ver financeiro/page.js). Os
+  // outros 5 seguem busca/período/status/residência/conta igual a
+  // tabela -- sem avisar isso, "Lucro Líquido" podia bater negativo só
+  // porque o período filtrado não cobre a data em que a receita foi
+  // paga, e parecia um cálculo errado (dúvida do usuário em 29/12/2026).
   const cards = [
 
     {
@@ -32,6 +39,7 @@ export default function FinanceiroResumo({
       cor: "bg-green-600",
       icone: CalendarCheck,
       corIcone: "bg-green-500/10 border-green-500/20 text-green-400",
+      filtravel: false,
     },
 
     {
@@ -41,6 +49,7 @@ export default function FinanceiroResumo({
       cor: "bg-sky-500",
       icone: Wallet,
       corIcone: "bg-sky-500/10 border-sky-500/20 text-sky-400",
+      filtravel: true,
     },
 
     {
@@ -50,6 +59,7 @@ export default function FinanceiroResumo({
       cor: "bg-orange-500",
       icone: TrendingDown,
       corIcone: "bg-orange-500/10 border-orange-500/20 text-orange-400",
+      filtravel: true,
     },
 
     {
@@ -59,6 +69,7 @@ export default function FinanceiroResumo({
       cor: "bg-red-600",
       icone: TriangleAlert,
       corIcone: "bg-red-500/10 border-red-500/20 text-red-400",
+      filtravel: true,
     },
 
     {
@@ -68,6 +79,7 @@ export default function FinanceiroResumo({
       cor: "bg-emerald-500",
       icone: Landmark,
       corIcone: "bg-emerald-500/10 border-emerald-500/20 text-emerald-400",
+      filtravel: true,
     },
 
     {
@@ -77,6 +89,7 @@ export default function FinanceiroResumo({
       cor: "bg-gray-500",
       icone: Receipt,
       corIcone: "bg-gray-500/10 border-gray-500/20 text-gray-400",
+      filtravel: true,
     },
 
   ];
@@ -114,6 +127,12 @@ export default function FinanceiroResumo({
             <p className="mt-1 text-[10px] text-[var(--text-faint)] truncate">
               {card.subtitulo}
             </p>
+
+            {card.filtravel && filtroAtivo && (
+              <p className="mt-1 text-[9px] font-semibold text-amber-400 truncate">
+                Considerando filtro ativo
+              </p>
+            )}
 
           </div>
 
@@ -176,6 +195,12 @@ export default function FinanceiroResumo({
             <p className="text-xs text-[var(--text-faint)] mt-2">
               {card.subtitulo}
             </p>
+
+            {card.filtravel && filtroAtivo && (
+              <p className="text-xs font-semibold text-amber-400 mt-1">
+                Considerando filtro ativo
+              </p>
+            )}
 
           </div>
 

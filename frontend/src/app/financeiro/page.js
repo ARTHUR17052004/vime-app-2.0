@@ -140,6 +140,24 @@ function FinanceiroPageConteudo() {
     return `${ultimoDia.getFullYear()}-${mes}-${dia}`;
   });
 
+  // Mesmo cálculo dos valores iniciais de dataDe/dataAte acima -- usado
+  // só pra saber se o usuário mexeu no período (mês corrente é o
+  // padrão "sem filtro", não conta como filtro ativo no aviso dos
+  // cards -- ver FinanceiroResumo.jsx).
+  const dataDePadrao = (() => {
+    const agora = new Date();
+    const mes = String(agora.getMonth() + 1).padStart(2, "0");
+    return `${agora.getFullYear()}-${mes}-01`;
+  })();
+
+  const dataAtePadrao = (() => {
+    const agora = new Date();
+    const ultimoDia = new Date(agora.getFullYear(), agora.getMonth() + 1, 0);
+    const mes = String(ultimoDia.getMonth() + 1).padStart(2, "0");
+    const dia = String(ultimoDia.getDate()).padStart(2, "0");
+    return `${ultimoDia.getFullYear()}-${mes}-${dia}`;
+  })();
+
   const [statusFiltro, setStatusFiltro] = useState("");
 
   const [contas, setContas] = useState([]);
@@ -942,6 +960,14 @@ function FinanceiroPageConteudo() {
         lucroLiquido={lucroLiquido}
         taxasBoleto={taxasBoleto}
         recebidoNoMes={recebidoNoMes}
+        filtroAtivo={Boolean(
+          search ||
+          residenciaSelecionada ||
+          statusFiltro ||
+          contaFiltro ||
+          dataDe !== dataDePadrao ||
+          dataAte !== dataAtePadrao
+        )}
       />
     </FadeIn>
 
