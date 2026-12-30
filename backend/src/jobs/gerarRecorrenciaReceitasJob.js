@@ -2,7 +2,6 @@ const prisma = require("../config/prisma");
 const { emitirAtualizacao } = require("../socket");
 const contaPagamentoService = require("../services/contaPagamentoService");
 const { kitnetDaReceita, multaJurosPadrao } = require("../services/receitaService");
-const diaUtil = require("../utils/diaUtil");
 
 /*
   Recorrência de Receita direto (sem Contrato -- esse já tem seu
@@ -14,13 +13,17 @@ const diaUtil = require("../utils/diaUtil");
   dívida (mesma regra pedida pelo usuário pro motor de Contrato).
 */
 
+// getUTC*/Date.UTC o tempo todo -- data vem como meia-noite UTC
+// (dia puro), e misturar com getters/construtor locais (fuso
+// America/Sao_Paulo, UTC-3) voltava 1 dia (mesma causa-raiz corrigida
+// em 30/12/2026 no motor de Contrato, ver inquilinoService.js).
 function proximoMesMesmoDia(data) {
-  const ano = data.getFullYear();
-  const mes = data.getMonth();
-  const diaOriginal = data.getDate();
-  const ultimoDiaProximoMes = new Date(ano, mes + 2, 0).getDate();
+  const ano = data.getUTCFullYear();
+  const mes = data.getUTCMonth();
+  const diaOriginal = data.getUTCDate();
+  const ultimoDiaProximoMes = new Date(Date.UTC(ano, mes + 2, 0)).getUTCDate();
   const dia = Math.min(diaOriginal, ultimoDiaProximoMes);
-  return new Date(ano, mes + 1, dia);
+  return new Date(Date.UTC(ano, mes + 1, dia));
 }
 
 // A descrição de template "Aluguel - 11/2026" ficava copiada igual pra
@@ -30,7 +33,7 @@ function proximoMesMesmoDia(data) {
 // descrição digitada diferente que não siga esse padrão.
 function descricaoProximoMes(descricaoAnterior, proximoVencimento) {
 
-  const mesAno = `${proximoVencimento.getMonth() + 1}/${proximoVencimento.getFullYear()}`;
+  const mesAno = `${proximoVencimento.getUTCMonth() + 1}/${proximoVencimento.getUTCFullYear()}`;
 
   if (/ - \d{1,2}\/\d{4}$/.test(descricaoAnterior || "")) {
     return descricaoAnterior.replace(/ - \d{1,2}\/\d{4}$/, ` - ${mesAno}`);
@@ -67,23 +70,14 @@ module.exports = async () => {
       continue;
     }
 
-    // Dia-base vem do vencimento ANTERIOR (que pode já ter sido
-    // empurrado por sábado/domingo/feriado) -- sem contrato por trás
-    // pra guardar um "dia pretendido" fixo (ver cobrancaRecorrenteService,
-    // que usa contrato.diaVencimento), pode deslizar alguns dias com o
-    // tempo nesse caminho sem contrato. Aceitável aqui: é o motor menos
-    // usado (recorrência de receita avulsa, sem Contrato por trás).
-    const feriadosSetRecorrencia = await diaUtil.obterFeriadosSet([
-      receita.vencimento.getFullYear(),
-      receita.vencimento.getFullYear() + 1,
-    ]);
-    const proximoVencimento = diaUtil.proximoDiaUtil(
-      proximoMesMesmoDia(new Date(receita.vencimento)),
-      feriadosSetRecorrencia
-    );
+    // Vencimento nunca desloca por sábado/domingo/feriado -- é sempre o
+    // mesmo dia do vencimento anterior (esclarecido pelo usuário em
+    // 30/12/2026, mesma regra do motor de Contrato em
+    // cobrancaRecorrenteService.js).
+    const proximoVencimento = proximoMesMesmoDia(new Date(receita.vencimento));
 
-    const inicioMesAlvo = new Date(proximoVencimento.getFullYear(), proximoVencimento.getMonth(), 1);
-    const inicioMesSeguinte = new Date(proximoVencimento.getFullYear(), proximoVencimento.getMonth() + 1, 1);
+    const inicioMesAlvo = new Date(Date.UTC(proximoVencimento.getUTCFullYear(), proximoVencimento.getUTCMonth(), 1));
+    const inicioMesSeguinte = new Date(Date.UTC(proximoVencimento.getUTCFullYear(), proximoVencimento.getUTCMonth() + 1, 1));
 
     // Taxa é da conta de PAGAMENTO, não do sistema inteiro -- resolve
     // pela kitnet desta receita de novo a cada uma (uma kitnet pode ter

@@ -2,7 +2,6 @@ const prisma = require("../config/prisma");
 const { emitirAtualizacao } = require("../socket");
 const { multaJurosPadrao, existeAluguelDuplicado } = require("./receitaService");
 const contaPagamentoService = require("./contaPagamentoService");
-const diaUtil = require("../utils/diaUtil");
 
 /*
   Núcleo da geração de cobrança de aluguel a partir de um Contrato --
@@ -54,12 +53,14 @@ const gerarCobrancaParaContrato = async (contrato) => {
   const ultimoDiaDoMes = new Date(ano, mes + 1, 0).getDate();
   const dia = Math.min(contrato.diaVencimento || 1, ultimoDiaDoMes);
 
-  // Se o dia do vencimento cair em sábado/domingo/feriado, empurra pro
-  // próximo dia útil (ex.: dia 20 cai no sábado -> vence segunda) -- o
-  // zelador não trabalha nesses dias, e o boleto registrado no banco
-  // precisa refletir o prazo de verdade (pedido do usuário em 23/11/2026).
-  const feriadosSet = await diaUtil.obterFeriadosSet([ano, ano + 1]);
-  const vencimento = diaUtil.proximoDiaUtil(new Date(ano, mes, dia), feriadosSet);
+  // Vencimento NUNCA desloca por sábado/domingo/feriado -- é sempre o
+  // dia puro do contrato (conta atraso corrido a partir dele, mesmo em
+  // fim de semana). O deslocamento por dia útil é só pras ações DEPOIS
+  // do vencimento (corte de água/energia, em diaUtil.adicionarDiasUteis,
+  // usado em verificarAtrasoCorteJob.js) -- esclarecido pelo usuário em
+  // 30/12/2026, revertendo o que tinha sido pedido (equivocadamente
+  // pro vencimento em si) em 23/11/2026.
+  const vencimento = new Date(ano, mes, dia);
 
   if (contrato.dataFim && new Date(contrato.dataFim) < vencimento) {
     return { criada: false, motivo: "contratoEncerraAntes" };

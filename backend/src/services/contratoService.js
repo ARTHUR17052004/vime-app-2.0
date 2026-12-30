@@ -14,7 +14,6 @@ const { filtroContrato } = require("../utils/escopoLocador");
 const { kitnetAindaOcupada, inquilinoTemOutroContratoAtivo, gerarVistoriaDeEntrega } = require("../utils/kitnetOcupacao");
 const { diffCampos } = require("../utils/diffCampos");
 const { calcularFimCicloAtual } = require("../utils/cicloContrato");
-const diaUtil = require("../utils/diaUtil");
 
 // Mesmo problema do vistoriaService.semMidia -- arquivoDados é o
 // PDF/foto do contrato em base64 (às vezes alguns MB), que não precisa
@@ -1513,11 +1512,10 @@ const ajustarVencimento = async (id, novoDia, autor) => {
     const ultimoDiaDoMes = new Date(anoVencimento, mesVencimento + 1, 0).getDate();
     const novoDiaClampado = Math.min(dia, ultimoDiaDoMes);
 
-    const feriadosSet = await diaUtil.obterFeriadosSet([anoVencimento, anoVencimento + 1]);
-    const novoVencimento = diaUtil.proximoDiaUtil(
-      new Date(anoVencimento, mesVencimento, novoDiaClampado),
-      feriadosSet
-    );
+    // Sem deslocamento por dia útil aqui -- vencimento é sempre o dia
+    // puro do contrato, mesmo caindo em fim de semana/feriado (ver
+    // cobrancaRecorrenteService.js, mesmo esclarecimento de 30/12/2026).
+    const novoVencimento = new Date(anoVencimento, mesVencimento, novoDiaClampado);
 
     if (novoVencimento.getTime() === receitaAberta.vencimento.getTime()) continue;
 
