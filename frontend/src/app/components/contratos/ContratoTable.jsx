@@ -233,6 +233,12 @@ export default function ContratoTable({
                 contrato.inquilinoNome ||
                 "-"}
 
+              {contrato.origem === "MANUAL" && (
+                <Badge variant="purple" size="sm" className="ml-2 align-middle normal-case">
+                  Contrato Antigo
+                </Badge>
+              )}
+
             </td>
 
             <td className="px-6 py-5">

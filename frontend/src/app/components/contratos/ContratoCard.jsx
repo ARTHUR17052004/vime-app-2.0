@@ -135,9 +135,33 @@ export default function ContratoCard({
                       text-2xl
                       font-bold
                       text-[var(--text)]
+                      flex
+                      items-center
+                      gap-2
+                      flex-wrap
                     "
                   >
                     {contrato.inquilino?.nome || contrato.inquilinoNome}
+
+                    {contrato.origem === "MANUAL" && (
+                      <span
+                        className="
+                          inline-flex
+                          items-center
+                          rounded-full
+                          px-3
+                          py-1
+                          text-xs
+                          font-semibold
+                          normal-case
+                          bg-purple-500/10
+                          text-purple-400
+                          border border-purple-500/20
+                        "
+                      >
+                        Contrato Antigo
+                      </span>
+                    )}
                   </h2>
 
                   <p className="text-[var(--text-subtle)] mt-1">

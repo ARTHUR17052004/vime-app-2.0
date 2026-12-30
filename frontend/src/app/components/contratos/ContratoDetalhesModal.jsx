@@ -28,8 +28,27 @@ export default function ContratoDetalhesModal({
           ✕
         </button>
 
-        <h2 className="text-3xl font-bold text-[var(--text)] mb-8">
+        <h2 className="text-3xl font-bold text-[var(--text)] mb-8 flex items-center gap-3 flex-wrap">
           Detalhes do Contrato
+
+          {contrato.origem === "MANUAL" && (
+            <span
+              className="
+                inline-flex
+                items-center
+                rounded-full
+                px-3
+                py-1
+                text-xs
+                font-semibold
+                bg-purple-500/10
+                text-purple-400
+                border border-purple-500/20
+              "
+            >
+              Contrato Antigo
+            </span>
+          )}
         </h2>
 
         <div className="grid md:grid-cols-2 gap-6">
