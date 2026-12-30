@@ -376,6 +376,45 @@ async function notificarNotaFiscalEmitida(receita, inquilino) {
 
 }
 
+function formatarKwh(valor) {
+  return Number(valor || 0).toFixed(1).replace(".", ",");
+}
+
+// Aviso de consumo de energia (Rede de Energia) -- pedido do usuário
+// em 30/12/2026. Mesmo esquema dos outros 4 avisos de cobrança (modelo
+// aprovado na Meta, com fallback em texto livre), mas o "nomeModelo"
+// aqui ainda não existe no Gerenciador do WhatsApp -- precisa ser
+// criado e aprovado lá antes de funcionar fora da janela de 24h (ver
+// enviarTemplateParaInquilino: sem modelo aprovado, só funciona se o
+// inquilino tiver escrito recentemente).
+async function notificarAlertaEnergiaAmarelo(kitnet, inquilino, percentual) {
+
+  const percentualTexto = Math.round(percentual * 100);
+
+  return enviarTemplateParaInquilino({
+    inquilino,
+    nomeModelo: "alerta_energia_amarelo",
+    parametros: [inquilino.nome, String(percentualTexto)],
+    documentoUrl: null,
+    resumoParaHistorico: `🟡 Alerta de energia: ${percentualTexto}% do limite mensal já consumido.`,
+    textoFallback: `Olá ${inquilino.nome}, tudo bem?\n\n🟡 Seu consumo de energia já está em ${percentualTexto}% do limite mensal combinado.\n\nFique de olho -- se passar do limite, o excedente será cobrado na próxima fatura. Qualquer dúvida, é só responder aqui.`,
+  });
+
+}
+
+async function notificarAlertaEnergiaLimite(kitnet, inquilino, excedenteKwh, valorExcedenteCalculado) {
+
+  return enviarTemplateParaInquilino({
+    inquilino,
+    nomeModelo: "alerta_energia_limite",
+    parametros: [inquilino.nome, formatarKwh(excedenteKwh)],
+    documentoUrl: null,
+    resumoParaHistorico: `🔴 Limite de energia atingido -- ${formatarKwh(excedenteKwh)} kWh de excedente até agora.`,
+    textoFallback: `Olá ${inquilino.nome}, tudo bem?\n\n🔴 Você atingiu o limite de energia combinado para este mês.\n\nO que passar do limite vira cobrança de excedente na próxima fatura (hoje já são ${formatarKwh(excedenteKwh)} kWh acima${valorExcedenteCalculado ? `, cerca de R$ ${formatarMoeda(valorExcedenteCalculado)}` : ""}). Economize energia pra reduzir esse valor até o fim do ciclo. Qualquer dúvida, é só responder aqui.`,
+  });
+
+}
+
 /* ==========================================
    AVISO DE SISTEMA POR WHATSAPP (equipe, não inquilino)
    Usado por notificacaoService.criar() pra quem ligou "Receber avisos
@@ -445,6 +484,8 @@ module.exports = {
   notificarCobrancaVencida,
   notificarPagamentoConfirmado,
   notificarNotaFiscalEmitida,
+  notificarAlertaEnergiaAmarelo,
+  notificarAlertaEnergiaLimite,
   notificarSistemaWhatsapp,
   obterOuCriarConversa,
 };

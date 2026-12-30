@@ -118,6 +118,17 @@ model Kitnet {
   leituraBaseEnergiaKwh Float?
   energiaCicloDesde     DateTime?
 
+  // Último alerta de consumo (WhatsApp pro inquilino) enviado NESTE
+  // ciclo -- pedido do usuário em 30/12/2026. Comparado sempre com
+  // energiaCicloDesde: se o alerta é mais antigo que o início do ciclo
+  // atual (ou nulo), manda de novo; isso faz o aviso "resetar"
+  // sozinho a cada vez que o ciclo fecha (gerarCobrancasExcedente), sem
+  // precisar zerar esses campos na mão. Dois níveis separados porque a
+  // kitnet pode pular direto de verde pro limite sem passar pelo
+  // amarelo (leitura só roda 1x por dia).
+  energiaAlertaAmareloEm  DateTime?
+  energiaAlertaVermelhoEm DateTime?
+
   // Fechadura digital Tuya por kitnet (mesma ideia do disjuntor acima) --
   // pedido do usuário em 08/12/2026. Null = ainda sem fechadura física
   // conectada nessa kitnet.

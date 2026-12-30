@@ -3,6 +3,7 @@ const tuyaService = require('./tuyaService');
 const contaPagamentoService = require('./contaPagamentoService');
 const { multaJurosPadrao } = require('./receitaService');
 const { emitirAtualizacao } = require('../socket');
+const whatsappAutomacaoService = require('./whatsappAutomacaoService');
 
 // Rede de Energia -- disjuntor Tuya por kitnet (pedido do usuário em
 // 02/12/2026). O medidor da Tuya só sabe o total ACUMULADO desde
@@ -175,6 +176,59 @@ const statusPorKitnetId = async (kitnetId) => {
 // preço nenhum (nem da residência, nem o padrão) ou sem contrato
 // ATIVO pra cobrar, não gera nada pra ESSA kitnet e não fecha o ciclo
 // dela -- tenta de novo no dia seguinte, as outras seguem normal.
+// Aviso por WhatsApp pro inquilino quando o consumo do ciclo entra no
+// amarelo (70% do limite) ou atinge/passa o limite (vermelho) --
+// pedido do usuário em 30/12/2026. Só dispara pra kitnet com inquilino
+// ATIVO com telefone; nunca derruba o resto do job (gerarCobrancasExcedente
+// continua rodando a cobrança mesmo se o envio falhar). Dedup por
+// ciclo: cada alerta só sai uma vez entre um fechamento de ciclo e o
+// próximo (energiaAlertaAmareloEm/energiaAlertaVermelhoEm comparados
+// com energiaCicloDesde) -- sem isso o amarelo mandaria mensagem todo
+// dia enquanto a kitnet ficasse parada nessa faixa.
+const alertarConsumoKitnet = async (kitnet, consumoCicloKwh, precoKwhExcedente) => {
+
+  const inquilino = kitnet.inquilinos?.[0];
+
+  if (!inquilino?.telefone) return;
+
+  const cicloDesde = kitnet.energiaCicloDesde;
+  const jaAlertouNesteCiclo = (campo) => campo && cicloDesde && campo >= cicloDesde;
+
+  const percentual = consumoCicloKwh / kitnet.limiteEnergiaKwh;
+
+  try {
+
+    if (percentual >= 1) {
+
+      if (jaAlertouNesteCiclo(kitnet.energiaAlertaVermelhoEm)) return;
+
+      const excedenteKwh = consumoCicloKwh - kitnet.limiteEnergiaKwh;
+      const valorExcedenteCalculado = excedenteKwh * precoKwhExcedente;
+
+      const resultado = await whatsappAutomacaoService.notificarAlertaEnergiaLimite(kitnet, inquilino, excedenteKwh, valorExcedenteCalculado);
+
+      if (resultado?.success) {
+        await prisma.kitnet.update({ where: { id: kitnet.id }, data: { energiaAlertaVermelhoEm: new Date() } });
+      }
+
+    } else if (percentual >= LIMIAR_AMARELO) {
+
+      if (jaAlertouNesteCiclo(kitnet.energiaAlertaAmareloEm)) return;
+
+      const resultado = await whatsappAutomacaoService.notificarAlertaEnergiaAmarelo(kitnet, inquilino, percentual);
+
+      if (resultado?.success) {
+        await prisma.kitnet.update({ where: { id: kitnet.id }, data: { energiaAlertaAmareloEm: new Date() } });
+      }
+
+    }
+
+  } catch (erro) {
+    console.error(`[energia] Falha ao mandar alerta de consumo da kitnet ${kitnet.id}:`, erro.message);
+  }
+
+};
+
 const gerarCobrancasExcedente = async () => {
 
   const [precoKwhExcedentePadrao, kitnets] = await Promise.all([
@@ -187,7 +241,7 @@ const gerarCobrancasExcedente = async () => {
     // auditoria de 10/12/2026).
     prisma.kitnet.findMany({
       where: { disjuntorDeviceId: { not: null }, limiteEnergiaKwh: { gt: 0 } },
-      include: { unidade: true },
+      include: { unidade: true, inquilinos: { where: { ativo: true }, take: 1 } },
     }),
   ]);
 
@@ -222,6 +276,8 @@ const gerarCobrancasExcedente = async () => {
       }
 
       const consumoCicloKwh = Math.max(0, leitura.consumoAcumuladoKwh - kitnet.leituraBaseEnergiaKwh);
+
+      await alertarConsumoKitnet(kitnet, consumoCicloKwh, precoKwhExcedente);
 
       if (consumoCicloKwh <= kitnet.limiteEnergiaKwh) continue;
 
