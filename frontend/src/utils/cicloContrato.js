@@ -22,14 +22,15 @@ export function calcularFimCicloAtual(dataInicio, hoje = new Date()) {
     const proximoCicloInicio = new Date(cicloInicio);
     proximoCicloInicio.setMonth(proximoCicloInicio.getMonth() + 4);
 
-    // "hoje" ainda está dentro do ciclo que começou em cicloInicio --
-    // ele só termina no dia anterior ao início do próximo.
+    // "hoje" ainda está dentro do ciclo atual -- ele termina no MESMO
+    // dia-do-mês do início, 4 meses depois (proximoCicloInicio), nunca
+    // um dia antes. Bug relatado em 30/12/2026 (JAQUELINE: início dia
+    // 14 dava fim dia 13 em vez de 14) -- "DIA + 4 MESES" tem que manter
+    // o mesmo dia; só muda quando esse dia não existe no mês de destino
+    // (ex.: 31/03 -> 30/06), e aí o próprio setMonth já resolve sozinho.
     if (proximoCicloInicio > hoje) {
 
-      const fimCiclo = new Date(proximoCicloInicio);
-      fimCiclo.setDate(fimCiclo.getDate() - 1);
-
-      return { fimCiclo, numeroCiclo };
+      return { fimCiclo: proximoCicloInicio, numeroCiclo };
 
     }
 
