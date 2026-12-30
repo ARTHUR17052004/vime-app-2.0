@@ -133,10 +133,14 @@ function formatarMoeda(valor) {
   return `R$ ${Number(valor || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
+// timeZone: "UTC" -- vencimento/dataPagamento/datas de contrato são
+// salvos como meia-noite UTC; sem isso o fuso local (Brasil, UTC-3)
+// "voltava" 1 dia na exibição (mesma causa raiz corrigida em
+// 30/12/2026 no export de FinanceiroRelatorios.jsx).
 function formatarData(valor) {
   if (!valor) return "-";
   try {
-    return new Date(valor).toLocaleDateString("pt-BR");
+    return new Date(valor).toLocaleDateString("pt-BR", { timeZone: "UTC" });
   } catch {
     return "-";
   }

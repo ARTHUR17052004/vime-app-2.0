@@ -180,7 +180,7 @@ export default function InquilinoDetalhesPage() {
                     inquilino.dataNascimento
                       ? new Date(
                           inquilino.dataNascimento
-                        ).toLocaleDateString("pt-BR")
+                        ).toLocaleDateString("pt-BR", { timeZone: "UTC" })
                       : "-"
                   }
                 />
@@ -211,7 +211,7 @@ export default function InquilinoDetalhesPage() {
                     inquilino.dataInicioContrato
                       ? new Date(
                           inquilino.dataInicioContrato
-                        ).toLocaleDateString("pt-BR")
+                        ).toLocaleDateString("pt-BR", { timeZone: "UTC" })
                       : "-"
                   }
                 />
@@ -222,7 +222,7 @@ export default function InquilinoDetalhesPage() {
                     inquilino.dataFimContrato
                       ? new Date(
                           inquilino.dataFimContrato
-                        ).toLocaleDateString("pt-BR")
+                        ).toLocaleDateString("pt-BR", { timeZone: "UTC" })
                       : "-"
                   }
                 />

@@ -280,7 +280,14 @@ const criar = async (dados, autor = null) => {
           // Residência) -- tentativas anteriores com fallback pra
           // kitnet/Residência geraram confusão e um bug de vencimento
           // errado.
-          diaVencimento: dataInicio.getDate(),
+          // getUTCDate(), não getDate(): dataInicioContrato é salvo como
+          // meia-noite UTC (ex.: "2026-12-17T00:00:00.000Z"), e o
+          // servidor roda em America/Sao_Paulo (UTC-3) -- .getDate() lia
+          // isso como 16 (21h do dia anterior em horário local), sempre
+          // 1 dia a menos. Bug achado e corrigido em 30/12/2026 (caso
+          // JESULA GERMEIL: contrato nasceu com diaVencimento 16 em vez
+          // de 17, igual a dataInicio).
+          diaVencimento: dataInicio.getUTCDate(),
           indiceReajuste: inquilino.indiceReajuste || null,
           tipoGarantia: inquilino.tipoGarantia || null,
           valorCaucao: inquilino.valorCaucao || null,

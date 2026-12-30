@@ -11,28 +11,38 @@ import { exportarPDF, exportarExcel } from "@/utils/exportar";
 import { formatDate } from "@/utils/formatDate";
 import { usePermissao } from "../../../hooks/usePermissao";
 
-const COLUNAS_RECEITAS = ["VIME", "Kitnet", "Categoria", "Descrição", "Valor", "Vencimento", "Status"];
+const COLUNAS_RECEITAS = ["VIME", "Kitnet", "Inquilino", "Categoria", "Descrição", "Valor", "Vencimento", "Status"];
 const COLUNAS_DESPESAS = ["VIME", "Categoria", "Descrição", "Valor", "Vencimento", "Status"];
 
 function formatarMoeda(valor) {
   return `R$ ${Number(valor || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`;
 }
 
+// timeZone: "UTC" é essencial aqui -- vencimento/dataPagamento são
+// salvos como meia-noite UTC, e sem isso new Date(...).toLocaleDateString
+// formata no fuso local (Brasil, UTC-3), "voltando" 1 dia (bug
+// relatado em 30/12/2026: export mostrava 16/12 pra uma receita com
+// vencimento real 17/12). Mesmo problema já documentado e corrigido em
+// formatDate() (ver utils/formatDate.js) -- repetido aqui porque este
+// arquivo usa formatação "DD/MM/AAAA" com barra, diferente do padrão
+// com hífen de formatDate().
 function formatarData(data) {
-  return data ? new Date(data).toLocaleDateString("pt-BR") : "-";
+  return data ? new Date(data).toLocaleDateString("pt-BR", { timeZone: "UTC" }) : "-";
 }
 
-// Receita não tem residência/kitnet direto -- vem do contrato (quando
-// tem) ou do inquilino (receita avulsa, sem contrato formal). Os dois
-// caminhos levam ao mesmo lugar, só checa os dois.
+// Receita não tem residência/kitnet/inquilino direto -- vem do
+// contrato (quando tem) ou do inquilino (receita avulsa, sem contrato
+// formal). Os dois caminhos levam ao mesmo lugar, só checa os dois.
 function imovelDaReceita(item) {
 
   const kitnet = item.contrato?.kitnet || item.inquilino?.kitnet || null;
   const unidade = item.contrato?.unidade || item.inquilino?.kitnet?.unidade || null;
+  const inquilino = item.contrato?.inquilino || item.inquilino || null;
 
   return {
     vime: unidade?.nome || "-",
     kitnet: kitnet?.numero ? `Kitnet ${kitnet.numero}` : "-",
+    inquilino: inquilino?.nome || item.pagadorNome || "-",
   };
 
 }
@@ -96,10 +106,11 @@ export default function FinanceiroRelatorios({
     : ordenarPorImovel(despesas, imovelDaDespesa);
 
   const linhasReceitas = receitasOrdenadas.map((item) => {
-    const { vime, kitnet } = imovelDaReceita(item);
+    const { vime, kitnet, inquilino } = imovelDaReceita(item);
     return [
       vime,
       kitnet,
+      inquilino,
       item.categoria || "-",
       item.descricao || "-",
       formatarMoeda(item.valor),

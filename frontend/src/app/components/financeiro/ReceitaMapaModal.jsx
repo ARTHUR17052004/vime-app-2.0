@@ -240,7 +240,7 @@ export default function ReceitaMapaModal({ isOpen, onClose, receita, contaNome }
               tone={credito ? (credito.estimativa ? "estimate" : "done") : "pending"}
               valor={
                 credito
-                  ? new Date(credito.data).toLocaleDateString("pt-BR")
+                  ? new Date(credito.data).toLocaleDateString("pt-BR", { timeZone: "UTC" })
                   : "Ainda não há previsão (aguardando pagamento)"
               }
               detalhe={

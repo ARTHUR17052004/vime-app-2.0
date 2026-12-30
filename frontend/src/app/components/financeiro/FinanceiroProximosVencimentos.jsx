@@ -102,7 +102,7 @@ export default function FinanceiroProximosVencimentos({
 
                   <p className="text-sm text-[var(--text-faint)] mt-1">
                     Vencimento: {item.vencimento
-                      ? new Date(item.vencimento).toLocaleDateString("pt-BR")
+                      ? new Date(item.vencimento).toLocaleDateString("pt-BR", { timeZone: "UTC" })
                       : "-"}
                   </p>
 

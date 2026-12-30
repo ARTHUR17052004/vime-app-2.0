@@ -35,8 +35,11 @@ OBSERVAÇÕES: {{observacoes}}
 
 E por estarem justos e contratados, firmam o presente instrumento.`;
 
+// timeZone: "UTC" -- datas de contrato são salvas como meia-noite UTC;
+// sem isso o fuso local (Brasil, UTC-3) "voltava" 1 dia no PDF (ex.:
+// início 17 aparecia como 16 no documento baixado).
 function formatarData(data) {
-  return data ? new Date(data).toLocaleDateString("pt-BR") : "Indeterminado";
+  return data ? new Date(data).toLocaleDateString("pt-BR", { timeZone: "UTC" }) : "Indeterminado";
 }
 
 function formatarMoeda(valor) {

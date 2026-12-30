@@ -227,7 +227,7 @@ export default function InquilinoTable({
 
               <td className="px-6 py-5">
                 {inquilino.dataFimContrato
-                  ? new Date(inquilino.dataFimContrato).toLocaleDateString("pt-BR")
+                  ? new Date(inquilino.dataFimContrato).toLocaleDateString("pt-BR", { timeZone: "UTC" })
                   : "-"}
               </td>
 

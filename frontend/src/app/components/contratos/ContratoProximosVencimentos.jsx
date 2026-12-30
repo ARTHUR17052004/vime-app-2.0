@@ -38,8 +38,12 @@ export default function ContratoProximosVencimentos({
   const contratosVencendo = contratos
     .filter((c) => c.status === "ATIVO" && c.dataFim)
     .map((c) => {
-      const fim = new Date(c.dataFim);
-      fim.setHours(0, 0, 0, 0);
+      // dataFim é salvo como meia-noite UTC -- extrai o dia por getUTC*
+      // e remonta como meia-noite LOCAL (não só setHours em cima do
+      // Date já parseado, que fica preso ao dia errado em fuso negativo,
+      // ex.: fim 17 virava 16 aqui e nos "Xd restantes"/na exibição).
+      const fimUTC = new Date(c.dataFim);
+      const fim = new Date(fimUTC.getUTCFullYear(), fimUTC.getUTCMonth(), fimUTC.getUTCDate());
       const diasRestantes = Math.round((fim - hoje) / (1000 * 60 * 60 * 24));
       return { ...c, _fim: fim, _diasRestantes: diasRestantes };
     })

@@ -49,7 +49,7 @@ export default function ReceitaVisualizarModal({
             <strong className="text-[var(--text-subtle)]">Vencimento:</strong>
             <div>
               {receita.vencimento
-                ? new Date(receita.vencimento).toLocaleDateString("pt-BR")
+                ? new Date(receita.vencimento).toLocaleDateString("pt-BR", { timeZone: "UTC" })
                 : "-"}
             </div>
           </div>
@@ -57,7 +57,7 @@ export default function ReceitaVisualizarModal({
           {receita.dataPagamento && (
             <div>
               <strong className="text-[var(--text-subtle)]">Pago em:</strong>
-              <div>{new Date(receita.dataPagamento).toLocaleDateString("pt-BR")}</div>
+              <div>{new Date(receita.dataPagamento).toLocaleDateString("pt-BR", { timeZone: "UTC" })}</div>
             </div>
           )}
 

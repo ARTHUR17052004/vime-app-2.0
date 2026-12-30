@@ -57,7 +57,7 @@ export default function DespesaVisualizarModal({
             <strong className="text-[var(--text-subtle)]">Vencimento:</strong>
             <div>
               {despesa.vencimento
-                ? new Date(despesa.vencimento).toLocaleDateString("pt-BR")
+                ? new Date(despesa.vencimento).toLocaleDateString("pt-BR", { timeZone: "UTC" })
                 : "-"}
             </div>
           </div>
@@ -66,7 +66,7 @@ export default function DespesaVisualizarModal({
             <strong className="text-[var(--text-subtle)]">Data de Pagamento:</strong>
             <div>
               {despesa.dataPagamento
-                ? new Date(despesa.dataPagamento).toLocaleDateString("pt-BR")
+                ? new Date(despesa.dataPagamento).toLocaleDateString("pt-BR", { timeZone: "UTC" })
                 : "-"}
             </div>
           </div>

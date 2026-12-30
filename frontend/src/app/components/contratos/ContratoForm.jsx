@@ -370,8 +370,12 @@ export default function ContratoForm({
       // de nenhum outro lugar (nem kitnet, nem Residência) -- mesmo
       // padrão do contrato automático da etapa 3 do cadastro de
       // inquilino (ver inquilinoService.js).
+      // getUTCDate(), não getDate(): dataInicioContrato vem da API como
+      // meia-noite UTC, e o navegador roda em America/Sao_Paulo (UTC-3)
+      // -- .getDate() lia isso como 1 dia a menos (bug achado e
+      // corrigido em 30/12/2026).
       const diaVencimentoPadrao =
-        inquilino?.dataInicioContrato ? new Date(inquilino.dataInicioContrato).getDate() : null;
+        inquilino?.dataInicioContrato ? new Date(inquilino.dataInicioContrato).getUTCDate() : null;
 
       setFormData((prev) => ({
 
